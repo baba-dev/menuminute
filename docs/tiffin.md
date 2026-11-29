@@ -25,11 +25,11 @@ generally available. Merging is not deployment.
 
 - **Pricing and contracts:** `src/modules/tiffin/pricing.ts` (checked integer money, no client prices) and the phase 2
   input schemas in `src/modules/tiffin/contracts.ts`.
-- **Migration 0115 (authoring):** guarded `SECURITY DEFINER` authoring functions for slots, combos (with items and
+- **Migration 0116 (authoring):** guarded `SECURITY DEFINER` authoring functions for slots, combos (with items and
   add-ons), week menus and date overrides, audit rows for every edit, the currency guard trigger
   (`BEFORE UPDATE OF currency ON restaurants`, refusing a change while a non-archived combo has another currency)
   and the 200 non-archived combos per outlet bound. `tiffin_can` fails closed on any mode other than `read`/`write`.
-- **Migration 0116 (public read):** `tiffin_public_week` and `tiffin_public_offer`, plus owner-only clock-injected
+- **Migration 0117 (public read):** `tiffin_public_week` and `tiffin_public_offer`, plus owner-only clock-injected
   test-support variants (`tiffin_public_week_at`, `tiffin_public_offer_at`) that the app and worker roles cannot execute.
   The public week JSON is `{outlet, today, combos, days}`: `combos` maps each offered combo id to the combo (embedded
   once), and each day's `slots.lunch`/`slots.dinner` carries `kind`, `startMinute`, `endMinute`, `open`, `closed` and the
@@ -79,7 +79,7 @@ Every item must be done, or explicitly accepted by the owner, before the flag is
 - [ ] The public payload and SSR size are reviewed. The public week embeds each combo once and the route caps days at
       7; still measure the SSR HTML size of a maximal week (200 combos with maximum text) on `/m/<publicMenuId>/week`.
 - [ ] `scripts/security/verify-live-edge.mjs` is updated, only **after** the live host has the new location block.
-- [ ] A fresh verified off-host backup exists and migrations 0115/0116 shipped through the helper v7 path.
+- [ ] A fresh verified off-host backup exists and migrations 0116/0117 shipped through the helper v7 path.
 - [ ] The owner has decided whether combos count against the Free plan's dish cap.
 
 ## Operator notes
@@ -117,16 +117,16 @@ Every item must be done, or explicitly accepted by the owner, before the flag is
 - Migration 0114's CHECK swap takes an ACCESS EXCLUSIVE lock on `restaurants` and validates the whole table
   (harmless at current size). Ship it through the helper v7 path after a fresh verified backup. The rollback
   order is in the migration 0114 header.
-- Migrations 0115 and 0116 are additive. Ship them through the helper v7 path after a fresh verified backup.
+- Migrations 0116 and 0117 are additive. Ship them through the helper v7 path after a fresh verified backup.
   Rollback: drop the two migrations' functions and the currency trigger; data stays in the phase 1 tables, which
-  roll back per the 0114 header. 0116 includes owner-only test-support functions (`tiffin_public_week_at`,
+  roll back per the 0114 header. 0117 includes owner-only test-support functions (`tiffin_public_week_at`,
   `tiffin_public_offer_at`) that the app and worker roles cannot execute.
 - Follow-up, not fixed: the public rate limits key on the exact source address, so an IPv6 /64 supplies unlimited
   sources. The orders limiter has the same gap; aggregating by /64 is a recorded follow-up.
 
 ## Obligations for phases 2 and 3
 
-- **Enforced by migration 0115:** a combo's currency equals the outlet's `restaurants.currency` (set by the server,
+- **Enforced by migration 0116:** a combo's currency equals the outlet's `restaurants.currency` (set by the server,
   guarded by a trigger), and the "Explicit repricing required" guard also covers `tiffin_combos`.
 - The database provisioning functions (migrations 0029/0056/0075) pass `request_input->>'outletType'` straight into
   the outlet row, and `outlet_type_valid` now accepts `tiffin`. The application-layer gate

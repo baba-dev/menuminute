@@ -4,7 +4,7 @@
 
 **Goal:** A tiffin owner can author combos, a lunch/dinner weekly menu and per-date overrides; guests can see the weekly menu through the outlet's permanent QR link; the server can produce an authoritative pre-tax quote for a selection of combos and add-ons. No booking, cutoff, capacity or order yet (phase 3).
 
-**Architecture:** The nine phase 1 `tiffin_*` tables stay closed to `menuminute_app`; all access goes through `SECURITY DEFINER` functions in `app_private` (the `0085_guest_crm` pattern) called from a thin `src/modules/tiffin/service.ts` inside `withOutlet`. One migration (`0115`) adds the functions, audit writes, a combo-currency guard and a combo cap. Pricing is a pure TypeScript module over `bigint`. The public week is read by QR token (as `app_private.free_menu_public` does) and is never cached in Redis.
+**Architecture:** The nine phase 1 `tiffin_*` tables stay closed to `menuminute_app`; all access goes through `SECURITY DEFINER` functions in `app_private` (the `0085_guest_crm` pattern) called from a thin `src/modules/tiffin/service.ts` inside `withOutlet`. One migration (`0116`) adds the functions, audit writes, a combo-currency guard and a combo cap. Pricing is a pure TypeScript module over `bigint`. The public week is read by QR token (as `app_private.free_menu_public` does) and is never cached in Redis.
 
 **Tech Stack:** PostgreSQL + Drizzle (hand-written SQL), Zod 4, Vitest, Next.js (read `node_modules/next/dist/docs/` before touching routes, pages or server/client boundaries, per AGENTS.md).
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Everything is unreachable unless `TIFFIN_ENABLED=true` **and** the outlet's `outlet_type = 'tiffin'`. With the flag off: authoring commands reject, the public week and quote return not-found. Responses must not reveal whether an outlet is tiffin.
-- Migrations are append-only, hand-written SQL plus a `_journal.json` entry (next idx 114, tag `0115_tiffin_menu_commands`); never edit `0001`–`0114`; no `db:push`.
+- Migrations are append-only, hand-written SQL plus a `_journal.json` entry (next idx 114, tag `0116_tiffin_menu_commands`); never edit `0001`–`0114`; no `db:push`.
 - Tenant isolation: every function checks current membership and outlet scope via `app_private.can_outlet(outlet, 'menu.read' | 'menu.write')` and `current_setting('app.outlet_id')`; a client outlet ID is a selector, never proof of access. Child rows keep the phase 1 3-column composite FKs.
 - Roles (product requirements): owner, org admin, outlet manager and menu editor may author; service/kitchen staff may only read.
 - Money: integer minor units (`bigint` in SQL, `bigint` in TS); no floats; a combo's currency always equals `restaurants.currency` and is set by the server, never by the client.
@@ -51,7 +51,7 @@
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `src/modules/tiffin/pricing.ts` (create)                                                          | Pure `bigint` line and selection pricing                                  |
 | `src/modules/tiffin/contracts.ts` (modify)                                                        | Input schemas for combo save, week set, override set, quote; output types |
-| `src/db/migrations/0115_tiffin_menu_commands.sql` (create) / `meta/_journal.json` (modify)        | Definer functions, audit, currency guard, combo cap                       |
+| `src/db/migrations/0116_tiffin_menu_commands.sql` (create) / `meta/_journal.json` (modify)        | Definer functions, audit, currency guard, combo cap                       |
 | `src/modules/tiffin/service.ts` (create)                                                          | `withOutlet` wrappers, flag gate, error mapping; `publicWeek`, `quote`    |
 | `src/app/api/tiffin/**/route.ts`, `src/app/api/public-tiffin/[publicMenuId]/**/route.ts` (create) | Thin routes                                                               |
 | `src/app/(dashboard)/dashboard/tiffin/**` (create), `src/modules/dashboard/nav-model.ts` (modify) | Owner UI                                                                  |
@@ -88,12 +88,12 @@
 
 ---
 
-### Task 2: Migration 0115 — guarded access functions
+### Task 2: Migration 0116 — guarded access functions
 
 **Files:**
 
-- Create: `src/db/migrations/0115_tiffin_menu_commands.sql`
-- Modify: `src/db/migrations/meta/_journal.json` (idx 114, tag `0115_tiffin_menu_commands`, `when` greater than the previous entry, version `"7"`, breakpoints `true`)
+- Create: `src/db/migrations/0116_tiffin_menu_commands.sql`
+- Modify: `src/db/migrations/meta/_journal.json` (idx 114, tag `0116_tiffin_menu_commands`, `when` greater than the previous entry, version `"7"`, breakpoints `true`)
 - Test: `tests/tiffin-menu-commands.integration.test.ts`
 
 **Interfaces:** all functions are `SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp`, `REVOKE ALL … FROM PUBLIC`, `GRANT EXECUTE … TO menuminute_app` only.
@@ -110,7 +110,7 @@
 - [ ] **Step 2: Run** the file. Expected: FAIL (functions missing).
 - [ ] **Step 3: Write the migration** and journal entry. Header comment states the rollback: drop the triggers and functions (data stays in the phase 1 tables; the tables are rolled back per the `0114` header). Follow `0085_guest_crm.sql` and `0107_live_sales_tax.sql` style for definer functions and `GRANT`s.
 - [ ] **Step 4: Run** the new file, `tests/tiffin-foundation.integration.test.ts`, `tests/demo-reset.test.ts`, `tests/db-schema-migrations.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(tiffin): add menu command functions and currency guard (migration 0115)`.
+- [ ] **Step 5: Commit** `feat(tiffin): add menu command functions and currency guard (migration 0116)`.
 
 ---
 
@@ -119,7 +119,7 @@
 **Files:**
 
 - Create: `src/modules/tiffin/service.ts`
-- Modify: migration `0115` is **closed**; add the public functions in a new migration `src/db/migrations/0116_tiffin_public_week.sql` with its journal entry
+- Modify: migration `0116` is **closed**; add the public functions in a new migration `src/db/migrations/0117_tiffin_public_week.sql` with its journal entry
 - Test: `tests/tiffin-service.integration.test.ts`
 
 **Interfaces:**
@@ -130,11 +130,11 @@
   - `export async function saveCombo(actor: Actor, outletId: string, raw: unknown)`, `saveSlot`, `setWeekMenu`, `setOverride` — each parses with the Task 1 schema first, then calls the matching function.
   - `export async function publicWeek(token: string, fromDate?: string, days?: number): Promise<PublicWeek | null>` — `days` 1–14 (default 7); `null` for unknown token, revoked QR, unpublished outlet, inactive organization, non-tiffin outlet or flag off.
   - `export async function quoteSelection(token: string, raw: unknown): Promise<TiffinQuote>` where `TiffinQuote = { outletId: string; currency: string; localDate: string; slotKind: SlotKind; lines: QuotedLine[]; totalMinor: string }` (`totalMinor` serialized as a decimal string; `bigint` never goes through JSON as a number).
-- Migration `0116` adds `app_private.tiffin_public_week(p_token text, p_from date, p_days integer) RETURNS jsonb` and `app_private.tiffin_public_offer(p_token text, p_date date, p_slot text) RETURNS jsonb` (granted to `menuminute_app`). Both resolve the token exactly as `app_private.free_menu_public` does (`qr_codes.destination_token`, `is_active`, outlet `is_active` and `is_published`, organization active) plus `outlet_type = 'tiffin'`, compute the outlet-local date with `restaurants.timezone`, and apply the override-replaces-day rule from the decisions above. `tiffin_public_offer` returns the offered combos (with add-ons and the outlet currency) for one date and slot, or `null`.
+- Migration `0117` adds `app_private.tiffin_public_week(p_token text, p_from date, p_days integer) RETURNS jsonb` and `app_private.tiffin_public_offer(p_token text, p_date date, p_slot text) RETURNS jsonb` (granted to `menuminute_app`). Both resolve the token exactly as `app_private.free_menu_public` does (`qr_codes.destination_token`, `is_active`, outlet `is_active` and `is_published`, organization active) plus `outlet_type = 'tiffin'`, compute the outlet-local date with `restaurants.timezone`, and apply the override-replaces-day rule from the decisions above. `tiffin_public_offer` returns the offered combos (with add-ons and the outlet currency) for one date and slot, or `null`.
 
 - [ ] **Step 1: Write failing tests** (real PostgreSQL): `publicWeek` returns the seeded weekday menu in order; a closed override hides that day; an override with combos replaces the weekday menu; an archived combo and a disabled slot are absent; a revoked QR token (use the existing QR revoke helper or `admin` SQL), an unpublished outlet, a `restaurant` outlet and the flag off (`vi.stubEnv`) all return `null`; the date `2026-03-29` for an `Europe/London` outlet and `2026-11-01` for `America/New_York` resolve to the correct weekday (outlet-local, not UTC); `quoteSelection` returns the Task 1 worked totals as a string; raising a combo price between two calls changes the second quote; a combo not offered that day, an archived combo, an add-on from another combo, quantity `0` and 101 lines are rejected with `ValidationError`; the authoring functions reject a service-staff actor.
 - [ ] **Step 2: Run** `pnpm exec vitest run tests/tiffin-service.integration.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** migration `0116`, journal entry and `service.ts`. Map SQLSTATE `54000` to a `ValidationError("You have reached the combo limit")` and `22023` to a validation error with the function's message; never leak other database errors.
+- [ ] **Step 3: Implement** migration `0117`, journal entry and `service.ts`. Map SQLSTATE `54000` to a `ValidationError("You have reached the combo limit")` and `22023` to a validation error with the function's message; never leak other database errors.
 - [ ] **Step 4: Run** the new file, `tests/tiffin-menu-commands.integration.test.ts`, `tests/db-schema-migrations.test.ts`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(tiffin): add tiffin service, public week and quote`.
 
@@ -220,7 +220,7 @@
 - [ ] **Step 1: Update** `docs/tiffin.md` "Implemented" with the phase 2 pieces and the combo-currency obligation now enforced; keep "Planned" for phases 3–4; restate the operator note that `TIFFIN_ENABLED` must stay off in production until phase 3 completes booking. Record the owner-open item (combos vs the Free dish cap).
 - [ ] **Step 2: Run** `pnpm lint`, `pnpm typecheck`, `pnpm exec vitest run` for every `tests/tiffin-*` file plus `tests/db-schema-migrations.test.ts`, `tests/demo-reset.test.ts`, `tests/onboarding-lifecycle.test.ts`, `pnpm build`, `node scripts/security/verify-api-boundaries.mjs`, `git diff --check`, and Prettier on changed Markdown. Expected: all pass; report any failure that also fails on the base commit separately.
 - [ ] **Step 3: Inertness check:** with `TIFFIN_ENABLED` unset, grep the diff for any change to `submit_guest_order`, `orderSubmissionSchema`, `src/modules/orders/**`, the menu publishing path (`src/modules/menu-product/**`, `src/modules/menus/**`) and migrations `0001`–`0114`; expected none (the `[publicMenuId]/page.tsx` branch is the only shared-file edit and is flag-gated).
-- [ ] **Step 4: Push** the branch and open a draft PR filling the repository template (Outcome, Contract and ownership, Correctness and recovery with the 0115/0116 rollback notes, Evidence with exact commands, Delivery: merge is not a deployment; flag stays off).
+- [ ] **Step 4: Push** the branch and open a draft PR filling the repository template (Outcome, Contract and ownership, Correctness and recovery with the 0116/0117 rollback notes, Evidence with exact commands, Delivery: merge is not a deployment; flag stays off).
 
 ---
 

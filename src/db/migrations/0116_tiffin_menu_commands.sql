@@ -1,5 +1,5 @@
--- 0115: Tiffin & Home-Chef Hub phase 2 authoring commands (ADR 032). Adds guarded SECURITY DEFINER
--- functions over the 0114 tiffin_* tables and a restaurants currency guard. 0115 creates new objects
+-- 0116: Tiffin & Home-Chef Hub phase 2 authoring commands (ADR 032). Adds guarded SECURITY DEFINER
+-- functions over the 0114 tiffin_* tables and a restaurants currency guard. 0116 creates new objects
 -- only: it never redefines an existing function (manage_organization, can_outlet and the 0003/0005
 -- currency guards are untouched) and never changes a table, constraint, grant or RLS setting of 0114.
 -- Authorization: every command first calls app_private.tiffin_can (outlet and organization active,

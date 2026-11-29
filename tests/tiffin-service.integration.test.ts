@@ -799,7 +799,7 @@ describe("tiffin authoring service", () => {
   });
 });
 
-describe("tiffin public functions (0116) grants", () => {
+describe("tiffin public functions (0117) grants", () => {
   it("are executable by menuminute_app only and are stable definer functions", async () => {
     const o = await seeded();
     const r = await app.query<{ w: PublicWeek; o: { combos: unknown[] } }>(
@@ -853,8 +853,8 @@ describe("tiffin public functions (0116) grants", () => {
   });
 });
 
-describe("tiffin 0115/0116 function privilege matrix", () => {
-  // Entry points executable by menuminute_app; every other function from 0115/0116 is owner-only.
+describe("tiffin 0116/0117 function privilege matrix", () => {
+  // Entry points executable by menuminute_app; every other function from 0116/0117 is owner-only.
   const APP_EXECUTABLE = [
     "tiffin_can",
     "tiffin_combo_save",
@@ -868,7 +868,7 @@ describe("tiffin 0115/0116 function privilege matrix", () => {
 
   it("grants EXECUTE to menuminute_app only on the entry points, never to worker or PUBLIC", async () => {
     const created = new Set<string>();
-    for (const file of ["0115_tiffin_menu_commands.sql", "0116_tiffin_public_week.sql"]) {
+    for (const file of ["0116_tiffin_menu_commands.sql", "0117_tiffin_public_week.sql"]) {
       const text = await readFile(`src/db/migrations/${file}`, "utf8");
       for (const m of text.matchAll(/CREATE FUNCTION app_private\.(\w+)\(/g)) created.add(m[1]!);
     }

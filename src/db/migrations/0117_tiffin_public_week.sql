@@ -1,6 +1,6 @@
--- 0116: Tiffin & Home-Chef Hub phase 2 public reads (ADR 032). Adds two token-addressed, read-only
+-- 0117: Tiffin & Home-Chef Hub phase 2 public reads (ADR 032). Adds two token-addressed, read-only
 -- SECURITY DEFINER entry points for the public weekly menu and the server quote, plus owner-only helpers.
--- 0116 creates new functions only; it changes no table, constraint, grant, RLS setting or earlier function.
+-- 0117 creates new functions only; it changes no table, constraint, grant, RLS setting or earlier function.
 -- Token resolution is exactly app_private.free_menu_public's (qr_codes.destination_token, q.is_active,
 -- outlet is_active AND is_published, organization is_active) plus outlet_type='tiffin'. Every failure
 -- (unknown or revoked token, unpublished or inactive outlet, inactive organization, non-tiffin outlet,
@@ -27,7 +27,7 @@
 -- app_private.tiffin_public_week_at(text,date,integer,timestamptz),
 -- app_private.tiffin_public_offer_at(text,date,text,timestamptz),
 -- app_private.tiffin_public_slot_day(text,text,text,date) and app_private.tiffin_public_combo(text,text,text).
--- No data is written by 0116, so nothing else needs to be restored.
+-- No data is written by 0117, so nothing else needs to be restored.
 
 -- ── Owner-only helpers (invoker rights; reached only through the definer entry points) ─────────────
 CREATE FUNCTION app_private.tiffin_public_combo(p_org text,p_outlet text,p_combo text) RETURNS jsonb

@@ -204,7 +204,7 @@ function addDays(date: string, days: number) {
   return d.toISOString().slice(0, 10);
 }
 
-describe("tiffin menu commands 0115 — definer function hardening", () => {
+describe("tiffin menu commands 0116 — definer function hardening", () => {
   it("every function is SECURITY DEFINER, pins search_path and is granted only to menuminute_app", async () => {
     await admin(async (_db, pool) => {
       for (const sig of SIGNATURES) {
@@ -276,7 +276,7 @@ describe("tiffin menu commands 0115 — definer function hardening", () => {
   });
 });
 
-describe("tiffin menu commands 0115 — authorization", () => {
+describe("tiffin menu commands 0116 — authorization", () => {
   it("owner saves a combo through withOutlet and reads it back in the outlet currency", async () => {
     const f = await tiffinFixture("OMR");
     // A client-supplied currency is ignored: the server stores the outlet currency.
@@ -403,7 +403,7 @@ describe("tiffin menu commands 0115 — authorization", () => {
   });
 });
 
-describe("tiffin menu commands 0115 — combos", () => {
+describe("tiffin menu commands 0116 — combos", () => {
   it("validates combo input inside the function", async () => {
     const f = await tiffinFixture();
     const bad: unknown[] = [
@@ -621,7 +621,7 @@ describe("tiffin menu commands 0115 — combos", () => {
   });
 });
 
-describe("tiffin menu commands 0115 — slots, week and overrides", () => {
+describe("tiffin menu commands 0116 — slots, week and overrides", () => {
   it("upserts slots with validation", async () => {
     const f = await tiffinFixture();
     const s1 = await call(f.userId, f.outlet.id, "tiffin_slot_save", lunch());
@@ -904,7 +904,7 @@ describe("tiffin menu commands 0115 — slots, week and overrides", () => {
   });
 });
 
-describe("tiffin menu commands 0115 — audit and currency guard", () => {
+describe("tiffin menu commands 0116 — audit and currency guard", () => {
   it("writes an audit_logs row for every write in the same transaction", async () => {
     const f = await tiffinFixture();
     await call(f.userId, f.outlet.id, "tiffin_slot_save", lunch());
@@ -1081,7 +1081,7 @@ describe("tiffin menu commands 0115 — audit and currency guard", () => {
   });
 });
 
-describe("tiffin menu commands 0115 — migration ledger", () => {
+describe("tiffin menu commands 0116 — migration ledger", () => {
   it("is applied once: a second migrateDatabase leaves the ledger equal to the journal", async () => {
     await migrateDatabase(process.env["MIGRATION_DATABASE_URL"]!);
     await migrateDatabase(process.env["MIGRATION_DATABASE_URL"]!);
@@ -1089,8 +1089,8 @@ describe("tiffin menu commands 0115 — migration ledger", () => {
       const journal = JSON.parse(
         await readFile("src/db/migrations/meta/_journal.json", "utf8")
       ) as { entries: { idx: number; tag: string; when: number }[] };
-      const at = journal.entries.findIndex((e) => e.tag === "0115_tiffin_menu_commands");
-      expect(journal.entries[at]).toMatchObject({ idx: 114, tag: "0115_tiffin_menu_commands" });
+      const at = journal.entries.findIndex((e) => e.tag === "0116_tiffin_menu_commands");
+      expect(journal.entries[at]).toMatchObject({ idx: 115, tag: "0116_tiffin_menu_commands" });
       expect(journal.entries[at]!.when).toBeGreaterThan(journal.entries[at - 1]!.when);
       const names = (
         await pool.query<{ name: string }>("select name from drizzle.foundation_migrations")
@@ -1100,7 +1100,7 @@ describe("tiffin menu commands 0115 — migration ledger", () => {
   });
 });
 
-describe("tiffin menu commands 0115 — lock ordering with organization and currency changes", () => {
+describe("tiffin menu commands 0116 — lock ordering with organization and currency changes", () => {
   const owner = new Pool({ connectionString: process.env["MIGRATION_DATABASE_URL"], max: 2 });
   afterAll(async () => {
     await owner.end();

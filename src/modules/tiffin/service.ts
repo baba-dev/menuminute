@@ -23,9 +23,9 @@ import {
 import { priceSelection, type PricedCombo, type TiffinQuotedLine } from "./pricing";
 
 /**
- * Tiffin & Home-Chef Hub phase 2 service. Authoring runs inside withOutlet and calls the 0115
+ * Tiffin & Home-Chef Hub phase 2 service. Authoring runs inside withOutlet and calls the 0116
  * definer functions (which re-check membership, outlet scope and outlet_type). The public week and
- * the quote are token-addressed reads of the 0116 functions over the shared pool: PostgreSQL is the
+ * the quote are token-addressed reads of the 0117 functions over the shared pool: PostgreSQL is the
  * authority for QR revocation, publication and organization status on every call, and nothing here
  * is cached in Redis. With TIFFIN_ENABLED off every function behaves as if the feature did not exist.
  */
@@ -138,7 +138,7 @@ type PublicOffer = {
 
 // ── Errors ────────────────────────────────────────────────────────────────────────────────────────
 
-/** Messages raised with SQLSTATE 22023 by the 0115 functions; anything else becomes generic. */
+/** Messages raised with SQLSTATE 22023 by the 0116 functions; anything else becomes generic. */
 const SAFE_22023 = new Set([
   "Invalid slot",
   "Invalid combo",
