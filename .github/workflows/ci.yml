@@ -306,8 +306,7 @@ jobs:
         # Pull requests exercise desktop Chromium; pushes to main (the only releasable path) run every project.
         run: |
           projects=()
-          # TEMPORARY (PR #373): run every project on this PR to validate the mobile fixes. Reverted before merge.
-          true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then projects=(--project=chromium); fi
           pnpm exec playwright test "${projects[@]}" --shard=${{ matrix.shard }}/6 --reporter=blob,github
       - name: Retain shard report for exact-SHA evidence merge
         if: ${{ !cancelled() }}
