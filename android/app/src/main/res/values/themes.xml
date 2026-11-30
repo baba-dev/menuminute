@@ -5,9 +5,17 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:colorAccent">#C2410C</item>
     </style>
-    <!-- Native print bridge dialog (Bluetooth Classic / USB). -->
-    <style name="Theme.MenuMinute.Print" parent="@android:style/Theme.Material.Light.Dialog.NoActionBar">
+    <!-- Fullscreen printer screen: safe area handled by the activity. -->
+    <style name="Theme.MenuMinute.Print" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#C2410C</item>
-        <item name="android:windowCloseOnTouchOutside">false</item>
+        <item name="android:windowBackground">@color/mm_navigation_bar</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.MenuMinute.Print.Dark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#FDBA74</item>
+        <item name="android:windowBackground">@color/mm_navigation_bar_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

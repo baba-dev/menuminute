@@ -21,7 +21,12 @@ import {
 import styles from "./pwa-device-panel.module.css";
 import { isAndroidWebView } from "@/lib/android-native";
 import { AndroidAlertPreferences } from "./android-alert-preferences";
-import { nativePort, nativeRequest, type AndroidNativeWindow } from "@/lib/android-native";
+import {
+  getNativeCapabilities,
+  nativePort,
+  nativeRequest,
+  type AndroidNativeWindow,
+} from "@/lib/android-native";
 import { isInstalledAppClient } from "@/lib/pwa/installed";
 
 type ServerState = {
@@ -71,6 +76,7 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
   const [registered, setRegistered] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [webView, setWebView] = useState(false);
+  const [printerSetup, setPrinterSetup] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(
     "unsupported"
   );
@@ -95,6 +101,8 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
         ?.getRegistration("/")
         .catch(() => undefined);
       setRegistered(Boolean(registration?.active));
+      const capabilities = await getNativeCapabilities(window as unknown as AndroidNativeWindow);
+      setPrinterSetup(capabilities?.capabilities.printerSetup === true);
       return;
     }
     if (!online) {
@@ -348,7 +356,7 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
             : "On iPhone or iPad, first install using Safari → Share → Add to Home Screen (iOS/iPadOS 16.4 or later). Permission is requested only after your tap. Push delivery is best effort; always check the live order and kitchen queues."}
         </p>
       </section>
-      {webView && (
+      {webView && printerSetup && (
         <section className={styles.panel} aria-labelledby="device-printers">
           <div className={styles.heading}>
             <Printer size={22} aria-hidden="true" />

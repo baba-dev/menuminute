@@ -80,6 +80,7 @@ export const nativeCapabilityNames = [
   "bluetoothLE",
   "usbPrinting",
   "systemPrinting",
+  "printerSetup",
   "camera",
   "fileUploads",
   "downloads",

@@ -18,6 +18,7 @@ final class NativeCapabilities {
             .put("bluetoothLE", pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE))
             .put("usbPrinting", pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST))
             .put("systemPrinting", true)
+            .put("printerSetup", true)
             .put("camera", pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
             .put("fileUploads", true)
             .put("downloads", true)

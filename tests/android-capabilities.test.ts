@@ -16,6 +16,7 @@ describe("Android capability protocol", () => {
     expect(result?.capabilities.nativePush).toBe(false);
     expect(result?.capabilities.bluetoothLE).toBe(false);
     expect(result?.capabilities.passkeys).toBe(false);
+    expect(result?.capabilities.printerSetup).toBe(false);
   });
 
   it("rejects incompatible versions and absent bridges", async () => {

@@ -248,7 +248,7 @@ public final class MainActivity extends Activity {
                             case "capabilities.get": respond.accept(NativeCapabilities.describe(this),null); break;
                             case "print.settings": {
                                 if (!web.getUrl().startsWith(ORIGIN + "/dashboard/settings/device")) { respond.accept(null,"Open Device & App settings first"); break; }
-                                startActivity(new Intent(this, PrintBridgeActivity.class));
+                                startActivity(new Intent(this, PrintBridgeActivity.class).putExtra("mm_dark", darkTheme));
                                 respond.accept(true,null); break;
                             }
                             case "push.status": respond.accept(push.status(),null); break;
@@ -463,7 +463,7 @@ public final class MainActivity extends Activity {
             String grant = data.getQueryParameter("grant");
             if (grant == null || !grant.matches("[A-Za-z0-9_-]{20,1900}\\.[A-Za-z0-9_-]{20,200}")) return;
             // Construct a new explicit intent; never forward arbitrary parsed components or extras.
-            startActivity(new Intent(this, PrintBridgeActivity.class).setData(
+            startActivity(new Intent(this, PrintBridgeActivity.class).putExtra("mm_dark", darkTheme).setData(
                 new Uri.Builder().scheme("menuminute-print").authority("receipt").appendQueryParameter("grant", grant).build()));
         } catch (Exception ignored) { }
     }

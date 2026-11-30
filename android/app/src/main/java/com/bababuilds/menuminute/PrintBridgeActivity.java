@@ -60,6 +60,7 @@ public class PrintBridgeActivity extends Activity {
     private RadioGroup list;
     private Button printButton, testButton, refreshButton, pairButton, scanButton;
     private String grant;
+    private boolean dark;
     private long grantReceived;
     private boolean busy, scanning, destroyed, foreground, receiverRegistered;
     private volatile boolean cancelTransfer;
@@ -94,6 +95,10 @@ public class PrintBridgeActivity extends Activity {
     };
 
     @Override protected void onCreate(android.os.Bundle saved) {
+        boolean systemDark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        dark = getIntent() == null ? systemDark : getIntent().getBooleanExtra("mm_dark", systemDark);
+        setTheme(dark ? R.style.Theme_MenuMinute_Print_Dark : R.style.Theme_MenuMinute_Print);
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         buildUi();
@@ -410,6 +415,7 @@ public class PrintBridgeActivity extends Activity {
             } catch (IOException | RuntimeException error) {
                 result = transferStarted
                     ? "Transfer incomplete or uncertain. Check the paper before preparing another receipt. No automatic retry."
+                    : error instanceof ReceiptDownloader.PrintException ? error.getMessage()
                     : "Could not prepare receipt. Return to the receipt and prepare a new print.";
             } finally {
                 if (bytes != null) Arrays.fill(bytes, (byte)0);
@@ -487,12 +493,18 @@ public class PrintBridgeActivity extends Activity {
             root.addView(b,new LinearLayout.LayoutParams(-1,-2));
         list.setOnCheckedChangeListener((group,id) -> updateButtons());
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(getColor(dark ? R.color.mm_navigation_bar_dark : R.color.mm_navigation_bar));
         scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
         // Handle mandatory edge-to-edge on API 36 without clipping native controls.
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
+            if (getWindow().getInsetsController() != null) {
+                int appearance = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : appearance, appearance);
+            }
             scroll.setOnApplyWindowInsetsListener((v,insets) -> {
                 android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
                     | android.view.WindowInsets.Type.displayCutout());
