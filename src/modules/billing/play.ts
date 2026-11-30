@@ -282,6 +282,28 @@ export async function lookupPlayPurchase(
   return found as { organizationId: string; product: PlayProduct; state: string };
 }
 
+/** Recover only from a Developer API snapshot, never from the RTDN/client payload. */
+export async function recoverVerifiedPlayPurchase(
+  token: string,
+  snapshot: PlaySubscriptionSnapshot,
+  expectedOrganizationId?: string
+): Promise<boolean> {
+  if (!snapshot.obfuscatedAccountId || !/^[a-f0-9]{64}$/.test(snapshot.obfuscatedAccountId))
+    return false;
+  const row = await billingQuery<{ found: unknown }>(
+    "SELECT app_private.recover_play_purchase($1,$2,$3,$4,$5,$6) AS found",
+    [
+      token,
+      snapshot.obfuscatedAccountId,
+      snapshot.product,
+      snapshot.playProductId,
+      snapshot.basePlanId,
+      expectedOrganizationId ?? null,
+    ]
+  );
+  return Boolean(row.found);
+}
+
 async function writePlayState(
   eventId: string,
   token: string,

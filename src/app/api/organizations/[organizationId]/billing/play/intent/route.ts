@@ -42,7 +42,8 @@ async function observed_POST(
       throw new ValidationError("Invalid plan. Choose 'ordering' or 'kitchen_pro'");
     if (plan === "kitchen_pro" && !env.PLAY_KITCHEN_ENABLED)
       throw new ValidationError("Kitchen Pro is not available in the Android app yet.");
-    const blocker = await withActor(actor, async (tx) => {
+    const { sku, basePlanId } = playCatalog()[plan];
+    const checkout = await withActor(actor, async (tx) => {
       const owner = await tx.execute<{ allowed: boolean }>(
         sql`SELECT app_private.org_admin(${organizationId},true,false) AS allowed`
       );
@@ -51,8 +52,16 @@ async function observed_POST(
       const row = await tx.execute<{ blocker: string | null }>(
         sql`SELECT app_private.play_checkout_blocker(${organizationId},${plan}) AS blocker`
       );
-      return row.rows[0]?.blocker ?? null;
+      const blocker = row.rows[0]?.blocker ?? null;
+      if (blocker) return { blocker, binding: null };
+      const attribution = await tx.execute<{ binding: string }>(
+        sql`SELECT app_private.prepare_play_checkout(${organizationId},${plan},${playOrganizationBinding(organizationId)},${sku},${basePlanId}) AS binding`
+      );
+      const binding = attribution.rows[0]?.binding;
+      if (!binding) throw new Error("Checkout attribution unavailable");
+      return { blocker: null, binding };
     });
+    const { blocker, binding } = checkout;
     if (blocker === "razorpay")
       throw new ValidationError(
         "This organization is already subscribed on the web. Manage that subscription from the website."
@@ -61,13 +70,13 @@ async function observed_POST(
       throw new ValidationError("Kitchen Pro is not available yet.");
     if (blocker)
       throw new ValidationError("This organization already has an active plan or purchase.");
-    const { sku, basePlanId } = playCatalog()[plan];
+    if (!binding) throw new Error("Checkout attribution unavailable");
     return NextResponse.json(
       {
         product: plan,
         sku,
         basePlanId,
-        obfuscatedAccountId: playOrganizationBinding(organizationId),
+        obfuscatedAccountId: binding,
         paymentMethod: "https://play.google.com/billing",
       },
       { headers: noStore }

@@ -15,6 +15,7 @@ import {
   playOrganizationBinding,
   playProductForSku,
   reconcilePlayPurchase,
+  recoverVerifiedPlayPurchase,
 } from "@/modules/billing/play";
 import { reservePlayPurchaseCall } from "@/modules/billing/play-rate-limit";
 
@@ -64,10 +65,12 @@ async function observed_POST(
         throw new ForbiddenError("Purchase does not belong to this organization.");
     } else {
       const verified = await fetchPlaySubscription(purchaseToken);
-      if (
-        verified.product !== product ||
-        verified.obfuscatedAccountId !== playOrganizationBinding(organizationId)
-      )
+      if (verified.product !== product)
+        throw new ForbiddenError("Purchase could not be associated with this organization.");
+      const recovered = await recoverVerifiedPlayPurchase(purchaseToken, verified, organizationId);
+      // PR A purchases opened before the durable mapping shipped can still be
+      // explicitly restored by the owner when the original binding matches.
+      if (!recovered && verified.obfuscatedAccountId !== playOrganizationBinding(organizationId))
         throw new ForbiddenError("Purchase could not be associated with this organization.");
     }
 
