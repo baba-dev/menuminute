@@ -51,8 +51,8 @@ final class NativeBilling implements PurchasesUpdatedListener {
             @Override public void onBillingServiceDisconnected() { }
         });
     }
-    void purchase(String sku, BiConsumer<Object,String> done) {
-        if (!valid(sku) || pending != null) { done.accept(null,"Purchase unavailable"); return; }
+    void purchase(String sku, String basePlanId, String accountId, BiConsumer<Object,String> done) {
+        if (!valid(sku) || !"monthly".equals(basePlanId) || !accountId.matches("[a-f0-9]{64}") || pending != null) { done.accept(null,"Purchase unavailable"); return; }
         pending = done;
         pendingSku = sku;
         ready(() -> {
@@ -68,13 +68,13 @@ final class NativeBilling implements PurchasesUpdatedListener {
                 if (offers == null) { finish(null,"Subscription unavailable"); return; }
                 ProductDetails.SubscriptionOfferDetails selected = null;
                 for (ProductDetails.SubscriptionOfferDetails offer : offers) {
-                    if ("monthly".equals(offer.getBasePlanId()) && offer.getOfferId() == null) {
+                    if (basePlanId.equals(offer.getBasePlanId()) && offer.getOfferId() == null) {
                         if (selected != null) { finish(null,"Ambiguous subscription"); return; }
                         selected = offer;
                     }
                 }
                 if (selected == null) { finish(null,"Monthly subscription unavailable"); return; }
-                BillingFlowParams flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(java.util.Collections.singletonList(
+                BillingFlowParams flow = BillingFlowParams.newBuilder().setObfuscatedAccountId(accountId).setProductDetailsParamsList(java.util.Collections.singletonList(
                     BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product)
                         .setOfferToken(selected.getOfferToken()).build())).build();
                 BillingResult launched = client.launchBillingFlow(activity, flow);

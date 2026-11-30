@@ -25,7 +25,7 @@ This document supersedes TWA-specific launcher and browser capability statements
 
 - Only the exact HTTPS first-party origin can send main-frame native messages. No unrestricted JavaScript interface, cleartext, file URL access, mixed content or TLS override.
 - Browser handoff codes expire after 90 seconds and are consumed atomically only with the initiating verifier. No session token crosses the bridge. Browser approval shows the account and a comparison code. Existing auth hooks and MFA gates remain authoritative.
-- Android does not grant subscription entitlements or acknowledge purchases. The server re-queries Play and binds ownership.
+- Android does not grant subscription entitlements or acknowledge purchases. A server-generated, non-PII organization identifier is attached to native checkout. The server verifies it with Google before registering new tokens; previously bound tokens retain their ledger ownership. Old TWA versions must update to initiate new purchases. Any unbound legacy purchase requires operator reconciliation rather than guessing its owner.
 - Native file downloads never follow redirects with authenticated cookies. Native print intents reconstruct an explicit in-app intent and retain server-grant validation.
 - Android versioning/signing automation remains unchanged. Native BLE and FCM are follow-up work. Never advertise hardware compatibility before testing.
 

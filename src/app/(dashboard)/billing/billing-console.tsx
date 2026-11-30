@@ -164,11 +164,19 @@ export function BillingConsole({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ plan }),
         });
-        const intent = (await intentRes.json()) as { message?: string; sku?: string };
-        if (!intentRes.ok || !intent.sku)
+        const intent = (await intentRes.json()) as {
+          message?: string;
+          sku?: string;
+          basePlanId?: string;
+          obfuscatedAccountId?: string;
+        };
+        if (!intentRes.ok || !intent.sku || !intent.basePlanId || !intent.obfuscatedAccountId)
           throw new Error(intent.message ?? "We could not start the purchase.");
         // 2. Google Play's own purchase sheet.
-        const token = await purchaseWithPlay(intent.sku);
+        const token = await purchaseWithPlay(intent.sku, undefined, {
+          basePlanId: intent.basePlanId,
+          obfuscatedAccountId: intent.obfuscatedAccountId,
+        });
         setNotice({ kind: "info", text: "Purchase received. Confirming it with Google Play…" });
         // 3. The server re-queries Google Play and only then unlocks the plan.
         const result = await verifyPlayPurchase(intent.sku, token);
@@ -210,15 +218,20 @@ export function BillingConsole({
     void (async () => {
       try {
         let restored = 0;
+        let failed = false;
         for (const sku of restoreSkus) {
           for (const token of await listPlayPurchaseTokens(sku)) {
             if (cancelled) return;
-            restored += 1;
-            await verifyPlayPurchase(sku, token).catch(() => undefined);
+            try {
+              await verifyPlayPurchase(sku, token);
+              restored += 1;
+            } catch {
+              failed = true;
+            }
           }
         }
         try {
-          window.sessionStorage.setItem("mm.play.restored", organizationId);
+          if (!failed) window.sessionStorage.setItem("mm.play.restored", organizationId);
         } catch {
           /* ignore */
         }

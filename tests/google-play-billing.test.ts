@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   query: vi.fn(),
   env: {
     PLAY_BILLING_ENABLED: true,
+    AUTH_SECRET: "isolated-unit-test-signing-material-only",
     COMMUNITY_EDITION: false,
     GOOGLE_PLAY_PACKAGE_NAME: "com.bababuilds.menuminute",
     GOOGLE_PLAY_RTDN_AUDIENCE: "https://food.bababuilds.com/api/webhooks/billing/google-play",
@@ -21,6 +22,7 @@ vi.mock("@/modules/billing/razorpay", () => ({ billingQuery: m.query }));
 
 import {
   isPlausiblePurchaseToken,
+  playOrganizationBinding,
   normalizePlaySubscription,
   parsePubSubPush,
   verifyPubSubPushToken,
@@ -50,6 +52,19 @@ const subscription = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("Play subscription normalization (Developer API payload)", () => {
+  it("reads Google-verified organization binding without exposing customer PII", () => {
+    const binding = playOrganizationBinding("organization-a");
+    expect(binding).toMatch(/^[a-f0-9]{64}$/);
+    expect(binding).not.toBe(playOrganizationBinding("organization-b"));
+    expect(playOrganizationBinding("organization-a")).toBe(binding);
+    expect(
+      normalizePlaySubscription(
+        subscription({ externalAccountIdentifiers: { obfuscatedExternalAccountId: binding } })
+      ).obfuscatedAccountId
+    ).toBe(binding);
+    expect(normalizePlaySubscription(subscription()).obfuscatedAccountId).toBeNull();
+  });
+
   it("maps a valid subscription to our catalog", () => {
     expect(normalizePlaySubscription(subscription())).toMatchObject({
       product: "ordering",

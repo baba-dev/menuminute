@@ -48,13 +48,16 @@ export class PlayPurchaseCancelled extends Error {
 /** Opens the Google Play purchase sheet for a subscription SKU and returns the purchase token. */
 export async function purchaseWithPlay(
   sku: string,
-  w: PlayBillingWindow = browserWindow()
+  w: PlayBillingWindow = browserWindow(),
+  binding?: { obfuscatedAccountId: string; basePlanId: string }
 ): Promise<string> {
   const port = nativePort(w);
   if (port) {
     let token: unknown;
     try {
-      token = await nativeRequest(port, "billing.purchase", { sku });
+      if (!binding || !/^[a-f0-9]{64}$/.test(binding.obfuscatedAccountId))
+        throw new Error("Purchase is missing its organization authorization.");
+      token = await nativeRequest(port, "billing.purchase", { sku, ...binding });
     } catch (error) {
       if (error instanceof Error && error.message === "cancelled") throw new PlayPurchaseCancelled();
       throw error;

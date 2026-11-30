@@ -20,6 +20,8 @@ function portWith(reply: (action: string, sku: string) => Record<string, unknown
   return { MenuMinuteNative: port };
 }
 
+const binding = { obfuscatedAccountId: "a".repeat(64), basePlanId: "monthly" };
+
 describe("Android WebView Play transport", () => {
   it("uses the native transport without granting entitlements locally", async () => {
     const token = ["play", "purchase", "test", "12345678"].join("-");
@@ -28,18 +30,27 @@ describe("Android WebView Play transport", () => {
       return { value: action === "billing.purchase" ? token : [token] };
     });
     expect(playBillingSupported(w)).toBe(true);
-    expect(await purchaseWithPlay("menuminute_ordering", w)).toBe(token);
+    expect(await purchaseWithPlay("menuminute_ordering", w, binding)).toBe(token);
     expect(await listPlayPurchaseTokens("menuminute_ordering", w)).toEqual([token]);
   });
 
   it("treats cancellation separately and rejects malformed callbacks", async () => {
     const cancelled = portWith(() => ({ error: "cancelled" }));
-    await expect(purchaseWithPlay("menuminute_ordering", cancelled)).rejects.toBeInstanceOf(
+    await expect(purchaseWithPlay("menuminute_ordering", cancelled, binding)).rejects.toBeInstanceOf(
       PlayPurchaseCancelled
     );
     const invalid = portWith(() => ({ value: true }));
-    await expect(purchaseWithPlay("menuminute_ordering", invalid)).rejects.toThrow();
+    await expect(purchaseWithPlay("menuminute_ordering", invalid, binding)).rejects.toThrow();
     await expect(listPlayPurchaseTokens("menuminute_ordering", invalid)).rejects.toThrow();
+  });
+
+  it("requires an organization binding before native checkout", async () => {
+    const w = portWith(() => {
+      throw new Error("must not reach native billing");
+    });
+    await expect(purchaseWithPlay("menuminute_ordering", w)).rejects.toThrow(
+      "missing its organization authorization"
+    );
   });
 
   it("does not expose Play checkout in a normal browser", () => {
