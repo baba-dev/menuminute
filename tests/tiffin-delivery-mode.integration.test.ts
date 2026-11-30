@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { admin, fixture } from "./helpers";
+import { insertOrderAsBooking } from "./tiffin-delivery-seed";
 import { migrateDatabase } from "../scripts/migration-runner";
 
 const MIGRATION_TAG = "0118_tiffin_delivery_mode";
@@ -86,7 +87,9 @@ async function insertOrder(outletId: string, mode: string, status = "ready") {
   orderSeq += 1;
   const id = `dm-${outletId}-${mode}-${orderSeq}`;
   await admin(async (_db, pool) => {
-    await pool.query(
+    await insertOrderAsBooking(
+      pool,
+      id,
       `insert into orders(id,restaurant_id,order_number,status,fulfillment_mode,payment_status,currency,
         total_minor,tracking_token)
        values($1,$2,$3,$4,$5,'unpaid','INR',1000,$6)`,

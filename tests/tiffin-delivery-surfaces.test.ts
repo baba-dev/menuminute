@@ -1,6 +1,7 @@
 import { afterEach, afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { nanoid } from "nanoid";
 import { admin, fixture } from "./helpers";
+import { insertOrderAsBooking } from "./tiffin-delivery-seed";
 import { env } from "../src/lib/config/env";
 import {
   FULFILLMENT_MODES,
@@ -365,13 +366,17 @@ describe("reports count delivery separately", () => {
         [f.outlet.id, ["pickup", "delivery"]]
       );
       let n = 8000;
-      const add = (mode: string, total: number, status: string) =>
-        pool.query(
+      const add = (mode: string, total: number, status: string) => {
+        const id = uuid();
+        return insertOrderAsBooking(
+          pool,
+          id,
           `insert into orders(id,restaurant_id,order_number,status,fulfillment_mode,payment_status,
              currency,total_minor,subtotal_minor,tracking_token)
            values($1,$2,$3,$4,$5,'unpaid','INR',$6,$6,$7)`,
-          [uuid(), f.outlet.id, n++, status, mode, total, uuid()]
+          [id, f.outlet.id, n++, status, mode, total, uuid()]
         );
+      };
       await add("delivery", 1000, "collected");
       await add("delivery", 400, "cancelled");
       await add("pickup", 500, "collected");
@@ -456,7 +461,9 @@ describe("assistant order transitions for delivery", () => {
     const base = 2000 + Math.floor(Math.random() * 6000);
     await admin(async (_db, pool) => {
       const add = (id: string, n: number, status: string) =>
-        pool.query(
+        insertOrderAsBooking(
+          pool,
+          id,
           `insert into orders(id,restaurant_id,tracking_token,order_number,status,
              fulfillment_mode,payment_status,currency,total_minor,expires_at)
            values($1,$2,$3,$4,$5,'delivery','unpaid','INR',21000,now()+interval '1 hour')`,

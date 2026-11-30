@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { admin, fixture } from "./helpers";
+import { insertOrderAsBooking } from "./tiffin-delivery-seed";
 import { ReportsHub } from "../src/components/reports/reports-hub";
 import { LiveOrdersBoard } from "../src/app/(dashboard)/dashboard/orders/live-orders-board";
 import { reportQuerySchema } from "../src/modules/reports/contracts";
@@ -34,13 +35,17 @@ async function reportData(withDelivery: boolean) {
         [f.outlet.id]
       );
     let n = 9100;
-    const add = (mode: string, total: number) =>
-      pool.query(
+    const add = (mode: string, total: number) => {
+      const id = crypto.randomUUID();
+      return insertOrderAsBooking(
+        pool,
+        id,
         `insert into orders(id,restaurant_id,order_number,status,fulfillment_mode,payment_status,
            currency,total_minor,subtotal_minor,tracking_token)
          values($1,$2,$3,'collected',$4,'unpaid','INR',$5,$5,$6)`,
-        [crypto.randomUUID(), f.outlet.id, n++, mode, total, crypto.randomUUID()]
+        [id, f.outlet.id, n++, mode, total, crypto.randomUUID()]
       );
+    };
     await add("pickup", 500);
     if (withDelivery) await add("delivery", 1000);
     else await add("dine_in", 300);

@@ -86,6 +86,8 @@ const PRESERVED: Record<string, string> = {
   // Tiffin Hub (migration 0114): direct access revoked and nothing writes these in phase 1; the demo
   // outlet is a restaurant, never a tiffin outlet, and demo code never resets them.
   tiffin_areas: "tiffin planning table; never written for the demo outlet",
+  // 0119: only app_private.tiffin_book writes it, and only for outlet_type='tiffin' outlets.
+  tiffin_bookings: "tiffin booking link; never written for the demo outlet (a restaurant)",
   tiffin_combo_addons: "tiffin planning table; never written for the demo outlet",
   tiffin_combo_items: "tiffin planning table; never written for the demo outlet",
   tiffin_combos: "tiffin planning table; never written for the demo outlet",
