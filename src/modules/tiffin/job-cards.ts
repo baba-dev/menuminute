@@ -38,6 +38,8 @@ export type JobCard = {
   /** Counted bookings; packing and route list at most 500 of them (lowest order numbers first). */
   bookingCount: number;
   truncated: boolean;
+  /** True when a counted order's combo was edited after it was booked: dish totals may differ from what was sold. */
+  prepStale: boolean;
   prep: {
     combos: { id: string; name: string; quantity: number }[];
     dishes: { label: string; quantity: number }[];
@@ -46,7 +48,14 @@ export type JobCard = {
   packing: {
     orderNumber: number;
     customerName: string | null;
-    lines: { comboId: string | null; name: string; quantity: number; addons: string[] }[];
+    lines: {
+      comboId: string | null;
+      name: string;
+      quantity: number;
+      /** The booking-time item summary, e.g. "Dal x1, Roti x4". */
+      summary: string | null;
+      addons: string[];
+    }[];
     fulfillmentMode: string;
     status: string;
     pending: boolean;

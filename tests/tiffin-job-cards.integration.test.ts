@@ -124,7 +124,13 @@ describe("tiffin job card: worked example and totals", () => {
     expect(c.prep.addons).toEqual([{ label: "Extra roti", quantity: 3 }]);
     expect(c.packing.map((p) => p.customerName)).toEqual(["Asha Rao", "Ben"]);
     expect(c.packing[0]!.lines).toEqual([
-      { comboId: o.thali, name: "Veg Thali", quantity: 3, addons: ["Extra roti"] },
+      {
+        comboId: o.thali,
+        name: "Veg Thali",
+        quantity: 3,
+        summary: "Dal x1, Roti x4",
+        addons: ["Extra roti"],
+      },
     ]);
     expect(c.slotKind).toBe("lunch");
     expect(c.date).toBe(tomorrow);
@@ -440,5 +446,23 @@ describe("tiffin job card: route handler", () => {
     const denied = await get(o.outletId, `?date=${tomorrow}&slot=lunch`);
     expect(denied.status).toBe(403);
     expect(await denied.text()).not.toMatch(/Rose Lane|9876543210/);
+  });
+});
+
+describe("tiffin job card: booked summary and stale prep", () => {
+  it("returns the booked summary per packing line and flags dish totals after a combo edit", async () => {
+    const { o, tomorrow } = await seedPast();
+    await book(o, tomorrow);
+    const before = await card(o, tomorrow);
+    expect(before.prepStale).toBe(false);
+    expect(before.packing[0]!.lines[0]!.summary).toBe("Dal x1, Roti x4");
+    await sql(
+      "update tiffin_combos set updated_at=clock_timestamp()+interval '1 minute' where id=$1",
+      [o.thali]
+    );
+    const after = await card(o, tomorrow);
+    expect(after.prepStale).toBe(true);
+    // Combo counts stay the booked figures; only dish totals can drift.
+    expect(after.prep.combos).toEqual(before.prep.combos);
   });
 });

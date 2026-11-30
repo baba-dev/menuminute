@@ -39,7 +39,7 @@ DECLARE
  c_cap constant integer:=500;
  v_org text; v_tz text; s tiffin_slots%ROWTYPE; v_cutoff timestamptz;
  v_ids text[]; v_cap_ids text[]; v_total bigint; v_pending bigint; v_meals bigint;
- v_combos jsonb; v_dishes jsonb; v_addons jsonb; v_packing jsonb; v_route jsonb;
+ v_combos jsonb; v_dishes jsonb; v_addons jsonb; v_packing jsonb; v_route jsonb; v_stale boolean;
  v_entitled boolean; v_can_orders boolean;
 BEGIN
  IF NOT app_private.tiffin_can(p_outlet,'read') THEN RAISE EXCEPTION 'Not allowed' USING ERRCODE='42501'; END IF;
@@ -80,7 +80,7 @@ BEGIN
 
  SELECT COALESCE(jsonb_agg(jsonb_build_object('orderNumber',o.order_number,'customerName',o.customer_name,
    'lines',(SELECT COALESCE(jsonb_agg(jsonb_build_object('comboId',oi.dish_id,'name',oi.item_name,
-      'quantity',oi.quantity,'addons',(SELECT COALESCE(jsonb_agg(a.opt->>'optionName'),'[]'::jsonb)
+      'quantity',oi.quantity,'summary',oi.notes,'addons',(SELECT COALESCE(jsonb_agg(a.opt->>'optionName'),'[]'::jsonb)
         FROM jsonb_array_elements(CASE WHEN jsonb_typeof(oi.selected_options)='array'
           THEN oi.selected_options ELSE '[]'::jsonb END) a(opt) WHERE a.opt->>'groupId'='addons'))
      ORDER BY oi.item_name,oi.id),'[]'::jsonb) FROM order_items oi WHERE oi.order_id=o.id AND oi.restaurant_id=p_outlet),
@@ -88,6 +88,13 @@ BEGIN
   ORDER BY o.order_number,o.id),'[]'::jsonb)
  INTO v_packing
  FROM orders o WHERE o.restaurant_id=p_outlet AND o.id=ANY(v_cap_ids);
+
+ -- Dish totals read the combo's CURRENT items (order_items keeps only the booked text summary, returned per
+ -- packing line). prepStale is true when any counted order's combo was edited after the order was placed, so the
+ -- UI can tell the owner to check the booked summaries instead of silently trusting changed dish totals.
+ SELECT EXISTS(SELECT 1 FROM order_items oi JOIN orders o ON o.restaurant_id=oi.restaurant_id AND o.id=oi.order_id
+   JOIN tiffin_combos c ON c.organization_id=v_org AND c.outlet_id=p_outlet AND c.id=oi.dish_id
+   WHERE oi.restaurant_id=p_outlet AND oi.order_id=ANY(v_ids) AND c.updated_at>o.created_at) INTO v_stale;
 
  v_entitled:=app_private.entitlement_allowed(v_org,'ordering.new') OR app_private.is_community_edition();
  v_can_orders:=app_private.can_outlet(p_outlet,'orders.read');
@@ -110,7 +117,7 @@ BEGIN
 
  RETURN jsonb_build_object('date',p_date::text,'slotKind',p_slot,'locked',p_now>=v_cutoff,
   'cutoffAt',to_char(v_cutoff AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
-  'pendingCount',v_pending,'meals',v_meals,'bookingCount',v_total,'truncated',v_total>c_cap,
+  'pendingCount',v_pending,'meals',v_meals,'bookingCount',v_total,'truncated',v_total>c_cap,'prepStale',v_stale,
   'prep',jsonb_build_object('combos',v_combos,'dishes',v_dishes,'addons',v_addons),
   'packing',v_packing,'route',v_route,'routeLocked',NOT v_entitled,
   'routeRestricted',v_entitled AND NOT v_can_orders);
