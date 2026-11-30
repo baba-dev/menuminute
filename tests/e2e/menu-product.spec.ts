@@ -154,7 +154,8 @@ test("owner completes free menu, reviewed photograph, publication and permanent 
   await dishSearch.clear();
   if ((page.viewportSize()?.width ?? 1440) <= 720) {
     await page.getByRole("button", { name: "Preview draft" }).click();
-    await expect(page.getByText("Draft preview — not public")).toBeVisible();
+    // The inline studio preview also renders this label until the dialog opens; scope to the dialog.
+    await expect(page.getByRole("dialog").getByText("Draft preview — not public")).toBeVisible();
     await page.getByRole("button", { name: "Back to edit" }).click();
   } else {
     await expect(page.getByLabel("Integrated private draft preview")).toHaveCount(0);
