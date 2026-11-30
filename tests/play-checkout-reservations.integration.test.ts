@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { fixture } from "./helpers";
+import { admin, fixture } from "./helpers";
 import { withActor } from "../src/modules/tenancy/service";
 
 describe("Play checkout reservation", () => {
@@ -30,6 +30,26 @@ describe("Play checkout reservation", () => {
     await withActor(f.actor, (tx) =>
       tx.execute(sql`SELECT app_private.cancel_play_checkout(${org},${winner?.attemptId})`)
     );
-    expect((await reserve())?.attemptId).not.toBe(winner?.attemptId);
+    const next = await reserve();
+    expect(next?.attemptId).toBeTruthy();
+    expect(next?.attemptId).not.toBe(winner?.attemptId);
+    await admin(async (_, pool) => {
+      const token = "delayed_" + crypto.randomUUID();
+      const recover = await pool.query(
+        "select app_private.recover_play_attempt($1,$2,'ordering','menuminute_ordering','monthly',$3,$4) as result",
+        [token, binding, org, winner?.attemptId]
+      );
+      expect(recover.rows[0]?.result).toMatchObject({ organizationId: org });
+      const attempts = await pool.query(
+        "select attempt_id,status from app_private.play_checkout_reservations where organization_id=$1",
+        [org]
+      );
+      expect(attempts.rows).toEqual(
+        expect.arrayContaining([
+          { attempt_id: winner?.attemptId, status: "associated" },
+          { attempt_id: next?.attemptId, status: "open" },
+        ])
+      );
+    });
   });
 });

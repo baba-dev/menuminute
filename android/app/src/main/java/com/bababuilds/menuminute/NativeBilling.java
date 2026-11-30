@@ -15,6 +15,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
     private String pendingSku;
     private String pendingAccount;
     private String pendingAttempt;
+    private boolean sheetLaunched;
     private boolean closed, connecting;
     private final java.util.ArrayList<Runnable> readyQueue = new java.util.ArrayList<>();
     private final java.util.ArrayList<BiConsumer<Object,String>> failureQueue = new java.util.ArrayList<>();
@@ -61,15 +62,16 @@ final class NativeBilling implements PurchasesUpdatedListener {
         pendingSku = sku;
         pendingAccount = accountId;
         pendingAttempt = attemptId;
+        sheetLaunched = false;
         ready(() -> client.queryPurchasesAsync(QueryPurchasesParams.newBuilder()
             .setProductType(BillingClient.ProductType.SUBS).build(), (status, existing) -> activity.runOnUiThread(() -> {
             if (closed || pending == null) return;
-            if (status.getResponseCode() != BillingClient.BillingResponseCode.OK) { finish(null,"Could not check existing purchases. Restore before paying."); return; }
+            if (status.getResponseCode() != BillingClient.BillingResponseCode.OK) { finish(null,"not-launched: Could not check existing purchases. Restore before paying."); return; }
             for (Purchase purchase : existing) {
                 if (purchase.getProducts().contains(sku)
                     && (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED
                         || purchase.getPurchaseState() == Purchase.PurchaseState.PENDING)) {
-                    finish(null,"Google Play already has this product. Restore purchases before paying again.");
+                    finish(null,"not-launched: Google Play already has this product. Restore purchases before paying again.");
                     return;
                 }
             }
@@ -79,29 +81,30 @@ final class NativeBilling implements PurchasesUpdatedListener {
             client.queryProductDetailsAsync(params, (result, details) -> activity.runOnUiThread(() -> {
                 if (closed || pending == null) return;
                 if (result.getResponseCode() != BillingClient.BillingResponseCode.OK
-                    || details.getProductDetailsList().size() != 1) { finish(null,"Subscription unavailable"); return; }
+                    || details.getProductDetailsList().size() != 1) { finish(null,"not-launched: Subscription unavailable"); return; }
                 ProductDetails product = details.getProductDetailsList().get(0);
                 List<ProductDetails.SubscriptionOfferDetails> offers = product.getSubscriptionOfferDetails();
-                if (offers == null) { finish(null,"Subscription unavailable"); return; }
+                if (offers == null) { finish(null,"not-launched: Subscription unavailable"); return; }
                 ProductDetails.SubscriptionOfferDetails selected = null;
                 for (ProductDetails.SubscriptionOfferDetails offer : offers) {
                     if (basePlanId.equals(offer.getBasePlanId()) && offer.getOfferId() == null) {
-                        if (selected != null) { finish(null,"Ambiguous subscription"); return; }
+                        if (selected != null) { finish(null,"not-launched: Ambiguous subscription"); return; }
                         selected = offer;
                     }
                 }
-                if (selected == null) { finish(null,"Monthly subscription unavailable"); return; }
+                if (selected == null) { finish(null,"not-launched: Monthly subscription unavailable"); return; }
                 BillingFlowParams flow = BillingFlowParams.newBuilder().setObfuscatedAccountId(accountId).setObfuscatedProfileId(attemptId).setProductDetailsParamsList(java.util.Collections.singletonList(
                     BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product)
                         .setOfferToken(selected.getOfferToken()).build())).build();
                 BillingResult launched = client.launchBillingFlow(activity, flow);
-                if (launched.getResponseCode() != BillingClient.BillingResponseCode.OK) finish(null,"Unable to open Google Play");
+                if (launched.getResponseCode() != BillingClient.BillingResponseCode.OK) finish(null,"not-launched: Unable to open Google Play");
+                else sheetLaunched = true;
             }));
-        })), (value,error) -> finish(value,error));
+        })), (value,error) -> finish(value,"not-launched: " + error));
     }
     @Override public void onPurchasesUpdated(BillingResult result, List<Purchase> purchases) {
         activity.runOnUiThread(() -> {
-            if (pending == null) return;
+            if (pending == null || !sheetLaunched) return;
             if (result.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED) { finish(null,"cancelled"); return; }
             if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
                 for (Purchase p : purchases) {
@@ -163,7 +166,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
     }
     private void finish(Object value, String error) {
         BiConsumer<Object,String> callback = pending;
-        pending = null; pendingSku = null; pendingAccount = null; pendingAttempt = null;
+        pending = null; pendingSku = null; pendingAccount = null; pendingAttempt = null; sheetLaunched = false;
         if (callback != null) callback.accept(value,error);
     }
     void close() { closed = true; finish(null,"Billing closed"); readyQueue.clear(); failureQueue.clear(); client.endConnection(); }

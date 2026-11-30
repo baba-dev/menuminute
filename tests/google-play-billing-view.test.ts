@@ -173,7 +173,7 @@ describe("billing page in the Play app", () => {
     expect(view.subscriptions[0]!.cancelScheduled).toBe(true);
   });
   it("blocks both providers while a purchase is pending or unresolved", () => {
-    for (const state of ["registered", "pending", "conflict", "on_hold", "paused"]) {
+    for (const state of ["registered", "pending", "conflict", "on_hold", "paused", "checkout_unresolved"]) {
       const playSubscriptions = [{ product: "ordering", state, autoRenewing: false }];
       for (const playClient of [true, false]) {
         const view = buildBillingPageView({

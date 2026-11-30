@@ -10,6 +10,7 @@ import {
   listPlayPurchaseTokens,
   playBillingSupported,
   PlayPurchaseCancelled,
+  PlayPurchaseNotLaunched,
   purchaseWithPlay,
   queryPlayLocalizedPrice,
   type PlayLocalizedPrice,
@@ -152,7 +153,7 @@ export function BillingConsole({
           key: data.keyId,
           subscription_id: data.subscriptionId,
           name: "MenuMinute",
-          description: `${card.label} (${priceLabel(card.key, card.price.label)}/month)`,
+          description: `${card.label} (${card.price.label}/month)`,
           theme: { color: "#ea580c" },
           handler: () => {
             setNotice({
@@ -245,12 +246,17 @@ export function BillingConsole({
         );
         router.refresh();
       } catch (error) {
-        if (error instanceof PlayPurchaseCancelled && attemptId) {
+        if (
+          (error instanceof PlayPurchaseCancelled || error instanceof PlayPurchaseNotLaunched) &&
+          attemptId
+        ) {
           await fetch(`/api/organizations/${organizationId}/billing/play/cancel-intent`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ attemptId }),
           }).catch(() => undefined);
+          if (error instanceof PlayPurchaseNotLaunched)
+            setNotice({ kind: "error", text: error.message });
         } else if (!(error instanceof PlayPurchaseCancelled))
           setNotice({
             kind: "error",

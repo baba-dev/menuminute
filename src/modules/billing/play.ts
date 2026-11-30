@@ -198,7 +198,7 @@ export function normalizePlaySubscription(raw: unknown): PlaySubscriptionSnapsho
     state,
     expiry,
     autoRenewing: item.autoRenewingPlan?.autoRenewEnabled === true,
-    latestOrderId: data.latestOrderId ?? item.latestSuccessfulOrderId ?? null,
+    latestOrderId: item.latestSuccessfulOrderId ?? data.latestOrderId ?? null,
     linkedPurchaseToken: data.linkedPurchaseToken ?? null,
     obfuscatedAccountId: data.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null,
     obfuscatedProfileId: data.externalAccountIdentifiers?.obfuscatedExternalProfileId ?? null,
@@ -387,6 +387,11 @@ async function reconcileLocked(params: {
   token: string;
   revokeIfOrder?: string;
 }): Promise<PlayReconcileResult> {
+  if (params.revokeIfOrder !== undefined)
+    await billingQuery("SELECT app_private.remember_play_void($1,$2) AS recorded", [
+      params.token,
+      params.revokeIfOrder,
+    ]);
   const snapshot = await fetchPlaySubscription(params.token);
   const revoke =
     params.revokeIfOrder !== undefined && snapshot.latestOrderId === params.revokeIfOrder;

@@ -9,6 +9,8 @@ REVOKE ALL ON app_private.play_voided_orders FROM PUBLIC,menuminute_app,menuminu
 
 -- Known-token reconciliation: no provider credentials or tokens exposed to app/worker roles.
 -- Pending cancellation can legitimately have no expiry. Do not invent a paid period.
+ALTER TABLE app_private.play_purchases ADD COLUMN conflict_review_required boolean NOT NULL DEFAULT false;
+
 CREATE OR REPLACE FUNCTION app_private.record_play_state(
   p_event text,p_token text,p_product text,p_play_product text,p_base_plan text,
   p_state text,p_expiry timestamptz,p_auto_renewing boolean,p_order text,
@@ -61,14 +63,14 @@ BEGIN
 
   SELECT * INTO cur FROM entitlement_grants WHERE id=pur.active_grant_id;
 
-  IF entitled AND (pur.state='conflict' OR EXISTS(
+  IF entitled AND (pur.conflict_review_required OR pur.state='conflict' OR EXISTS(
     SELECT 1 FROM app_private.razorpay_subscriptions r WHERE r.organization_id=pur.organization_id
     AND (r.status IN ('authenticated','active','pending') AND r.cancel_requested_at IS NULL
       OR r.current_end>clock_timestamp())
   )) THEN
     UPDATE entitlement_grants SET revoked_at=clock_timestamp()
       WHERE id=pur.active_grant_id AND revoked_at IS NULL;
-    UPDATE app_private.play_purchases SET state='conflict',expiry_time=p_expiry,
+    UPDATE app_private.play_purchases SET state='conflict',conflict_review_required=true,expiry_time=p_expiry,
       auto_renewing=p_auto_renewing,latest_order_id=COALESCE(p_order,latest_order_id),
       play_product_id=p_play_product,base_plan_id=p_base_plan,test_purchase=p_test,
       last_verified_at=clock_timestamp(),updated_at=clock_timestamp(),active_grant_id=NULL
@@ -102,7 +104,7 @@ BEGIN
           AND e.starts_at<p_expiry AND e.ends_at>clock_timestamp()) THEN
         -- Another paid/operator entitlement already covers this window. Google has been paid, so never
         -- fail silently and never double-grant: surface for refund/cancellation by an operator.
-        UPDATE app_private.play_purchases SET state='conflict',expiry_time=p_expiry,
+        UPDATE app_private.play_purchases SET state='conflict',conflict_review_required=true,expiry_time=p_expiry,
           auto_renewing=p_auto_renewing,latest_order_id=p_order,play_product_id=p_play_product,
           base_plan_id=p_base_plan,test_purchase=p_test,last_verified_at=clock_timestamp(),
           updated_at=clock_timestamp(),active_grant_id=NULL
@@ -227,6 +229,10 @@ BEGIN
    'currentPeriodEnd',expiry_time,'autoRenewing',auto_renewing,'createdAt',created_at,
    'testPurchase',test_purchase) ORDER BY created_at DESC)
   FROM app_private.play_purchases WHERE organization_id=p_org AND state<>'replaced'
+ ),'[]'::jsonb) || COALESCE((
+  SELECT jsonb_agg(jsonb_build_object('product',product_key,'state','checkout_unresolved',
+    'currentPeriodEnd',NULL,'autoRenewing',false,'createdAt',created_at))
+  FROM app_private.play_checkout_reservations WHERE organization_id=p_org AND status='open'
  ),'[]'::jsonb);
 END $$;
 
@@ -252,3 +258,17 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION app_private.register_verified_legacy_play(text,text,text,text) FROM PUBLIC,menuminute_app,menuminute_worker;
 GRANT EXECUTE ON FUNCTION app_private.register_verified_legacy_play(text,text,text,text) TO menuminute_billing;
+
+-- Retain authenticated voided-order evidence, including earlier billing cycles.
+CREATE FUNCTION app_private.remember_play_void(p_token text,p_order text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF p_order IS NULL OR length(p_order) NOT BETWEEN 1 AND 200 THEN
+   RAISE EXCEPTION 'Invalid voided order' USING ERRCODE='22023';
+ END IF;
+ INSERT INTO app_private.play_voided_orders(purchase_token,order_id) VALUES(p_token,p_order)
+ ON CONFLICT DO NOTHING;
+ RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION app_private.remember_play_void(text,text) FROM PUBLIC,menuminute_app,menuminute_worker;
+GRANT EXECUTE ON FUNCTION app_private.remember_play_void(text,text) TO menuminute_billing;

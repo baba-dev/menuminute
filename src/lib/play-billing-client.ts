@@ -39,6 +39,8 @@ export function playBillingSupported(w: PlayBillingWindow = browserWindow()): bo
   );
 }
 
+export class PlayPurchaseNotLaunched extends Error {}
+
 export class PlayPurchaseCancelled extends Error {
   constructor() {
     super("Purchase cancelled");
@@ -59,6 +61,8 @@ export async function purchaseWithPlay(
         throw new Error("Purchase is missing its organization authorization.");
       token = await nativeRequest(port, "billing.purchase", { sku, ...binding });
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith("not-launched: "))
+        throw new PlayPurchaseNotLaunched(error.message.slice("not-launched: ".length));
       if (error instanceof Error && error.message === "cancelled")
         throw new PlayPurchaseCancelled();
       throw error;

@@ -40,10 +40,17 @@ A unified native printer selector and serialized transfer manager now provide Cl
 
 ## B4 checkout and recovery (implementation in progress)
 
-- Migration 0128 adds an organization-wide 30-minute checkout reservation under the same organization lock used by Razorpay. Known registered/pending/conflict/hold purchases block repeat checkout; explicit cancellation releases only the initiating owner's matching attempt. An ambiguous callback is not cancellation.
+- Migration 0128 adds an organization-wide durable checkout reservation under the same organization lock used by Razorpay. Known registered/pending/conflict/hold purchases block repeat checkout; explicit cancellation releases only the initiating owner's matching attempt. An ambiguous callback is not cancellation.
 - The native client queries owned subscriptions before opening Play, forwards both pending and purchased tokens, and verifies callbacks against the expected SKU and obfuscated account. Play is still authoritative; no local acknowledgement or entitlement.
 - Localized monthly base-plan price is queried from ProductDetails and validated. Unsupported clients fall back to “See Google Play,” not INR web pricing. This is an offer price, not proof of the amount of an existing renewal.
 - Migration 0129 adds isolated leases for scheduled known-token recovery. Run `pnpm exec tsx scripts/play-reconcile.ts` every five minutes in a restricted billing-capable service with existing Play and billing credentials; do not grant the normal worker role access to purchase tokens. This command is not yet installed or scheduled on the VPS. RTDN remains the primary recovery path for unknown tokens.
-- A finite reservation cannot guarantee zero duplicate charges when a sheet stays open past the reservation or external/provider events are delayed. The existing conflict ledger prevents double entitlement; operators must resolve verified conflicting charges with Google Play. No automatic refunds are introduced. Keep Play billing disabled until license-tester scenarios pass.
+- An unresolved checkout does not expire automatically. Explicit sheet cancellation or confirmed pre-launch failure may release the exact attempt; uncertain outcomes require restore or operator review. External/provider races still cannot guarantee zero duplicate charges. The existing conflict ledger prevents double entitlement; operators must resolve verified conflicting charges with Google Play. No automatic refunds are introduced. Keep Play billing disabled until license-tester scenarios pass.
 
 - Acknowledgement now records a monotonic fact without replaying a stale entitlement snapshot. The Play checkout checks the restricted writer before opening the sheet. Unverified registered rows are visible to owners as pending. Final CI, cross-provider timing tests, Play license tests and operational scheduling are required.
+
+## B4 financial-integrity audit
+
+- Every new purchase has a stable organization account binding plus a unique non-PII checkout profile identifier. History survives cancellation. Older clients can restore but must update for new checkout.
+- Per-token PostgreSQL session advisory locks serialize provider reads and writes; direct/session connections required, not transaction pooling. Only the restricted billing role can bind verified tokens.
+- Authenticated voided order IDs survive restore/sweep and cannot re-grant the same refunded order. Conflicting purchases require operator review.
+- Final CI and actual provider testing remain mandatory. No production changes.

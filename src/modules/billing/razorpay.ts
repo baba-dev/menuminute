@@ -116,7 +116,10 @@ async function assertBillingIdentity(client: PoolClient) {
  */
 export async function withPlayReconciliationLock<T>(token: string, work: () => Promise<T>) {
   const client = await isolatedPool().connect();
-  const key = crypto.createHash("sha256").update("play-reconcile:" + token).digest("hex");
+  const key = crypto
+    .createHash("sha256")
+    .update("play-reconcile:" + token)
+    .digest("hex");
   let acquired = false;
   let destroy = false;
   try {

@@ -274,7 +274,9 @@ export function buildBillingPageView(input: {
   }
 
   const unresolvedPlay = playSubs.some((p) =>
-    ["registered", "pending", "conflict", "on_hold", "paused"].includes(p.state)
+    ["registered", "pending", "conflict", "on_hold", "paused", "checkout_unresolved"].includes(
+      p.state
+    )
   );
   const subscribedViaPlay = livePlay !== undefined || unresolvedPlay;
   const liveStates = (product: string) =>
@@ -373,13 +375,15 @@ export function buildBillingPageView(input: {
     provider: "play",
     product: p.product === "kitchen_pro" ? "Kitchen Pro" : "Online ordering",
     status:
-      p.state === "conflict"
-        ? "Needs support"
-        : p.state === "pending" || p.state === "registered"
-          ? "Payment pending"
-          : titleCase(
-              p.state === "grace" ? "payment issue" : p.state.replace("canceled", "active")
-            ),
+      p.state === "checkout_unresolved"
+        ? "Checkout needs verification"
+        : p.state === "conflict"
+          ? "Needs support"
+          : p.state === "pending" || p.state === "registered"
+            ? "Payment pending"
+            : titleCase(
+                p.state === "grace" ? "payment issue" : p.state.replace("canceled", "active")
+              ),
     periodEnd: p.currentPeriodEnd ? formatDate(p.currentPeriodEnd) : null,
     cancelScheduled: PLAY_LIVE_STATES.includes(p.state) && !p.autoRenewing,
     canCancel: false,
