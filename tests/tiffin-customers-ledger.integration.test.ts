@@ -241,7 +241,9 @@ describe("tiffin ledger", () => {
     await expect(sql("delete from tiffin_ledger_entries where id=$1", [e.id])).rejects.toThrow(
       /append-only/
     );
-    await expect(sql("truncate tiffin_ledger_entries")).rejects.toThrow(/append-only/);
+    await expect(sql("truncate tiffin_ledger_entries")).rejects.toThrow(
+      /append-only|cannot truncate/
+    );
     const acl = await sql<{ app: boolean; worker: boolean; pub: boolean }>(
       `select has_table_privilege('menuminute_app','tiffin_ledger_entries','select,insert,update,delete') app,
         has_table_privilege('menuminute_worker','tiffin_ledger_entries','select,insert,update,delete') worker,

@@ -90,6 +90,15 @@ const PRESERVED: Record<string, string> = {
   tiffin_bookings: "tiffin booking link; never written for the demo outlet (a restaurant)",
   tiffin_share_links:
     "tiffin job-card share link; never written for the demo outlet (a restaurant)",
+  tiffin_customers:
+    "tiffin owner-managed customer; never written for the demo outlet (a restaurant)",
+  tiffin_ledger_entries:
+    "tiffin append-only ledger; never written for the demo outlet (a restaurant)",
+  tiffin_subscriptions: "tiffin subscription; never written for the demo outlet (a restaurant)",
+  tiffin_subscription_skips:
+    "tiffin subscription skip; never written for the demo outlet (a restaurant)",
+  tiffin_subscription_meals:
+    "tiffin subscription meal anchor; never written for the demo outlet (a restaurant)",
   tiffin_combo_addons: "tiffin planning table; never written for the demo outlet",
   tiffin_combo_items: "tiffin planning table; never written for the demo outlet",
   tiffin_combos: "tiffin planning table; never written for the demo outlet",
