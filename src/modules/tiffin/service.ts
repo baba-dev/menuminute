@@ -14,6 +14,8 @@ import {
   comboSaveSchema,
   overrideClearSchema,
   overrideSetSchema,
+  publicWeekOutletHintsSchema,
+  publicWeekSlotHintsSchema,
   slotSaveSchema,
   tiffinFlagEnabled,
   tiffinQuoteInputSchema,
@@ -84,6 +86,10 @@ export type PublicSlot = {
   endMinute: number;
   /** True when at least one combo is offered. */
   open: boolean;
+  /** Booking cutoff, UTC ISO-8601; the exact instant tiffin_book enforces. */
+  cutoffAt: string;
+  /** True when no further meal can be booked (capacity reached); the count is never exposed. */
+  soldOut: boolean;
   /** True when a date override closed this slot for the day. */
   closed: boolean;
   /** Ordered ids of the combos offered; resolve them through PublicWeek.combos. */
@@ -100,7 +106,15 @@ export type PublicDay = {
  * so the payload is bounded by the outlet's combos however many days are requested.
  */
 export type PublicWeek = {
-  outlet: { id: string; name: string; currency: string; timezone: string };
+  outlet: {
+    id: string;
+    name: string;
+    currency: string;
+    timezone: string;
+    /** Booking modes on offer; "delivery" only while at least one delivery area exists. */
+    fulfillmentModes: ("pickup" | "delivery")[];
+    deliveryAreas: { id: string; name: string }[];
+  };
   today: string;
   combos: Record<string, PublicCombo>;
   days: PublicDay[];
@@ -147,6 +161,14 @@ const SAFE_22023 = new Set([
   "Invalid week menu",
   "Slot not configured",
   "Invalid override",
+  "Invalid area",
+  "Area not allowed",
+  "Area already exists",
+  "Area limit reached",
+  "Share links need the Ordering plan",
+  "Invalid share link",
+  "Share link not allowed",
+  "Share link limit reached",
 ]);
 
 /**
@@ -305,6 +327,49 @@ export async function clearOverride(
   return command(actor, outletId, "override", parseAuthoring(overrideClearSchema, raw));
 }
 
+// ── Delivery areas ────────────────────────────────────────────────────────────────────────────────
+
+export type TiffinArea = { id: string; name: string };
+
+const areaSaveSchema = z
+  .object({ id: z.string().min(1).max(64).optional(), name: z.string().trim().min(1).max(60) })
+  .strict();
+const areaDeleteSchema = z.object({ id: z.string().min(1).max(64) }).strict();
+
+export async function listAreas(actor: Actor, outletId: string): Promise<TiffinArea[]> {
+  requireFlag();
+  return run<TiffinArea[]>(
+    actor,
+    outletId,
+    "menu.read",
+    sql`select app_private.tiffin_area_list(${outletId}) as r`
+  );
+}
+
+/** Adds (no id) or renames (id) a delivery area; names are unique per outlet, at most 50 areas. */
+export async function saveArea(actor: Actor, outletId: string, raw: unknown): Promise<TiffinArea> {
+  requireFlag();
+  const body = JSON.stringify(parseAuthoring(areaSaveSchema, raw));
+  return run<TiffinArea>(
+    actor,
+    outletId,
+    "menu.write",
+    sql`select app_private.tiffin_area_save(${outletId},${body}::jsonb) as r`
+  );
+}
+
+/** Removes an area; existing bookings keep their address and show under "No area". */
+export async function deleteArea(actor: Actor, outletId: string, raw: unknown) {
+  requireFlag();
+  const { id } = parseAuthoring(areaDeleteSchema, raw);
+  return run<{ id: string; deleted: true }>(
+    actor,
+    outletId,
+    "menu.write",
+    sql`select app_private.tiffin_area_delete(${outletId},${id}) as r`
+  );
+}
+
 // ── Public ────────────────────────────────────────────────────────────────────────────────────────
 
 async function publicQuery<T>(text: string, values: unknown[]): Promise<T | null> {
@@ -331,11 +396,21 @@ export async function publicWeek(
   if (!token.safeParse(publicToken).success) return null;
   if (fromDate !== undefined && !localDate.safeParse(fromDate).success) return null;
   if (!Number.isInteger(days) || days < 1 || days > 14) return null;
-  return publicQuery<PublicWeek>("select app_private.tiffin_public_week($1,$2::date,$3) as r", [
-    publicToken,
-    fromDate ?? null,
-    days,
-  ]);
+  const week = await publicQuery<PublicWeek>(
+    "select app_private.tiffin_public_week($1,$2::date,$3) as r",
+    [publicToken, fromDate ?? null, days]
+  );
+  if (week) {
+    // Fail loudly on contract drift instead of rendering a booking form from unvalidated hints.
+    publicWeekOutletHintsSchema.parse({
+      fulfillmentModes: week.outlet.fulfillmentModes,
+      deliveryAreas: week.outlet.deliveryAreas,
+    });
+    for (const day of week.days)
+      for (const slot of Object.values(day.slots))
+        publicWeekSlotHintsSchema.parse({ cutoffAt: slot.cutoffAt, soldOut: slot.soldOut });
+  }
+  return week;
 }
 
 function serializeLine(line: TiffinQuotedLine): SerializedQuotedLine {

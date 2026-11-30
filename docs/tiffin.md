@@ -8,7 +8,7 @@ Nothing in this document is deployed. Merging is not deployment; production foll
 
 ## Implemented
 
-Phases 1 and 2 exist in the codebase behind `TIFFIN_ENABLED` (default false). Nothing is deployed and the feature is not
+Phases 1 to 3 exist in the codebase behind `TIFFIN_ENABLED` (default false). Nothing is deployed and the feature is not
 generally available. Merging is not deployment.
 
 ### Phase 1: foundations
@@ -61,12 +61,59 @@ generally available. Merging is not deployment.
 - The combo currency is set by the server from the outlet. A currency change is blocked while a non-archived combo
   has a different currency.
 - 200 non-archived combos per outlet is an abuse bound, not a plan limit.
-- Cutoff and capacity are stored but neither editable nor enforced until phase 3.
+- Cutoff and capacity are editable and, from phase 3, enforced by booking.
 - `tiffin_public_offer` returns an empty combo list for a valid tiffin token when nothing is offered, and for an
   out-of-window date, whereas `tiffin_public_week` returns NULL out of window. Both return NULL for an invalid token
   or non-tiffin outlet.
 
-No booking, orders integration, job cards, customer list, ledger or subscription exists.
+### Phase 3: booking, delivery, job cards, share links
+
+- **Delivery mode (migration 0118):** `delivery` joins `fulfillment_valid`; a new CHECK `delivery_only_tiffin` keeps it to
+  tiffin outlets, and the mode lists in `transition_order` and `reports_kitchen_snapshot` are extended (mode lists only).
+  A trigger (0119) refuses any `delivery` order that is not created by `tiffin_book`; the marker is bound to the order id.
+  A delivery order follows the pickup lifecycle: its labels read "Ready for delivery" and "Delivered".
+- **Booking (migration 0119):** `tiffin_bookings` (address, notes, area, slot, date, cutoff) and
+  `app_private.tiffin_book(token, payload)`, which creates a real order through the order tables (it does not redefine
+  `submit_guest_order`), is idempotent per client key with a server-computed canonical request hash, enforces the
+  per-slot cutoff (DST-correct, evaluated under the slot-day lock) and the optional meal cap, and re-prices on the
+  server (a stale quote answers 409 `TIFFIN_QUOTE_CHANGED`). Capacity counts live (non-rejected, non-cancelled,
+  non-expired) orders. Free-plan intake limits apply as for guest orders. Bookings are refused while live sales tax is
+  enabled for the outlet (fail closed, 409 `TIFFIN_BOOKING_UNAVAILABLE`) until tax is modelled for tiffin.
+- **Public booking route:** `POST /api/public-tiffin/[publicMenuId]/book` (origin, content type, bounded body, verified
+  edge source, fail-closed Redis limits: source 10, source+token 6, token 300, global 600 per minute). Every
+  `tiffin_book` error maps to a stable code; no database text, address or phone is returned. Tracking uses the existing
+  guest tracking path, which carries no address or phone.
+- **Guest booking UI** on `/m/<publicMenuId>/week` (migration 0120 supplies fulfillment modes, delivery areas, cutoff and
+  sold-out per slot, with no counts). Phone numbers must be entered with a country code. Retrying after a network
+  failure reuses the idempotency key; a changed cart gets a new one; a changed price requires re-confirmation.
+- **Job cards (migration 0121):** `tiffin_job_card` returns prep totals, a packing list and a delivery route list for an
+  outlet-local date and slot. The route (phone, address, notes) is built inside PostgreSQL only for an outlet with the
+  Ordering entitlement and a caller who can read orders; prep and packing stay on the Free plan. Rejected, cancelled
+  and expired orders are excluded; pending orders are counted and flagged. Combo counts and add-ons come from the
+  booked order; dish totals use the combo's current items, so `prepStale` warns when a combo was edited after a booking
+  and each packing line shows the booked summary. Packing and route list at most 500 bookings (`truncated`).
+- **Dashboard (migration 0122):** `/dashboard/tiffin/job-cards` (date, lunch/dinner, Prep/Packing/Route, print layout
+  that hides workspace chrome) and `/dashboard/tiffin/areas` (add, rename, remove delivery areas; at most 50;
+  removing keeps existing bookings' addresses and shows them under "No area"). Delivery is switched on in outlet
+  settings and offered to guests only while at least one area exists.
+- **Share links (migration 0123):** revocable read-only links to one view (`/j/<token>`, noindex, no-store, rate
+  limited). Only a SHA-256 hash is stored; the token is shown once. A link expires six hours after the slot ends and
+  needs the Ordering entitlement to create and to read. Prep shows totals only, packing shows first names and combo
+  lines without notes, route shows stops with address and phone.
+- **Address retention:** the worker runs `tiffin_scrub_addresses(90)` at start and every six hours. It nulls delivery
+  address, delivery notes and the order's customer phone for bookings more than 90 days past their meal date, keeps
+  totals, order numbers, item snapshots and customer names, is idempotent and audits counts only.
+
+### Rules decided in phase 3
+
+- Delivery has no live tracking, rider features or delivery-time promises; copy refers only to the slot window.
+- Payment is arranged with the owner outside the app; the job card shows what the order total still owes (paid orders
+  show "Paid"). The prepaid ledger is phase 4.
+- The Ordering entitlement gates the route view, printing and share links; roles without `orders.read` never get the
+  route. The entitlement helper is `ordering.new` (the CRM also accepts `kitchen.new`; parity is an open owner decision).
+- Server prices are authoritative; there is no hidden quantity cap.
+
+No customer list, ledger or subscription exists (phase 4).
 
 ## Before enabling TIFFIN_ENABLED
 
@@ -81,12 +128,22 @@ Every item must be done, or explicitly accepted by the owner, before the flag is
 - [ ] `scripts/security/verify-live-edge.mjs` is updated, only **after** the live host has the new location block.
 - [ ] A fresh verified off-host backup exists and migrations 0116/0117 shipped through the helper v7 path.
 - [ ] The owner has decided whether combos count against the Free plan's dish cap.
+- [ ] Migrations 0118 to 0123 also shipped through the helper v7 path after a fresh verified backup; 0118 takes a brief
+      lock on `orders` while its CHECK is replaced.
+- [ ] Sales tax: an outlet with live sales tax enabled cannot take bookings; confirm this is acceptable for launch outlets
+      or model tax for tiffin first.
+- [ ] The Ordering entitlement split (route, print, share links) and the `kitchen.new` parity question are accepted.
+- [ ] The 90-day address and phone retention is accepted by the owner; the first worker scrub run is observed in the
+      logs after enabling.
+- [ ] A real-device print test of the job card sheets (phone and desktop browsers) is done.
+- [ ] Share-link pages (`/j/<token>`) rely on the proxy's `x-real-ip` for their rate limit; confirm the live Nginx sets it
+      for that location.
 
 ## Operator notes
 
-- **Keep `TIFFIN_ENABLED` off in production until phase 3 completes booking.** With the flag on, the onboarding
-  tile promises "meal boxes for subscribers" (`src/components/onboarding/wizard-steps/step-identity.tsx`) and the
-  public pages say "Booking opens soon", but nothing can be booked.
+- **Keep `TIFFIN_ENABLED` off in production until the checklist above is complete.** Booking, job cards and share
+  links now exist, but with the flag on the onboarding tile still promises "meal boxes for subscribers"
+  (`src/components/onboarding/wizard-steps/step-identity.tsx`) and subscriptions are phase 4.
 - **Live Nginx needs a new block before the flag is ever turned on.** Without
   `location /api/public-tiffin`, both public routes answer 503 because `verifiedOrderSource` cannot attest the
   client. This is an operator action done outside the repository: add the block inside the
@@ -117,6 +174,10 @@ Every item must be done, or explicitly accepted by the owner, before the flag is
 - Migration 0114's CHECK swap takes an ACCESS EXCLUSIVE lock on `restaurants` and validates the whole table
   (harmless at current size). Ship it through the helper v7 path after a fresh verified backup. The rollback
   order is in the migration 0114 header.
+- Migrations 0118 to 0123 (phase 3): 0118 replaces the `fulfillment_valid` CHECK and redefines two mode lists, 0119 adds
+  `tiffin_bookings` and the booking function, 0120 and 0121 redefine/add read functions, 0122 adds area commands and
+  0123 adds the share-link table and the retention function (granted to `menuminute_worker` only). Rollback order is in
+  each migration header; the address scrub is not reversible by design.
 - Migrations 0116 and 0117 are additive. Ship them through the helper v7 path after a fresh verified backup.
   Rollback: drop the two migrations' functions and the currency trigger; data stays in the phase 1 tables, which
   roll back per the 0114 header. 0117 includes owner-only test-support functions (`tiffin_public_week_at`,
@@ -139,7 +200,7 @@ Every item must be done, or explicitly accepted by the owner, before the flag is
 
 1. **Contracts and foundations (implemented):** ADR, outlet type `tiffin` behind `TIFFIN_ENABLED`, schema for plans, combos and slots, with executable rollback. `TIFFIN_ENABLED` defaults to false, so tiffin outlets are unreachable in production until it is enabled.
 2. **Weekly menu and combos (implemented, behind the flag):** authoring, quotes, public view, date overrides.
-3. **Day booking and job cards:** booking with cutoff and cap, orders integration (delivery mode and order-to-slot link land here), the three job-card views, print and share.
+3. **Day booking and job cards (implemented, behind the flag):** booking with cutoff and cap, orders integration (delivery mode and order-to-slot link), the three job-card views, print, share links and address retention.
 4. **Customers, ledger and subscriptions:** owner-managed list, private link, ledger, materialization job, skips, pauses and dues.
 
 ### Why delivery mode and the slot link are in phase 3

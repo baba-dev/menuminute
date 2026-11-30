@@ -6,6 +6,10 @@ export function getOrderStampVariant(status: string): OrderStamp {
   if (["accepted", "confirmed", "preparing", "ready"].includes(status)) return "confirmed";
   return "chef-pick";
 }
+/** Staff-facing name of a fulfillment mode. Anything that is not pickup or delivery is dine-in. */
+export function fulfillmentLabel(mode: string): "Pickup" | "Delivery" | "Dine-in" {
+  return mode === "pickup" ? "Pickup" : mode === "delivery" ? "Delivery" : "Dine-in";
+}
 export function getGuestOrderNote(
   status: string,
   fulfillmentMode: string,
@@ -20,6 +24,8 @@ export function getGuestOrderNote(
     case "preparing":
       return "The restaurant reports that your order is being prepared.";
     case "ready":
+      if (fulfillmentMode === "delivery")
+        return "Your order is ready for delivery. The kitchen will bring it to you.";
       return fulfillmentMode === "pickup"
         ? "Your order is ready for pickup. Please follow the restaurant's collection instructions."
         : point
@@ -28,6 +34,8 @@ export function getGuestOrderNote(
     case "served":
     case "collected":
     case "delivered":
+      if (fulfillmentMode === "delivery" && status === "collected")
+        return "Your order has been delivered.";
       return "Your order has been marked complete by the restaurant.";
     case "rejected":
       return "The restaurant could not accept this request. Review the reason below or contact staff.";

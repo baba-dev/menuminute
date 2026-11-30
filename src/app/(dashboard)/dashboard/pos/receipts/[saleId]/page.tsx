@@ -9,6 +9,7 @@ import { getReceiptPaymentForPrint } from "@/modules/receipt-payment/service";
 import { ReceiptPrintActions } from "./receipt-print-actions";
 import { PayBlockPreview } from "@/components/pos/pay-block-preview";
 import { buildThermalReceipt, formatReceiptMoney as money } from "@/modules/pos/thermal-view";
+import { fulfillmentLabel } from "@/lib/hospitality-order-status";
 import "./receipt.css";
 
 export const dynamic = "force-dynamic";
@@ -98,7 +99,7 @@ export default async function ReceiptPage({
           </div>
           <div>
             <dt>Service</dt>
-            <dd>{receipt.fulfillmentMode === "dine_in" ? "Dine-in" : "Pickup"}</dd>
+            <dd>{fulfillmentLabel(receipt.fulfillmentMode)}</dd>
           </div>
           {receipt.customerName && (
             <div>

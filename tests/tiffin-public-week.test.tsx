@@ -24,7 +24,15 @@ const thali = {
 };
 const snack = { ...thali, id: "c2", name: "Snack box", description: "", addons: [] };
 const week = (over: Partial<Week["outlet"]> = {}): Week => ({
-  outlet: { id: "o", name: "Asha's Kitchen", currency: "INR", timezone: "Asia/Kolkata", ...over },
+  outlet: {
+    id: "o",
+    name: "Asha's Kitchen",
+    currency: "INR",
+    timezone: "Asia/Kolkata",
+    fulfillmentModes: ["pickup"],
+    deliveryAreas: [],
+    ...over,
+  },
   today: "2026-11-22",
   combos: { c1: thali, c2: snack },
   days: [
@@ -39,6 +47,8 @@ const week = (over: Partial<Week["outlet"]> = {}): Week => ({
           open: true,
           closed: false,
           comboIds: ["c1", "missing", "c2"],
+          cutoffAt: "2999-01-01T00:00:00Z",
+          soldOut: false,
         },
         dinner: {
           kind: "dinner",
@@ -47,6 +57,8 @@ const week = (over: Partial<Week["outlet"]> = {}): Week => ({
           open: false,
           closed: true,
           comboIds: [],
+          cutoffAt: "2999-01-01T00:00:00Z",
+          soldOut: false,
         },
       },
     },
@@ -61,6 +73,8 @@ const week = (over: Partial<Week["outlet"]> = {}): Week => ({
           open: false,
           closed: false,
           comboIds: [],
+          cutoffAt: "2999-01-01T00:00:00Z",
+          soldOut: false,
         },
       },
     },
@@ -76,9 +90,7 @@ describe("PublicWeek", () => {
       "Monday 23 November",
     ]);
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3);
-    expect(container.textContent).toContain(
-      "Booking opens soon. For now, this is a preview of what is planned."
-    );
+    expect(container.textContent).toContain("Payment is arranged with the owner after you book.");
     const lunch = screen.getAllByRole("heading", { level: 3 })[0]!.parentElement!;
     expect(lunch.textContent).toContain("11:30–14:30");
     expect(within(lunch).getByText("Home thali")).toBeTruthy();

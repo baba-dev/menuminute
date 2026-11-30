@@ -12,6 +12,17 @@ export const statusLabels: Record<string, string> = {
   confirmed: "Confirmed",
   delivered: "Delivered",
 };
+/**
+ * Status wording for one ticket. Delivery tickets reuse the pickup lifecycle, so `collected` is read
+ * as delivered and `ready` as ready for delivery; every other mode keeps the shared wording.
+ */
+export function statusLabelFor(status: string, fulfillmentMode: string): string {
+  if (fulfillmentMode === "delivery") {
+    if (status === "collected") return "Delivered";
+    if (status === "ready") return "Ready for delivery";
+  }
+  return statusLabels[status] ?? status;
+}
 export function laneFor(status: string): "incoming" | "preparing" | "ready" | null {
   if (status === "pending") return "incoming";
   if (status === "accepted" || status === "preparing") return "preparing";
@@ -36,8 +47,10 @@ export function actionFor(order: MerchantOrder): { label: string; status: string
   if (order.status === "preparing" && !order.kitchenManaged && order.canComplete)
     return { label: "Mark Ready", status: "ready" };
   if (order.status === "ready" && order.canComplete)
-    return order.fulfillmentMode === "pickup"
-      ? { label: "Mark Collected", status: "collected" }
-      : { label: "Mark Served", status: "served" };
+    return order.fulfillmentMode === "delivery"
+      ? { label: "Mark Delivered", status: "collected" }
+      : order.fulfillmentMode === "pickup"
+        ? { label: "Mark Collected", status: "collected" }
+        : { label: "Mark Served", status: "served" };
   return null;
 }

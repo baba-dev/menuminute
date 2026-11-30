@@ -25,7 +25,7 @@ Free: ₹0, 20 dishes and 2 QR codes; Ordering: ₹119/month (USD listing $5); K
 
 ## Planned: Tiffin & Home-Chef Hub
 
-Phases 1-2 (outlet type, weekly menus, combos, public weekly view, date overrides, pre-tax quote) are implemented behind a default-off flag and are not generally available. Planned, not delivered: day booking, job cards, customer ledger and subscriptions for tiffin and home-chef outlets. See [Tiffin hub status](tiffin.md) and ADR 032.
+Phases 1-3 (outlet type, weekly menus, combos, public weekly view, date overrides, quote, day booking with delivery, job cards, print, share links and address retention) are implemented behind a default-off flag and are not generally available. Planned, not delivered: customer list, prepaid ledger and subscriptions for tiffin and home-chef outlets. See [Tiffin hub status](tiffin.md) and ADR 032.
 
 ## Source of truth
 

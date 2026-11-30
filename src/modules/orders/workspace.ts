@@ -3,7 +3,7 @@ import { z } from "zod";
 import { orderItems, orders, orderStatusEvents, restaurants, restaurantTables } from "@/db/schema";
 import { withOutlet, type Actor } from "@/modules/tenancy/service";
 import type { Transaction } from "@/db";
-import type { OrderStatus } from "./contracts";
+import { FULFILLMENT_MODES, type OrderStatus } from "./contracts";
 import { NotFoundError } from "@/lib/errors";
 
 const active: OrderStatus[] = ["pending", "accepted", "preparing", "ready"];
@@ -15,7 +15,7 @@ export const historyQuerySchema = z
     status: z
       .enum(["all", "completed", "cancelled", "served", "collected", "rejected", "expired"])
       .default("all"),
-    mode: z.enum(["all", "dine_in", "pickup"]).default("all"),
+    mode: z.enum(["all", ...FULFILLMENT_MODES]).default("all"),
     payment: z.enum(["all", "unpaid", "paid", "voided"]).default("all"),
     search: z.string().trim().max(80).default(""),
     from: z

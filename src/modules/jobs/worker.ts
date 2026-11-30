@@ -12,6 +12,7 @@ import {
   PLAN_OVERFLOW_INTERVAL_MS,
 } from "./schedule-policy";
 import { planOverflowSweepEnabled, reconcilePlanOverflow } from "../plans/overflow";
+import { TIFFIN_ADDRESS_RETENTION_DAYS } from "../tiffin/contracts";
 const queueData = z
   .object({
     eventId: z.uuid(),
@@ -390,6 +391,12 @@ export async function startWorker(
       .query("select app_private.kitchen_prune_events()")
       .then(() => pool.query("select app_private.prune_table_signals()"))
       .then(() => pool.query("select app_private.guest_device_prune()"))
+      // Tiffin delivery addresses/notes and guest phone numbers are kept 90 days after the meal date.
+      .then(() =>
+        pool.query("select app_private.tiffin_scrub_addresses($1::integer)", [
+          TIFFIN_ADDRESS_RETENTION_DAYS,
+        ])
+      )
       .catch(() =>
         console.error("Kitchen, table-signal or device retention maintenance unavailable")
       )

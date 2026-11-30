@@ -11,9 +11,9 @@ import {
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import type { MerchantOrder, ServicePulse } from "./types";
-import { actionFor, statusLabels } from "@/modules/orders/presentation";
+import { actionFor, statusLabelFor } from "@/modules/orders/presentation";
 import { RubberStamp } from "@/components/ui/tactile-elements";
-import { getOrderStampVariant } from "@/lib/hospitality-order-status";
+import { fulfillmentLabel, getOrderStampVariant } from "@/lib/hospitality-order-status";
 
 export function ServicePulseRail({
   pulse,
@@ -122,13 +122,13 @@ export function Ticket({
           <h3>#{order.orderNumber}</h3>
         </div>
         <RubberStamp
-          text={statusLabels[order.status] ?? order.status}
+          text={statusLabelFor(order.status, order.fulfillmentMode)}
           variant={getOrderStampVariant(order.status)}
         />
       </div>
       <div className="sc-ticket-meta">
         <span>
-          {order.fulfillmentMode === "pickup" ? "Pickup" : "Dine-in"}
+          {fulfillmentLabel(order.fulfillmentMode)}
           {order.servicePoint ? " · " + order.servicePoint : ""}
         </span>
         <span>
@@ -137,7 +137,8 @@ export function Ticket({
       </div>
       {order.requestedFulfillmentAt && (
         <p className="sc-ticket-customer">
-          <Clock3 size={14} aria-hidden="true" /> Pickup due{" "}
+          <Clock3 size={14} aria-hidden="true" />{" "}
+          {order.fulfillmentMode === "delivery" ? "Delivery" : "Pickup"} due{" "}
           {new Intl.DateTimeFormat(undefined, {
             hour: "numeric",
             minute: "2-digit",

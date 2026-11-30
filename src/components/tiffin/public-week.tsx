@@ -3,40 +3,11 @@ import type {
   PublicSlot,
   PublicWeek as PublicWeekData,
 } from "@/modules/tiffin/service";
-import { currencyExponent } from "@/lib/money";
+import { formatDayHeading, formatMinute, formatPublicMinor } from "./public-format";
+import { PublicBooking } from "./public-booking";
 import "./public-week.css";
 
-/** Minor units arrive as decimal strings; values are <= 2147483647 so Number is safe for display. */
-export function formatPublicMinor(minor: string | number, currency: string): string {
-  const exponent = currencyExponent(currency);
-  const value = Number(minor);
-  if (exponent === null || !Number.isFinite(value)) return `${String(minor)} ${currency}`;
-  return new Intl.NumberFormat("en", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: exponent,
-    maximumFractionDigits: exponent,
-  }).format(value / 10 ** exponent);
-}
-
-/** Minutes from local midnight as HH:MM; 1440 (end of day) reads 24:00. */
-export function formatMinute(minute: number): string {
-  const h = Math.floor(minute / 60);
-  const m = minute % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-/** localDate is an outlet-local calendar date; parse it UTC-anchored so the runner zone is irrelevant. */
-export function formatDayHeading(localDate: string): string {
-  const [y, m, d] = localDate.split("-").map(Number);
-  if (!y || !m || !d) return localDate;
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y, m - 1, d)));
-}
+export { formatPublicMinor, formatMinute, formatDayHeading } from "./public-format";
 
 const MEAL_LABEL = { lunch: "Lunch", dinner: "Dinner" } as const;
 
@@ -113,14 +84,22 @@ function Meal({
   );
 }
 
-export function PublicWeek({ week }: { week: PublicWeekData }) {
+export function PublicWeek({
+  week,
+  publicMenuId,
+}: {
+  week: PublicWeekData;
+  /** The public menu token; booking is offered only when it is supplied. */
+  publicMenuId?: string;
+}) {
   const { currency } = week.outlet;
   return (
     <main className="tiffin-public">
       <h1>{week.outlet.name}</h1>
       <p className="tiffin-public-notice" role="note">
-        Booking opens soon. For now, this is a preview of what is planned.
+        Payment is arranged with the owner after you book.
       </p>
+      {publicMenuId ? <PublicBooking publicMenuId={publicMenuId} week={week} /> : null}
       {week.days.map((day) => {
         const slots = [day.slots.lunch, day.slots.dinner].filter((s): s is PublicSlot => !!s);
         return (

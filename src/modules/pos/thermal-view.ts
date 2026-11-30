@@ -61,7 +61,12 @@ export function buildThermalReceipt(
       timeStyle: "short",
       timeZone: outlet.timezone,
     }).format(new Date(receipt.createdAt)),
-    service: receipt.fulfillmentMode === "dine_in" ? "Dine-in" : "Pickup",
+    service:
+      receipt.fulfillmentMode === "dine_in"
+        ? "Dine-in"
+        : receipt.fulfillmentMode === "delivery"
+          ? "Delivery"
+          : "Pickup",
     customerName: receipt.customerName,
     customerPhone: receipt.customerPhone,
     table:

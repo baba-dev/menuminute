@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { registerBillingActions } from "@/modules/pos/register-actions";
 import type { PosRegisterPage, PosRegisterRow } from "@/modules/pos/service";
+import { fulfillmentLabel } from "@/lib/hospitality-order-status";
 
 const money = (minor: string, currency: string) => {
   const precision =
@@ -24,18 +25,23 @@ const money = (minor: string, currency: string) => {
     Number(minor) / 10 ** precision
   );
 };
-const serviceName = (value: string) =>
-  ({
-    pending: "Awaiting acceptance",
-    accepted: "Accepted",
-    preparing: "Preparing",
-    ready: "Ready",
-    served: "Served",
-    collected: "Collected",
-    cancelled: "Cancelled",
-    rejected: "Declined",
-    expired: "Expired",
-  })[value as "pending"] ?? value;
+/** Register wording for a ticket's status; delivery tickets read as delivered, others unchanged. */
+export const serviceName = (value: string, mode?: string) =>
+  mode === "delivery" && value === "collected"
+    ? "Delivered"
+    : mode === "delivery" && value === "ready"
+      ? "Ready for delivery"
+      : ({
+          pending: "Awaiting acceptance",
+          accepted: "Accepted",
+          preparing: "Preparing",
+          ready: "Ready",
+          served: "Served",
+          collected: "Collected",
+          cancelled: "Cancelled",
+          rejected: "Declined",
+          expired: "Expired",
+        }[value as "pending"] ?? value);
 const sourceName = (source: string) =>
   ({
     staff_pos: "Staff POS",
@@ -296,13 +302,15 @@ export function PosOrderRegister({
                     <span>
                       {row.servicePoint ??
                         row.customerName ??
-                        row.fulfillmentMode.replace("_", " ")}
+                        (row.fulfillmentMode === "delivery"
+                          ? fulfillmentLabel(row.fulfillmentMode)
+                          : row.fulfillmentMode.replace("_", " "))}
                     </span>
                     <small>{new Date(row.createdAt).toLocaleString()}</small>
                   </td>
                   <td data-label="Service">
                     <span className={"pos-register-pill pos-register-service-" + row.status}>
-                      {serviceName(row.status)}
+                      {serviceName(row.status, row.fulfillmentMode)}
                     </span>
                     {row.partReady && (
                       <span className="pos-partready">
@@ -431,7 +439,7 @@ export function PosOrderRegister({
               </button>
             </header>
             <p>
-              {serviceName(selected.status)}
+              {serviceName(selected.status, selected.fulfillmentMode)}
               {selected.partReady
                 ? ` (part ready: ${selected.partReady.released} of ${selected.partReady.total} dishes released)`
                 : ""}{" "}

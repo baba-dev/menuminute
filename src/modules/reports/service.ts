@@ -170,6 +170,8 @@ export async function getReportsWorkspace(
         dine_in_orders: number;
         pickup_sales: string;
         pickup_orders: number;
+        delivery_sales: string;
+        delivery_orders: number;
       }>(sql`
         select
           count(*)::int as total_orders,
@@ -181,7 +183,9 @@ export async function getReportsWorkspace(
           coalesce(sum(total_minor) filter (where fulfillment_mode = 'dine_in' and status not in ('cancelled','rejected','expired')), 0)::bigint as dine_in_sales,
           count(*) filter (where fulfillment_mode = 'dine_in')::int as dine_in_orders,
           coalesce(sum(total_minor) filter (where fulfillment_mode = 'pickup' and status not in ('cancelled','rejected','expired')), 0)::bigint as pickup_sales,
-          count(*) filter (where fulfillment_mode = 'pickup')::int as pickup_orders
+          count(*) filter (where fulfillment_mode = 'pickup')::int as pickup_orders,
+          coalesce(sum(total_minor) filter (where fulfillment_mode = 'delivery' and status not in ('cancelled','rejected','expired')), 0)::bigint as delivery_sales,
+          count(*) filter (where fulfillment_mode = 'delivery')::int as delivery_orders
         from orders
         where restaurant_id = ${outletId}
           and ${reportOrderDateFilter("orders", range.from, range.to, timezone)}
@@ -227,6 +231,8 @@ export async function getReportsWorkspace(
       dine_in_orders: 0,
       pickup_sales: "0",
       pickup_orders: 0,
+      delivery_sales: "0",
+      delivery_orders: 0,
     };
     const base = execBaseline.rows[0] ?? {
       total_orders: 0,
@@ -264,6 +270,8 @@ export async function getReportsWorkspace(
         dineInSalesMinor: Number(cur.dine_in_sales),
         pickupOrders: cur.pickup_orders,
         pickupSalesMinor: Number(cur.pickup_sales),
+        deliveryOrders: cur.delivery_orders,
+        deliverySalesMinor: Number(cur.delivery_sales),
       },
       deltas: {
         grossSales: calculateDelta(curGross, baseGross),

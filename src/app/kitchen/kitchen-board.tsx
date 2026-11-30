@@ -37,6 +37,7 @@ import { useEnteringIds } from "./fx/use-entering";
 import { useWakeLock } from "./use-wake-lock";
 import { KitchenSetupModal, kitchenSetupProgress } from "./kitchen-setup-modal";
 import { ThemeControl } from "@/components/menu-product/theme-control";
+import { fulfillmentLabel } from "@/lib/hospitality-order-status";
 import {
   kitchenPulse,
   stationGroups,
@@ -117,8 +118,8 @@ function Ticket({
       </div>
       <p className="kk-ticket-meta">
         <span className="kk-ticket-where">
-          {work.fulfillmentMode === "pickup"
-            ? "Pickup"
+          {work.fulfillmentMode === "pickup" || work.fulfillmentMode === "delivery"
+            ? fulfillmentLabel(work.fulfillmentMode)
             : work.tableLabel && !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(work.tableLabel)
               ? "Table " + work.tableLabel
               : "Dine-in"}
