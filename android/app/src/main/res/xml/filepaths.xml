@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android Browser Helper hands the splash image to Chrome through this provider. -->
 <paths>
-    <files-path path="twa_splash/" name="twa_splash"/>
+    <cache-path path="camera/" name="camera" />
+    <cache-path path="downloads/" name="downloads" />
 </paths>

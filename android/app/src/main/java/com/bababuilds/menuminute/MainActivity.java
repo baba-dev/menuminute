@@ -1,0 +1,351 @@
+package com.bababuilds.menuminute;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.webkit.*;
+import android.widget.*;
+import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.core.content.FileProvider;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import org.json.JSONObject;
+import java.io.File;
+import java.util.Set;
+
+public final class MainActivity extends Activity {
+    private static final String ORIGIN = "https://food.bababuilds.com";
+    private static final int PICK_FILE = 101, CAMERA_PERMISSION = 102;
+    private WebView web;
+    private FrameLayout root, overlay;
+    private ValueCallback<Uri[]> chooser;
+    private Uri cameraUri;
+    private PermissionRequest cameraRequest;
+    private NativeBilling billing;
+    private NativeDownloads downloads;
+    private String pendingLink;
+    private boolean failed, firstPage = true;
+
+    static boolean trusted(Uri uri) {
+        return uri != null && "https".equals(uri.getScheme())
+            && "food.bababuilds.com".equals(uri.getHost())
+            && (uri.getPort() == -1 || uri.getPort() == 443)
+            && uri.getUserInfo() == null;
+    }
+
+    private static boolean merchantLink(Uri uri) {
+        if (!trusted(uri)) return false;
+        String p = uri.getPath();
+        if (p == null) return false;
+        for (String prefix : new String[]{"/app", "/login", "/dashboard", "/kitchen",
+                "/invite", "/verify-email", "/reset-password", "/api/app/launch"}) {
+            if (p.equals(prefix) || p.startsWith(prefix + "/")) return true;
+        }
+        return false;
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        root = new FrameLayout(this);
+        web = new WebView(this);
+        overlay = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        configureInsets();
+        splash();
+        billing = new NativeBilling(this);
+        downloads = new NativeDownloads(this);
+        configureWeb();
+        Uri data = getIntent().getData();
+        if (merchantLink(data) && !"/api/app/launch".equals(data.getPath())) pendingLink = data.toString();
+        // Start through the server's Play cookie boundary on every new Activity.
+        // Never restore a stale page that might expose web-only checkout.
+        web.loadUrl(getString(R.string.launch_url));
+    }
+
+    private void configureInsets() {
+        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+        int status = getColor(dark ? R.color.mm_status_bar_dark : R.color.mm_status_bar);
+        int nav = getColor(dark ? R.color.mm_navigation_bar_dark : R.color.mm_navigation_bar);
+        root.setBackgroundColor(nav);
+        getWindow().setStatusBarColor(status);
+        getWindow().setNavigationBarColor(nav);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                return WindowInsets.CONSUMED;
+            });
+            if (getWindow().getInsetsController() != null) {
+                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : light, light);
+            }
+            root.requestApplyInsets();
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
+    }
+
+    private void splash() {
+        overlay.removeAllViews();
+        overlay.setBackgroundColor(getColor(R.color.mm_splash_background));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.splash);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int size = (int)(144 * getResources().getDisplayMetrics().density);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.CENTER);
+        overlay.addView(logo, lp);
+        overlay.setVisibility(View.VISIBLE);
+    }
+
+    private void showError() {
+        failed = true;
+        overlay.removeAllViews();
+        overlay.setBackgroundColor(getColor(R.color.mm_navigation_bar));
+        LinearLayout content = new LinearLayout(this);
+        content.setGravity(Gravity.CENTER);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(32, 32, 32, 32);
+        TextView message = new TextView(this);
+        message.setText("MenuMinute couldn't connect.\nCheck your connection and try again.");
+        message.setTextColor(Color.BLACK);
+        message.setGravity(Gravity.CENTER);
+        message.setTextSize(18);
+        Button retry = new Button(this);
+        retry.setText("Try again");
+        retry.setOnClickListener(v -> { failed = false; splash(); web.loadUrl(getString(R.string.launch_url)); });
+        content.addView(message);
+        content.addView(retry);
+        overlay.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        overlay.setVisibility(View.VISIBLE);
+    }
+
+    private void configureWeb() {
+        WebView.setWebContentsDebuggingEnabled(false);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(false);
+        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setSafeBrowsingEnabled(true);
+        s.setUserAgentString(s.getUserAgentString() + " MenuMinuteAndroidWebView/1");
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web, "MenuMinuteNative", Set.of(ORIGIN),
+                (view, message, origin, mainFrame, reply) -> {
+                    if (!mainFrame || !trusted(origin) || !trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) return;
+                    String raw = message.getData();
+                    if (raw == null || raw.length() > 20_000_000) return;
+                    try {
+                        JSONObject req = new JSONObject(raw);
+                        String id = req.optString("id");
+                        if (!id.matches("[A-Za-z0-9_-]{1,80}")) return;
+                        String action = req.optString("action");
+                        java.util.function.BiConsumer<Object,String> respond = (value,error) -> {
+                            try {
+                                JSONObject result = new JSONObject().put("id", id);
+                                if (error != null) result.put("error", error);
+                                else result.put("value", value == null ? JSONObject.NULL : value);
+                                reply.postMessage(result.toString());
+                            } catch (Exception ignored) { }
+                        };
+                        switch (action) {
+                            case "billing.purchase": billing.purchase(req.optString("sku"), respond); break;
+                            case "billing.restore": billing.restore(req.optString("sku"), respond); break;
+                            case "auth.open": {
+                                String challenge = req.optString("challenge");
+                                if (!challenge.matches("[a-f0-9]{64}")) { respond.accept(null,"Invalid sign-in request"); break; }
+                                Uri url = Uri.parse(ORIGIN + "/android/authorize?challenge=" + challenge);
+                                new CustomTabsIntent.Builder().build().launchUrl(this, url);
+                                respond.accept(true,null); break;
+                            }
+                            case "download.blob": downloads.saveBlob(req, respond); break;
+                            default: respond.accept(null,"Unsupported native action");
+                        }
+                    } catch (Exception ignored) { }
+                });
+        }
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                if (!req.isForMainFrame()) return !trusted(req.getUrl()) && !"https".equals(req.getUrl().getScheme());
+                Uri uri = req.getUrl();
+                if (trusted(uri)) return false;
+                if (req.hasGesture() && trusted(Uri.parse(view.getUrl() == null ? "" : view.getUrl()))) {
+                    if ("intent".equals(uri.getScheme())) openPrint(uri);
+                    else if ("https".equals(uri.getScheme()) && uri.getUserInfo() == null) openExternal(uri);
+                }
+                return true;
+            }
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                failed = false;
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                if (failed || !trusted(Uri.parse(url))) return;
+                CookieManager.getInstance().flush();
+                if (firstPage && !url.endsWith("/api/app/launch")) {
+                    firstPage = false;
+                    if (pendingLink != null) { String link = pendingLink; pendingLink = null; web.loadUrl(link); return; }
+                }
+                overlay.setVisibility(View.GONE);
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) showError();
+            }
+            @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame() && response.getStatusCode() >= 500) showError();
+            }
+            @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {
+                handler.cancel();
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // A crashed renderer cannot be reused. Do not replay a financial form.
+                recreate();
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (!trusted(Uri.parse(view.getUrl() == null ? "" : view.getUrl()))) { callback.onReceiveValue(null); return true; }
+                if (chooser != null) chooser.onReceiveValue(null);
+                chooser = callback;
+                cameraUri = null;
+                try {
+                    Intent pick = params.createIntent();
+                    Intent select = Intent.createChooser(pick, "Choose a file");
+                    boolean image = false;
+                    for (String type : params.getAcceptTypes()) if (type.startsWith("image/")) image = true;
+                    if (image && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        File dir = new File(getCacheDir(), "camera");
+                        if (!dir.exists()) dir.mkdirs();
+                        File file = File.createTempFile("menu-", ".jpg", dir);
+                        cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName()+".fileprovider", file);
+                        Intent capture = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                        capture.setClipData(ClipData.newRawUri("photo", cameraUri));
+                        capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                        if (params.isCaptureEnabled()) select = capture;
+                        else select.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{capture});
+                    }
+                    startActivityForResult(select, PICK_FILE);
+                } catch (Exception error) { chooser.onReceiveValue(null); chooser = null; }
+                return true;
+            }
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                if (!trusted(request.getOrigin()) || request.getResources().length != 1
+                    || !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(request.getResources()[0])) { request.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); return;
+                }
+                if (cameraRequest != null) cameraRequest.deny();
+                cameraRequest = request;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION);
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (cameraRequest == request) cameraRequest = null;
+            }
+        });
+        web.setDownloadListener((url, ua, disposition, mime, length) -> {
+            Uri uri = Uri.parse(url);
+            if (trusted(uri)) downloads.download(uri, ua, disposition, mime);
+            else if ("blob".equals(uri.getScheme()) && url.startsWith("blob:" + ORIGIN + "/")) {
+                // Only the current trusted document can resolve its own blob URL.
+                String script = "(async()=>{try{const r=await fetch("+JSONObject.quote(url)+");const b=await r.blob();"
+                    +"if(b.size>12000000)throw Error();const f=new FileReader();f.onload=()=>MenuMinuteNative.postMessage(JSON.stringify({id:'blobDownload',action:'download.blob',data:f.result,name:'"+ "MenuMinute-download" +"'}));f.readAsDataURL(b)}catch(e){alert('Download unavailable')}})()";
+                web.evaluateJavascript(script, null);
+            }
+        });
+    }
+
+    private void openExternal(Uri uri) {
+        try { new CustomTabsIntent.Builder().build().launchUrl(this, uri); }
+        catch (Exception e) { Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show(); }
+    }
+
+    private void openPrint(Uri uri) {
+        try {
+            Intent parsed = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
+            Uri data = parsed.getData();
+            if (!getPackageName().equals(parsed.getPackage()) || data == null
+                || !"menuminute-print".equals(data.getScheme()) || !"receipt".equals(data.getHost())) return;
+            String grant = data.getQueryParameter("grant");
+            if (grant == null || !grant.matches("[A-Za-z0-9_-]{20,1900}\\.[A-Za-z0-9_-]{20,200}")) return;
+            // Construct a new explicit intent; never forward arbitrary parsed components or extras.
+            startActivity(new Intent(this, PrintBridgeActivity.class).setData(
+                new Uri.Builder().scheme("menuminute-print").authority("receipt").appendQueryParameter("grant", grant).build()));
+        } catch (Exception ignored) { }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        Uri uri = intent.getData();
+        if (trusted(uri) && "/android/return".equals(uri.getPath())) return;
+        if (merchantLink(uri)) {
+            if (firstPage) pendingLink = uri.toString();
+            else web.loadUrl(uri.toString());
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == CAMERA_PERMISSION && cameraRequest != null) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED
+                && trusted(cameraRequest.getOrigin()) && trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl())))
+                cameraRequest.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else cameraRequest.deny();
+            cameraRequest = null;
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_FILE || chooser == null) return;
+        Uri[] values = result == RESULT_OK ? WebChromeClient.FileChooserParams.parseResult(result, data) : null;
+        if (result == RESULT_OK && values == null && cameraUri != null) values = new Uri[]{cameraUri};
+        if (values != null) for (Uri value : values) if (!"content".equals(value.getScheme())) { values = null; break; }
+        chooser.onReceiveValue(values);
+        chooser = null;
+        cameraUri = null;
+    }
+
+    @Override public void onBackPressed() {
+        if (web.canGoBack() && !failed) web.goBack();
+        else super.onBackPressed();
+    }
+    @Override protected void onPause() {
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+    @Override protected void onDestroy() {
+        if (chooser != null) chooser.onReceiveValue(null);
+        if (cameraRequest != null) cameraRequest.deny();
+        if (billing != null) billing.close();
+        if (downloads != null) downloads.close();
+        if (web != null) { root.removeView(web); web.destroy(); }
+        super.onDestroy();
+    }
+}

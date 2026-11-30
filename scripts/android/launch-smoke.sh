@@ -3,7 +3,7 @@
 # Captures startup failures from the actual launcher before further Play releases.
 set -Eeuo pipefail
 pkg="com.bababuilds.menuminute"
-activity="com.google.androidbrowserhelper.trusted.LauncherActivity"
+activity="com.bababuilds.menuminute.MainActivity"
 out="android-launch-smoke"
 mkdir -p "$out"
 adb wait-for-device
@@ -21,7 +21,7 @@ if ! adb shell am start -W -n "$pkg/$activity" > "$out/launch-result.txt" 2>&1; 
 fi
 sleep 22
 adb logcat -d -v threadtime -b crash > "$out/crash-buffer.txt" 2>&1 || true
-adb logcat -d -v threadtime AndroidRuntime:E TWALauncherActivity:V TwaLauncher:V QualityEnforcer:V ActivityTaskManager:W '*:S' > "$out/twa-startup-log.txt" 2>&1 || true
+adb logcat -d -v threadtime AndroidRuntime:E chromium:W ActivityTaskManager:W '*:S' > "$out/webview-startup-log.txt" 2>&1 || true
 adb shell dumpsys activity activities > "$out/activity-state.txt" || true
 cat "$out/launch-result.txt"
 if grep -Eq "(Process: $pkg|Process $pkg .* has died|FATAL EXCEPTION)" "$out/crash-buffer.txt"; then
@@ -29,6 +29,7 @@ if grep -Eq "(Process: $pkg|Process $pkg .* has died|FATAL EXCEPTION)" "$out/cra
   sed -n '1,100p' "$out/crash-buffer.txt"
   exit 1
 fi
+adb shell dumpsys activity activities | grep -E "(mResumedActivity|topResumedActivity).*com.bababuilds.menuminute/.MainActivity" || { echo "::error::MenuMinute WebView is not foreground"; exit 1; }
 echo "Clean-emulator startup did not report a Java fatal exception."
 
 # --- Destination check: a crash-free start is not enough; the screen must be the real login page. ---
