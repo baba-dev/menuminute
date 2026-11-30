@@ -52,6 +52,38 @@ describe("public weekly menu page", () => {
     expect(meta.alternates?.canonical).toBe(`/m/${id}/week`);
   });
 
+  it("passes delivery areas, modes, cutoff and sold-out through to the page props unchanged", async () => {
+    const id = await outlet("tiffin");
+    await admin(async (_db, pool) => {
+      const r = (
+        await pool.query<{ restaurant_id: string; organization_id: string }>(
+          "select q.restaurant_id,rs.organization_id from qr_codes q join restaurants rs on rs.id=q.restaurant_id where q.destination_token=$1",
+          [id]
+        )
+      ).rows[0]!;
+      await pool.query(
+        "update restaurants set fulfillment_modes=array['pickup','delivery'] where id=$1",
+        [r.restaurant_id]
+      );
+      await pool.query(
+        "insert into tiffin_areas(organization_id,outlet_id,name) values($1,$2,'Sector 5')",
+        [r.organization_id, r.restaurant_id]
+      );
+      await pool.query(
+        `insert into tiffin_slots(organization_id,outlet_id,kind,start_minute,end_minute,cutoff_minutes_before,capacity)
+         values($1,$2,'lunch',720,840,60,1)`,
+        [r.organization_id, r.restaurant_id]
+      );
+    });
+    const el = await WeekPage(weekProps(id));
+    const week = el.props.week;
+    expect(week.outlet.fulfillmentModes).toEqual(["pickup", "delivery"]);
+    expect(week.outlet.deliveryAreas).toEqual([{ id: expect.any(String), name: "Sector 5" }]);
+    const slot = week.days[0].slots.lunch;
+    expect(slot.cutoffAt).toMatch(/Z$/);
+    expect(slot.soldOut).toBe(false);
+  });
+
   it("is not found for flag off, unknown token and restaurant outlets", async () => {
     const id = await outlet("tiffin");
     const restaurant = await outlet("restaurant");

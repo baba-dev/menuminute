@@ -184,6 +184,8 @@ describe("tiffin public week", () => {
       name: "Fixture Kitchen",
       currency: "INR",
       timezone: "Asia/Kolkata",
+      fulfillmentModes: expect.any(Array),
+      deliveryAreas: [],
     });
     expect(week!.days).toHaveLength(7);
     week!.days.forEach((day, i) => {
@@ -370,9 +372,11 @@ describe("tiffin public week", () => {
         expect(Object.keys(s).sort()).toEqual([
           "closed",
           "comboIds",
+          "cutoffAt",
           "endMinute",
           "kind",
           "open",
+          "soldOut",
           "startMinute",
         ]);
         expect(s.comboIds.every((id) => typeof id === "string")).toBe(true);

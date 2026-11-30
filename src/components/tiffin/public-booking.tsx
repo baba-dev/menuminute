@@ -24,17 +24,16 @@ type Mode = "pickup" | "delivery";
  * outlet lists it AND has at least one delivery area. `cutoffAt` is an ISO instant and `soldOut`
  * a hint only: the server re-checks both on every booking.
  */
+type HintSlot = Omit<PublicSlot, "cutoffAt" | "soldOut"> & { cutoffAt?: string; soldOut?: boolean };
 export type BookingWeek = Omit<PublicWeekData, "outlet" | "days"> & {
-  outlet: PublicWeekData["outlet"] & {
+  outlet: Omit<PublicWeekData["outlet"], "fulfillmentModes" | "deliveryAreas"> & {
     fulfillmentModes?: string[];
     deliveryAreas?: { id: string; name: string }[];
   };
   days: {
     localDate: string;
     weekday: number;
-    slots: Partial<
-      Record<"lunch" | "dinner", PublicSlot & { cutoffAt?: string; soldOut?: boolean }>
-    >;
+    slots: Partial<Record<"lunch" | "dinner", HintSlot>>;
   }[];
 };
 

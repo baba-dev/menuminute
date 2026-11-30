@@ -14,6 +14,8 @@ import {
   comboSaveSchema,
   overrideClearSchema,
   overrideSetSchema,
+  publicWeekOutletHintsSchema,
+  publicWeekSlotHintsSchema,
   slotSaveSchema,
   tiffinFlagEnabled,
   tiffinQuoteInputSchema,
@@ -84,6 +86,10 @@ export type PublicSlot = {
   endMinute: number;
   /** True when at least one combo is offered. */
   open: boolean;
+  /** Booking cutoff, UTC ISO-8601; the exact instant tiffin_book enforces. */
+  cutoffAt: string;
+  /** True when no further meal can be booked (capacity reached); the count is never exposed. */
+  soldOut: boolean;
   /** True when a date override closed this slot for the day. */
   closed: boolean;
   /** Ordered ids of the combos offered; resolve them through PublicWeek.combos. */
@@ -100,7 +106,15 @@ export type PublicDay = {
  * so the payload is bounded by the outlet's combos however many days are requested.
  */
 export type PublicWeek = {
-  outlet: { id: string; name: string; currency: string; timezone: string };
+  outlet: {
+    id: string;
+    name: string;
+    currency: string;
+    timezone: string;
+    /** Booking modes on offer; "delivery" only while at least one delivery area exists. */
+    fulfillmentModes: ("pickup" | "delivery")[];
+    deliveryAreas: { id: string; name: string }[];
+  };
   today: string;
   combos: Record<string, PublicCombo>;
   days: PublicDay[];
@@ -331,11 +345,21 @@ export async function publicWeek(
   if (!token.safeParse(publicToken).success) return null;
   if (fromDate !== undefined && !localDate.safeParse(fromDate).success) return null;
   if (!Number.isInteger(days) || days < 1 || days > 14) return null;
-  return publicQuery<PublicWeek>("select app_private.tiffin_public_week($1,$2::date,$3) as r", [
-    publicToken,
-    fromDate ?? null,
-    days,
-  ]);
+  const week = await publicQuery<PublicWeek>(
+    "select app_private.tiffin_public_week($1,$2::date,$3) as r",
+    [publicToken, fromDate ?? null, days]
+  );
+  if (week) {
+    // Fail loudly on contract drift instead of rendering a booking form from unvalidated hints.
+    publicWeekOutletHintsSchema.parse({
+      fulfillmentModes: week.outlet.fulfillmentModes,
+      deliveryAreas: week.outlet.deliveryAreas,
+    });
+    for (const day of week.days)
+      for (const slot of Object.values(day.slots))
+        publicWeekSlotHintsSchema.parse({ cutoffAt: slot.cutoffAt, soldOut: slot.soldOut });
+  }
+  return week;
 }
 
 function serializeLine(line: TiffinQuotedLine): SerializedQuotedLine {

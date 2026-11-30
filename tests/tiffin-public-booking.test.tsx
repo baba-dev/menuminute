@@ -231,6 +231,13 @@ describe("selection and quote", () => {
     expect(screen.queryByRole("radio", { name: /delivery/i })).toBeNull();
   });
 
+  it("offers Delivery from a server-shaped week (areas, modes, cutoff, soldOut present)", () => {
+    const w = week({ modes: ["pickup", "delivery"], areas: [{ id: "ar1", name: "Sector 5" }] });
+    w.days[0]!.slots.lunch = { ...w.days[0]!.slots.lunch!, soldOut: false };
+    render(<PublicWeek week={w} publicMenuId={TOKEN} />);
+    expect(screen.getByRole("radio", { name: /delivery/i })).toBeTruthy();
+  });
+
   it("does not offer delivery without delivery areas", () => {
     mount({ modes: ["pickup", "delivery"], areas: [] });
     expect(screen.queryByRole("radio", { name: /delivery/i })).toBeNull();

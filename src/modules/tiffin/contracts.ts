@@ -127,3 +127,23 @@ export function tiffinFlagEnabled(): boolean {
 export function tiffinEnabled(): boolean {
   return tiffinFlagEnabled();
 }
+
+/**
+ * Booking hints the public week function adds to the outlet and to every slot (migration 0120). Strict:
+ * an unexpected key or shape is a contract break, not something to render. Neither booking counts nor the
+ * capacity are part of it.
+ */
+export const publicWeekOutletHintsSchema = z
+  .object({
+    fulfillmentModes: z.array(z.enum(["pickup", "delivery"])).max(2),
+    deliveryAreas: z
+      .array(z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(60) }).strict())
+      .max(100),
+  })
+  .strict();
+export const publicWeekSlotHintsSchema = z
+  .object({
+    cutoffAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/),
+    soldOut: z.boolean(),
+  })
+  .strict();

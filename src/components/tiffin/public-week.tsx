@@ -88,7 +88,7 @@ export function PublicWeek({
   week,
   publicMenuId,
 }: {
-  week: PublicWeekData;
+  week: PublicWeekData | BookingWeek;
   /** The public menu token; booking is offered only when it is supplied. */
   publicMenuId?: string;
 }) {
@@ -99,9 +99,7 @@ export function PublicWeek({
       <p className="tiffin-public-notice" role="note">
         Payment is arranged with the owner after you book.
       </p>
-      {publicMenuId ? (
-        <PublicBooking publicMenuId={publicMenuId} week={week as BookingWeek} />
-      ) : null}
+      {publicMenuId ? <PublicBooking publicMenuId={publicMenuId} week={week} /> : null}
       {week.days.map((day) => {
         const slots = [day.slots.lunch, day.slots.dinner].filter((s): s is PublicSlot => !!s);
         return (
