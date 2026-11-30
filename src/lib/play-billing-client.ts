@@ -1,8 +1,10 @@
 /**
- * Browser-side Google Play Billing via the Digital Goods API (Chrome in a Trusted Web Activity).
+ * Google Play Billing via the native WebView bridge or the existing TWA Digital Goods API.
  * Nothing here grants an entitlement: it only collects a purchase token and hands it to the server,
  * which re-queries Google Play before anything is unlocked.
  */
+import { nativePort, nativeRequest, type AndroidNativeWindow } from "@/lib/android-native";
+
 export const PLAY_PAYMENT_METHOD = "https://play.google.com/billing";
 
 interface DigitalGoodsPurchase {
@@ -12,7 +14,7 @@ interface DigitalGoodsPurchase {
 interface DigitalGoodsService {
   listPurchases?: () => Promise<DigitalGoodsPurchase[]>;
 }
-export interface PlayBillingWindow {
+export interface PlayBillingWindow extends AndroidNativeWindow {
   getDigitalGoodsService?: (method: string) => Promise<DigitalGoodsService>;
   PaymentRequest?: new (
     methods: { supportedMethods: string; data: Record<string, unknown> }[],
@@ -31,7 +33,10 @@ function browserWindow(): PlayBillingWindow {
 
 /** The purchase sheet exists only when Chrome exposes both APIs, i.e. inside the Play app. */
 export function playBillingSupported(w: PlayBillingWindow = browserWindow()): boolean {
-  return typeof w.getDigitalGoodsService === "function" && typeof w.PaymentRequest === "function";
+  return (
+    Boolean(nativePort(w)) ||
+    (typeof w.getDigitalGoodsService === "function" && typeof w.PaymentRequest === "function")
+  );
 }
 
 export class PlayPurchaseCancelled extends Error {
@@ -43,8 +48,25 @@ export class PlayPurchaseCancelled extends Error {
 /** Opens the Google Play purchase sheet for a subscription SKU and returns the purchase token. */
 export async function purchaseWithPlay(
   sku: string,
-  w: PlayBillingWindow = browserWindow()
+  w: PlayBillingWindow = browserWindow(),
+  binding?: { obfuscatedAccountId: string; basePlanId: string }
 ): Promise<string> {
+  const port = nativePort(w);
+  if (port) {
+    let token: unknown;
+    try {
+      if (!binding || !/^[a-f0-9]{64}$/.test(binding.obfuscatedAccountId))
+        throw new Error("Purchase is missing its organization authorization.");
+      token = await nativeRequest(port, "billing.purchase", { sku, ...binding });
+    } catch (error) {
+      if (error instanceof Error && error.message === "cancelled")
+        throw new PlayPurchaseCancelled();
+      throw error;
+    }
+    if (typeof token !== "string" || token.length < 16)
+      throw new Error("Google Play did not return a purchase. Please try again.");
+    return token;
+  }
   if (!playBillingSupported(w) || !w.PaymentRequest)
     throw new Error("Google Play purchases are not available on this device.");
   const request = new w.PaymentRequest([{ supportedMethods: PLAY_PAYMENT_METHOD, data: { sku } }], {
@@ -75,6 +97,16 @@ export async function listPlayPurchaseTokens(
   sku: string,
   w: PlayBillingWindow = browserWindow()
 ): Promise<string[]> {
+  const port = nativePort(w);
+  if (port) {
+    const tokens = await nativeRequest(port, "billing.restore", { sku });
+    if (
+      !Array.isArray(tokens) ||
+      !tokens.every((token) => typeof token === "string" && token.length >= 16)
+    )
+      throw new Error("Google Play restore returned an invalid response.");
+    return tokens as string[];
+  }
   if (!playBillingSupported(w) || !w.getDigitalGoodsService) return [];
   const service = await w.getDigitalGoodsService(PLAY_PAYMENT_METHOD);
   if (typeof service.listPurchases !== "function") return [];

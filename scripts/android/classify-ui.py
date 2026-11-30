@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Classify an Android uiautomator dump taken after launching the MenuMinute TWA.
+"""Classify an Android uiautomator dump taken after launching the MenuMinute Android app.
 
 Prints one line: good:<evidence> | bad:<reason> | tap <x> <y> (dismiss a Chrome first-run prompt) | unknown:<why>
 Pure text analysis so it can be unit-tested without an emulator (tests/android-ui-classifier.test.ts).
@@ -9,6 +9,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 BAD = [
+    (r"MenuMinute couldn.?t connect", "native offline/error screen"),
     (r"localhost|127\.0\.0\.1", "page is on an internal address (localhost)"),
     (r"ERR_[A-Z_]+", "Chrome network error page"),
     (r"This site can.?t be reached|isn.?t working|Webpage not available|can.?t reach this page", "Chrome error page"),

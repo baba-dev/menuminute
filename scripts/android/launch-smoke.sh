@@ -3,7 +3,7 @@
 # Captures startup failures from the actual launcher before further Play releases.
 set -Eeuo pipefail
 pkg="com.bababuilds.menuminute"
-activity="com.google.androidbrowserhelper.trusted.LauncherActivity"
+activity="com.bababuilds.menuminute.MainActivity"
 out="android-launch-smoke"
 mkdir -p "$out"
 adb wait-for-device
@@ -13,6 +13,16 @@ adb shell dumpsys package "$pkg" > "$out/installed-package.txt"
 adb shell getprop ro.build.version.release > "$out/android-version.txt"
 adb shell settings put global window_animation_scale 0
 adb logcat -c
+# Capture the native reason even when the destination check exits early.
+capture_native_diagnostics() {
+  local status=$?
+  adb logcat -d -v threadtime MenuMinuteWebView:W '*:S' > "$out/native-webview-diagnostics.txt" 2>&1 || true
+  if [ "$status" -ne 0 ]; then
+    cat "$out/native-webview-diagnostics.txt" || true
+  fi
+  return "$status"
+}
+trap capture_native_diagnostics EXIT
 adb shell am force-stop "$pkg"
 echo "Launching $pkg/$activity in the clean emulator..."
 if ! adb shell am start -W -n "$pkg/$activity" > "$out/launch-result.txt" 2>&1; then
@@ -21,7 +31,7 @@ if ! adb shell am start -W -n "$pkg/$activity" > "$out/launch-result.txt" 2>&1; 
 fi
 sleep 22
 adb logcat -d -v threadtime -b crash > "$out/crash-buffer.txt" 2>&1 || true
-adb logcat -d -v threadtime AndroidRuntime:E TWALauncherActivity:V TwaLauncher:V QualityEnforcer:V ActivityTaskManager:W '*:S' > "$out/twa-startup-log.txt" 2>&1 || true
+adb logcat -d -v threadtime AndroidRuntime:E chromium:W ActivityTaskManager:W '*:S' > "$out/webview-startup-log.txt" 2>&1 || true
 adb shell dumpsys activity activities > "$out/activity-state.txt" || true
 cat "$out/launch-result.txt"
 if grep -Eq "(Process: $pkg|Process $pkg .* has died|FATAL EXCEPTION)" "$out/crash-buffer.txt"; then
@@ -29,13 +39,14 @@ if grep -Eq "(Process: $pkg|Process $pkg .* has died|FATAL EXCEPTION)" "$out/cra
   sed -n '1,100p' "$out/crash-buffer.txt"
   exit 1
 fi
+grep -E "(mResumedActivity|topResumedActivity).*com.bababuilds.menuminute/.MainActivity" "$out/activity-state.txt" || { echo "::error::MenuMinute WebView is not foreground"; exit 1; }
 echo "Clean-emulator startup did not report a Java fatal exception."
 
 # --- Destination check: a crash-free start is not enough; the screen must be the real login page. ---
 # Regression guard for 2026-11-10 (the TWA opened https://localhost:3100/app and still "passed").
 # STRICT_DESTINATION=true fails the job; otherwise the problem is reported as a warning (pull requests
 # run against the currently DEPLOYED server, which can lag the code under review).
-strict="${STRICT_DESTINATION:-false}"
+strict="${STRICT_DESTINATION:-true}"
 classifier="$(dirname "$0")/classify-ui.py"
 verdict="unknown"
 for attempt in $(seq 1 30); do

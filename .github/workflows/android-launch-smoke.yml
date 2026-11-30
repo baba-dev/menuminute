@@ -1,6 +1,13 @@
-name: Android TWA startup smoke (emulator)
+name: Android WebView startup smoke (emulator)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - android/**
+      - scripts/android/**
+      - .github/workflows/android-release.yml
+      - .github/workflows/android-launch-smoke.yml
   pull_request:
     paths:
       - android/**
@@ -16,19 +23,25 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-webview-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   startup:
-    name: Launch Android TWA on a real emulator and capture crashes
+    name: Launch Android WebView on a real emulator and capture crashes
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
     env:
-      # Pull requests run against the DEPLOYED server, which can lag the code under review, so the
-      # destination problems are warnings there. Manual and scheduled runs are strict.
-      STRICT_DESTINATION: ${{ github.event_name == 'pull_request' && 'false' || 'true' }}
+      # The existing deployed launch/login route must work even before the web counterpart ships.
+      STRICT_DESTINATION: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Server launch contract (redirect, cookie, login page, Digital Asset Links)
-        continue-on-error: ${{ github.event_name == 'pull_request' }}
         run: bash scripts/android/verify-launch-contract.sh https://food.bababuilds.com
       - uses: actions/setup-java@v4
         with:
@@ -41,17 +54,37 @@ jobs:
           gradle-version: "8.13"
       - name: Assemble unsigned debug APK with real launcher configuration
         working-directory: android
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Maven Central can throttle shared runner IPs. Retry only confirmed HTTP 429s.
+          log="$RUNNER_TEMP/android-assemble-debug.log"
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=${PIPESTATUS[0]}
+            fi
+            if [ "$status" -eq 0 ]; then
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -Fq 'Received status code 429 from server' "$log"; then
+              exit "$status"
+            fi
+            echo "::warning::Dependency download throttled; retrying Gradle after $((attempt * 30)) seconds"
+            sleep "$((attempt * 30))"
+          done
+          exit 1
       - name: Enable hardware virtualization for emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install, launch, and inspect TWA in Google Play emulator
+      - name: Install, launch, and inspect WebView in Google Play emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis_playstore
           arch: x86_64
           profile: pixel_7
@@ -60,7 +93,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: menuminute-android-startup-logcat
+          name: menuminute-android-startup-logcat-api-${{ matrix.api }}
           path: android-launch-smoke/
           if-no-files-found: warn
           retention-days: 14

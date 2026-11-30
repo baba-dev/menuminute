@@ -3,7 +3,7 @@ import { PLAY_CLIENT_COOKIE } from "@/lib/app-distribution";
 
 export const dynamic = "force-dynamic";
 
-// The Android TWA always enters here. Mark the Chrome browser session as
+// The Android clients always enter here. Mark the app browser session as
 // consumption-only before any merchant page is rendered. Never use this
 // cookie to authorize a user, an outlet, a role or a financial transaction.
 export function GET(_request: Request) {

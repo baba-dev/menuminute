@@ -1,4 +1,5 @@
 /** Client-only receipt printing bridge. No cloud server ever contacts a local printer. */
+import { isAndroidWebView } from "@/lib/android-native";
 export type ReceiptPaper = "58" | "80";
 export type TerminalReceiptSettings = {
   enabled: boolean;
@@ -49,6 +50,8 @@ export function receiptHref(saleId: string, paper: ReceiptPaper, auto: boolean):
  * Returns null when popup policy blocks it; callers must offer an explicit link.
  */
 export function reserveReceiptWindow(): Window | null {
+  // Keep the POS cart in place and offer the explicit receipt link in the native single-window shell.
+  if (isAndroidWebView()) return null;
   // A new about:blank window inherits the opener. Detach it immediately, and do
   // not read, write or reinterpret HTML/text from the DOM of the popup.
   try {

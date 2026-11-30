@@ -16,6 +16,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
+import { isAndroidWebView } from "@/lib/android-native";
+import { signInThroughAndroidBrowser } from "@/lib/android-handoff-client";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { authNextKey, safeReturnPath } from "@/lib/auth-return";
 import { TERMS_VERSION } from "@/content/legal";
@@ -65,6 +67,10 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
               setGoogleBusy(true);
               setError("");
               try {
+                if (isAndroidWebView()) {
+                  await signInThroughAndroidBrowser(next);
+                  return;
+                }
                 const result = await authClient.signIn.social({
                   provider: "google",
                   // One seamless flow: unknown Google accounts are registered, with the

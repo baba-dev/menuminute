@@ -26,6 +26,16 @@ export function isPlausiblePurchaseToken(token: unknown): token is string {
   return typeof token === "string" && TOKEN_PATTERN.test(token);
 }
 
+/** Stable, non-PII Play account binding for a restaurant organization.
+ * Already registered purchases retain their ledger ownership across secret rotation.
+ */
+export function playOrganizationBinding(organizationId: string): string {
+  return crypto
+    .createHmac("sha256", env.AUTH_SECRET)
+    .update("menuminute:play-organization:v1:" + organizationId)
+    .digest("hex");
+}
+
 export function playCatalog() {
   return {
     ordering: {
@@ -125,6 +135,9 @@ const subscriptionV2 = z.object({
   acknowledgementState: z.string().optional(),
   latestOrderId: z.string().max(200).optional(),
   linkedPurchaseToken: z.string().max(4096).optional(),
+  externalAccountIdentifiers: z
+    .object({ obfuscatedExternalAccountId: z.string().max(64).optional() })
+    .optional(),
   testPurchase: z.object({}).passthrough().optional(),
   lineItems: z.array(lineItem).min(1).max(8),
 });
@@ -138,6 +151,7 @@ export interface PlaySubscriptionSnapshot {
   autoRenewing: boolean;
   latestOrderId: string | null;
   linkedPurchaseToken: string | null;
+  obfuscatedAccountId?: string | null;
   testPurchase: boolean;
   acknowledged: boolean;
   currency: string | null;
@@ -182,6 +196,7 @@ export function normalizePlaySubscription(raw: unknown): PlaySubscriptionSnapsho
     autoRenewing: item.autoRenewingPlan?.autoRenewEnabled === true,
     latestOrderId: data.latestOrderId ?? item.latestSuccessfulOrderId ?? null,
     linkedPurchaseToken: data.linkedPurchaseToken ?? null,
+    obfuscatedAccountId: data.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null,
     testPurchase: data.testPurchase !== undefined,
     acknowledged: data.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
     currency: item.autoRenewingPlan?.recurringPrice?.currencyCode ?? null,

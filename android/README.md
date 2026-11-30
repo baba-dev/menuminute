@@ -1,22 +1,23 @@
-# MenuMinute Restaurant Manager — Android (TWA)
+# MenuMinute Restaurant Manager — Android WebView
 
-This Android project packages the existing HTTPS merchant PWA as a **Trusted Web Activity** using Android Browser Helper. It does not embed a WebView or duplicate the Next.js app.
+The existing HTTPS merchant UI is now hosted by a first-party Android WebView. There is no second frontend or bundled copy of the Next.js application.
 
-- Android application ID: `com.bababuilds.menuminute` (confirm before the first Play upload; the ID is permanent afterward).
-- Target/compile API 36, minimum API 26.
-- Trusted origin: `https://food.bababuilds.com`; launch URL: `/api/app/launch` (server redirects to `/app`).
-- The web app uses this launch marker to enter **Play mode**: Razorpay checkout is disabled within the Play client and subscriptions are sold through **Google Play Billing** (Digital Goods API via `androidbrowserhelper:billing`, Play Billing Library 8.3.0). The app contains no billing logic; the server verifies every purchase with the Google Play Developer API. See `docs/android-release/play-billing.md`.
-- Receipt printing: Bluetooth Classic (SPP) and USB printers go through the native `PrintBridgeActivity` (see `docs/android-release/print-bridge.md`; implemented, not yet hardware-verified). BLE GATT printers use Web Bluetooth in Chrome after user permission. PDF/system print remains the fallback.
-- Launcher icon is an adaptive + themed (monochrome) vector built from the approved brand mark; splash, system-bar colours and notification small icon are configured in the manifest and `res/`.
-- `assetlinks.json` must contain the **Play App Signing** certificate's SHA-256 fingerprint, not only the local upload-key fingerprint.
+- Application ID, upload key, Play App Signing key, listing, version planner and existing subscription IDs remain unchanged.
+- Target/compile API 36, minimum API 26, Java 17 and Gradle 8.13.
+- Launch is always `https://food.bababuilds.com/api/app/launch`, retaining the Play-mode cookie and existing server authorization.
+- The origin-restricted AndroidX WebKit message bridge supports native Play Billing, browser authentication, document printing and theme synchronization. Purchase verification, entitlement and acknowledgement remain server-owned.
+- Existing Bluetooth Classic / USB receipt printing is retained; BLE-only printing and closed-app notifications are explicitly unavailable pending native parity.
+- Google OAuth runs in an external browser with explicit approval and a short-lived, one-use, proof-bound session handoff. Linking a new Google identity to an existing account must currently be done on the website. MFA accounts use email/password and authenticator in the app.
+- Digital Asset Links are still required for verified merchant App Links and browser sign-in return.
+- WebView and Chrome have separate cookies; an existing TWA installation may require a fresh login after updating.
 
-Build with JDK 17, Android SDK platform 36 and Gradle 8.13:
+## Build and release
 
 ```bash
 cd android
 gradle :app:assembleDebug :app:bundleRelease
 ```
 
-The debug APK is for internal QA only. The release bundle is **unsigned** unless a verified Play upload-signing process is configured. Do not upload unsigned artifacts to production. After green push CI on current `main`, native Android changes automatically produce a **versioned, signed AAB candidate** via the separate protected GitHub workflow. Web-only updates never generate an AAB. See `docs/android-release/release-automation.md` for the manual Play draft upload and review gate.
+The debug APK is for local QA. The protected signed AAB workflow remains unchanged: it only signs reviewed main commits after successful CI. Deploy the web counterpart first, then install the signed candidate from Play Internal testing. Do not upload an unsigned bundle or use a different signing identity.
 
-Before production: configure verified Digital Asset Links, supply securely stored Play upload credentials, test Play Internal Testing on physical Android devices, verify Chrome provider and OAuth, confirm printer compatibility, and complete the Google Play Data Safety + access declarations. See `docs/android-release/README.md` for gates.
+See [WebView acceptance](../docs/android-release/webview-acceptance.md) for the release gate and current limitations. No physical device, Play license-tester purchase, camera, printer or notification parity is implied by a successful compile.

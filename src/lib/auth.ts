@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { androidHandoffPlugin } from "@/lib/android-handoff-plugin";
 import { REMEMBERED_SESSION_SECONDS, SESSION_REFRESH_SECONDS } from "@/lib/auth-session-policy";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { nextCookies } from "better-auth/next-js";
@@ -220,6 +221,7 @@ export const authServer = betterAuth({
     database: { generateId: () => crypto.randomUUID() },
   },
   plugins: [
+    androidHandoffPlugin(),
     twoFactor({
       issuer: "MenuMinute",
       backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
