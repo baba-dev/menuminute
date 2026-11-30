@@ -44,24 +44,18 @@ async function observed_POST(
       throw new ValidationError("Kitchen Pro is not available in the Android app yet.");
     const { sku, basePlanId } = playCatalog()[plan];
     const checkout = await withActor(actor, async (tx) => {
-      const owner = await tx.execute<{ allowed: boolean }>(
-        sql`SELECT app_private.org_admin(${organizationId},true,false) AS allowed`
+      const result = await tx.execute<{
+        reservation: { blocker?: string; binding?: string; attemptId?: string };
+      }>(
+        sql`SELECT app_private.reserve_play_checkout(${organizationId},${plan},${playOrganizationBinding(organizationId)},${sku},${basePlanId}) AS reservation`
       );
-      if (!owner.rows[0]?.allowed)
-        throw new ForbiddenError("Only organization owners can manage subscriptions");
-      const row = await tx.execute<{ blocker: string | null }>(
-        sql`SELECT app_private.play_checkout_blocker(${organizationId},${plan}) AS blocker`
-      );
-      const blocker = row.rows[0]?.blocker ?? null;
-      if (blocker) return { blocker, binding: null };
-      const attribution = await tx.execute<{ binding: string }>(
-        sql`SELECT app_private.prepare_play_checkout(${organizationId},${plan},${playOrganizationBinding(organizationId)},${sku},${basePlanId}) AS binding`
-      );
-      const binding = attribution.rows[0]?.binding;
-      if (!binding) throw new Error("Checkout attribution unavailable");
-      return { blocker: null, binding };
+      return result.rows[0]?.reservation;
     });
-    const { blocker, binding } = checkout;
+    const { blocker, binding, attemptId } = checkout ?? {};
+    if (blocker === "checkout_in_progress")
+      throw new ValidationError(
+        "A checkout is already in progress. Restore purchases before attempting another payment."
+      );
     if (blocker === "razorpay")
       throw new ValidationError(
         "This organization is already subscribed on the web. Manage that subscription from the website."
@@ -70,13 +64,14 @@ async function observed_POST(
       throw new ValidationError("Kitchen Pro is not available yet.");
     if (blocker)
       throw new ValidationError("This organization already has an active plan or purchase.");
-    if (!binding) throw new Error("Checkout attribution unavailable");
+    if (!binding || !attemptId) throw new Error("Checkout attribution unavailable");
     return NextResponse.json(
       {
         product: plan,
         sku,
         basePlanId,
         obfuscatedAccountId: binding,
+        attemptId,
         paymentMethod: "https://play.google.com/billing",
       },
       { headers: noStore }
