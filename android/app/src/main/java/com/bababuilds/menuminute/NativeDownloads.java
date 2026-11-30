@@ -23,7 +23,16 @@ final class NativeDownloads {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private static final int LIMIT = 20 * 1024 * 1024;
-    NativeDownloads(Activity activity) { this.activity = activity; }
+    NativeDownloads(Activity activity) {
+        this.activity = activity;
+        worker.execute(() -> {
+            long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+            for (String folder : new String[]{"downloads", "camera"}) {
+                File[] entries = new File(activity.getCacheDir(), folder).listFiles();
+                if (entries != null) for (File file : entries) if (file.isFile() && file.lastModified() < cutoff) file.delete();
+            }
+        });
+    }
 
     void download(Uri uri, String ua, String disposition, String mime) {
         if (!MainActivity.trusted(uri)) return;
@@ -83,7 +92,8 @@ final class NativeDownloads {
             Intent share = new Intent(Intent.ACTION_SEND).setType(type == null ? "application/octet-stream" : type.split(";")[0])
                 .putExtra(Intent.EXTRA_STREAM,content).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             share.setClipData(android.content.ClipData.newRawUri("Download",content));
-            activity.startActivity(Intent.createChooser(share,"Save or share MenuMinute file"));
+            try { activity.startActivity(Intent.createChooser(share,"Save or share MenuMinute file")); }
+            catch (Exception unavailable) { notifyFailure(); }
         });
     }
     private void notifyFailure() { main.post(() -> Toast.makeText(activity,"Download failed. Please retry.",Toast.LENGTH_LONG).show()); }

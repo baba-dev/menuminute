@@ -33,6 +33,15 @@ describe("Android WebView launch and trust boundary", () => {
     expect(launcher).not.toContain("addJavascriptInterface");
   });
 
+  it("handles modern Android insets, back and trusted file grants", () => {
+    expect(launcher).toContain("new WindowInsets.Builder(insets)");
+    expect(launcher).not.toContain("return WindowInsets.CONSUMED");
+    expect(launcher).toContain("registerOnBackInvokedCallback");
+    expect(launcher).toContain("Intent.ACTION_OPEN_DOCUMENT");
+    expect(launcher).toContain("checkUriPermission");
+    expect(launcher).toContain("java.net.URI");
+  });
+
   it("preserves merchant links and native printing", () => {
     for (const prefix of ["/api/app/launch", "/app", "/login", "/dashboard", "/kitchen", "/invite"])
       expect(manifest).toContain(`android:pathPrefix="${prefix}"`);

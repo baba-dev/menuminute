@@ -29,14 +29,14 @@ if grep -Eq "(Process: $pkg|Process $pkg .* has died|FATAL EXCEPTION)" "$out/cra
   sed -n '1,100p' "$out/crash-buffer.txt"
   exit 1
 fi
-adb shell dumpsys activity activities | grep -E "(mResumedActivity|topResumedActivity).*com.bababuilds.menuminute/.MainActivity" || { echo "::error::MenuMinute WebView is not foreground"; exit 1; }
+grep -E "(mResumedActivity|topResumedActivity).*com.bababuilds.menuminute/.MainActivity" "$out/activity-state.txt" || { echo "::error::MenuMinute WebView is not foreground"; exit 1; }
 echo "Clean-emulator startup did not report a Java fatal exception."
 
 # --- Destination check: a crash-free start is not enough; the screen must be the real login page. ---
 # Regression guard for 2026-11-10 (the TWA opened https://localhost:3100/app and still "passed").
 # STRICT_DESTINATION=true fails the job; otherwise the problem is reported as a warning (pull requests
 # run against the currently DEPLOYED server, which can lag the code under review).
-strict="${STRICT_DESTINATION:-false}"
+strict="${STRICT_DESTINATION:-true}"
 classifier="$(dirname "$0")/classify-ui.py"
 verdict="unknown"
 for attempt in $(seq 1 30); do
