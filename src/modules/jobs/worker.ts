@@ -13,6 +13,11 @@ import {
 } from "./schedule-policy";
 import { planOverflowSweepEnabled, reconcilePlanOverflow } from "../plans/overflow";
 import { TIFFIN_ADDRESS_RETENTION_DAYS } from "../tiffin/contracts";
+import { tiffinFlagOn } from "../tiffin/dashboard-access";
+
+/** Subscription meals are booked this many days ahead, every 15 minutes. */
+const TIFFIN_MATERIALIZE_HORIZON_DAYS = 7;
+const TIFFIN_MATERIALIZE_INTERVAL_MS = 15 * 60 * 1000;
 const queueData = z
   .object({
     eventId: z.uuid(),
@@ -445,6 +450,34 @@ export async function startWorker(
   };
   const overflowTimer = setInterval(overflowTick, PLAN_OVERFLOW_INTERVAL_MS);
   overflowTick();
+  // Tiffin subscriptions: book each due meal (7 days ahead) before its cutoff. Inert unless TIFFIN_ENABLED.
+  // Idempotent in PostgreSQL (one row per subscription and date, per-meal sub-transactions), so overlapping or
+  // repeated ticks and worker restarts cannot double-book or double-charge. Logs counts only, never customer data.
+  let subscriptionRun: Promise<unknown> | undefined;
+  const subscriptionTick = () => {
+    if (stopping || subscriptionRun || !tiffinFlagOn()) return;
+    subscriptionRun = pool
+      .query<{ r: Record<string, number> }>(
+        "select app_private.tiffin_materialize(clock_timestamp(), $1::integer) as r",
+        [TIFFIN_MATERIALIZE_HORIZON_DAYS]
+      )
+      .then((result) =>
+        logger.info("Tiffin subscription meals materialized", {
+          event: "tiffin.materialize",
+          counts: result.rows[0]?.r ?? {},
+        })
+      )
+      .catch((error: unknown) =>
+        logger.error("Tiffin subscription materialization failed; will retry", error, {
+          event: "tiffin.materialize.failed",
+        })
+      )
+      .finally(() => {
+        subscriptionRun = undefined;
+      });
+  };
+  const subscriptionTimer = setInterval(subscriptionTick, TIFFIN_MATERIALIZE_INTERVAL_MS);
+  subscriptionTick();
   return {
     pool,
     worker,
@@ -457,8 +490,9 @@ export async function startWorker(
       clearInterval(mediaTimer);
       clearInterval(maintenanceTimer);
       clearInterval(overflowTimer);
+      clearInterval(subscriptionTimer);
       await demoScheduler.close();
-      await Promise.all([pending, mediaPending, maintenance, overflowSweep]);
+      await Promise.all([pending, mediaPending, maintenance, overflowSweep, subscriptionRun]);
       await Promise.all([worker.close(), importWorker.close()]);
       await Promise.all([producer.close(), importProducer.close()]);
       await pool.end();

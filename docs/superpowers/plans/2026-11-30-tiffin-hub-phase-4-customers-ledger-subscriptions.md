@@ -119,3 +119,11 @@
 - Whether subscribers should see their balance at all (assumed yes, labelled as owner-recorded).
 - Whether a skipped meal before the cutoff should credit the balance (assumed yes, one reversal per skip).
 - The combos-vs-Free-dish-cap decision and `kitchen.new` entitlement parity from phase 3 still stand.
+
+## Execution notes (what changed during implementation)
+
+- The ledger carries a fixed `reason_code` instead of free text, so immutable rows can never hold personal data; erasure keeps amounts only.
+- Task 4 (core extraction) was replaced by a standalone materializer that repeats the order-write segment; `tiffin_book_at` is unchanged.
+- Subscription orders are inserted `accepted` directly (no Kitchen Pro auto-routing).
+- Migrations: 0124 (customers, ledger), 0125 (subscriptions, materializer, subscriber functions).
+- Not built: the job-card "balance owed" flag and a separate dues page (dues are a banner and an API query).

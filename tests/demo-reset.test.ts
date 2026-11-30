@@ -357,7 +357,7 @@ describe("demo outlet reset", () => {
       [real.rows[0]!.id, real.rows[0]!.organization_id]
     );
     // Drain every claimable event (other test files may share this database) through the real consumer.
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 400; i++) {
       const batch = await claimEvents(worker, 50);
       if (batch.length === 0) break;
       for (const e of batch)

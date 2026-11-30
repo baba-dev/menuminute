@@ -38,6 +38,14 @@ export default async function TiffinPage() {
           <h2>Job cards</h2>
           <p>See what to prepare, pack and deliver for each day and meal.</p>
         </Link>
+        <Link href="/dashboard/tiffin/customers" className="tiffin-card">
+          <h2>Subscribers</h2>
+          <p>Keep your regular customers, their private links and prepaid balances.</p>
+        </Link>
+        <Link href="/dashboard/tiffin/subscriptions" className="tiffin-card">
+          <h2>Subscriptions</h2>
+          <p>Set up standing weekday meals that book themselves before each cutoff.</p>
+        </Link>
         <Link href="/dashboard/tiffin/areas" className="tiffin-card">
           <h2>Delivery areas</h2>
           <p>Set the areas you deliver to so guests can book delivery.</p>
