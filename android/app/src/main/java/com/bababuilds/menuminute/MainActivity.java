@@ -243,6 +243,7 @@ public final class MainActivity extends Activity {
                             } catch (Exception ignored) { }
                         };
                         switch (action) {
+                            case "capabilities.get": respond.accept(NativeCapabilities.describe(this),null); break;
                             case "billing.purchase": billing.purchase(req.optString("sku"), req.optString("basePlanId"), req.optString("obfuscatedAccountId"), respond); break;
                             case "billing.restore": billing.restore(req.optString("sku"), respond); break;
                             case "auth.open": {

@@ -43,7 +43,7 @@ export function nativeRequest(
           value?: unknown;
           error?: string;
         };
-        const request = response.id ? pending.get(response.id) : undefined;
+        const request = typeof response.id === "string" ? pending.get(response.id) : undefined;
         if (!request || !response.id) return;
         pending.delete(response.id);
         clearTimeout(request.timer);
@@ -55,6 +55,7 @@ export function nativeRequest(
     };
   }
   const pending = requests;
+  if (pending.size >= 32) return Promise.reject(new Error("Too many Android requests."));
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -70,4 +71,54 @@ export function nativeRequest(
       reject(new Error("Android integration is unavailable."));
     }
   });
+}
+
+export const nativeCapabilityNames = [
+  "nativeBilling",
+  "nativePush",
+  "bluetoothClassic",
+  "bluetoothLE",
+  "usbPrinting",
+  "systemPrinting",
+  "camera",
+  "fileUploads",
+  "downloads",
+  "passkeys",
+] as const;
+
+type Capability = (typeof nativeCapabilityNames)[number];
+export type NativeCapabilities = {
+  platform: "android";
+  bridgeVersion: number;
+  capabilities: Record<Capability, boolean>;
+};
+
+export function parseNativeCapabilities(value: unknown): NativeCapabilities | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as Partial<NativeCapabilities>;
+  if (
+    candidate.platform !== "android" ||
+    !Number.isSafeInteger(candidate.bridgeVersion) ||
+    (candidate.bridgeVersion ?? 0) < 2 ||
+    !candidate.capabilities ||
+    typeof candidate.capabilities !== "object"
+  )
+    return null;
+  const capabilities = Object.fromEntries(
+    nativeCapabilityNames.map((name) => [name, candidate.capabilities?.[name] === true])
+  ) as Record<Capability, boolean>;
+  return { platform: "android", bridgeVersion: candidate.bridgeVersion!, capabilities };
+}
+
+/** A v1 client or unavailable bridge returns null; keep the existing web/PWA fallbacks. */
+export async function getNativeCapabilities(
+  w: AndroidNativeWindow
+): Promise<NativeCapabilities | null> {
+  const port = nativePort(w);
+  if (!port) return null;
+  try {
+    return parseNativeCapabilities(await nativeRequest(port, "capabilities.get", {}, 3000));
+  } catch {
+    return null;
+  }
 }
