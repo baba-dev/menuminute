@@ -46,6 +46,10 @@ public final class MainActivity extends Activity {
     private String authChallenge;
     private java.util.function.BiConsumer<Object,String> authReply;
     private boolean failed, firstPage = true;
+    private static final String WEBVIEW_LOG = "MenuMinuteWebView";
+    private final android.os.Handler startupHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable startupRetry;
+    private int startupRetries;
 
     static boolean trusted(Uri uri) {
         if (uri == null) return false;
@@ -151,7 +155,35 @@ public final class MainActivity extends Activity {
         overlay.setVisibility(View.VISIBLE);
     }
 
+    private void cancelStartupRetry() {
+        if (startupRetry != null) startupHandler.removeCallbacks(startupRetry);
+        startupRetry = null;
+    }
+
+    private boolean retryStartup(WebResourceRequest request, int code) {
+        // Only replay the safe initial launch GET, never a merchant form or an SSL failure.
+        if (!firstPage || !"GET".equals(request.getMethod()) || !trusted(request.getUrl())) return false;
+        if (code != WebViewClient.ERROR_HOST_LOOKUP && code != WebViewClient.ERROR_CONNECT
+            && code != WebViewClient.ERROR_TIMEOUT && code != WebViewClient.ERROR_IO) return false;
+        if (startupRetry != null) return true;
+        if (startupRetries >= 2) return false;
+        failed = true;
+        updateBackCallback();
+        long delay = 3000L * ++startupRetries;
+        android.util.Log.w(WEBVIEW_LOG, "Retrying initial launch; attempt=" + startupRetries + " delayMs=" + delay);
+        startupRetry = () -> {
+            startupRetry = null;
+            if (web == null || !firstPage || isFinishing() || isDestroyed()) return;
+            failed = false;
+            splash();
+            web.loadUrl(getString(R.string.launch_url));
+        };
+        startupHandler.postDelayed(startupRetry, delay);
+        return true;
+    }
+
     private void showError() {
+        cancelStartupRetry();
         failed = true;
         updateBackCallback();
         overlay.removeAllViews();
@@ -167,7 +199,7 @@ public final class MainActivity extends Activity {
         message.setTextSize(18);
         Button retry = new Button(this);
         retry.setText("Try again");
-        retry.setOnClickListener(v -> { failed = false; splash(); web.loadUrl(getString(R.string.launch_url)); });
+        retry.setOnClickListener(v -> { startupRetries = 0; failed = false; splash(); web.loadUrl(getString(R.string.launch_url)); });
         content.addView(message);
         content.addView(retry);
         overlay.addView(content, new FrameLayout.LayoutParams(-1, -1));
@@ -280,12 +312,14 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                failed = false;
+                if (startupRetry != null) return;
                 if (!trusted(Uri.parse(url))) {
+                    android.util.Log.w(WEBVIEW_LOG, "Blocked untrusted main-frame navigation");
                     view.stopLoading();
                     showError();
                     return;
                 }
+                failed = false;
                 updateBackCallback();
             }
             @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
@@ -302,13 +336,20 @@ public final class MainActivity extends Activity {
                 updateBackCallback();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) showError();
+                if (!request.isForMainFrame()) return;
+                int code = error.getErrorCode();
+                android.util.Log.w(WEBVIEW_LOG, "Main-frame network failure; code=" + code + " startup=" + firstPage);
+                if (!retryStartup(request, code)) showError();
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (request.isForMainFrame() && response.getStatusCode() >= 500) showError();
+                if (request.isForMainFrame() && response.getStatusCode() >= 400) {
+                    android.util.Log.w(WEBVIEW_LOG, "Main-frame HTTP failure; status=" + response.getStatusCode());
+                    if (response.getStatusCode() >= 500) showError();
+                }
             }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {
                 handler.cancel();
+                android.util.Log.w(WEBVIEW_LOG, "TLS validation failed; primaryError=" + error.getPrimaryError());
                 if (web.getUrl() == null || error.getUrl().equals(web.getUrl()) || firstPage) showError();
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
@@ -496,6 +537,7 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        cancelStartupRetry();
         if (Build.VERSION.SDK_INT >= 33 && backRegistered) getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
         if (authReply != null) { authReply.accept(null,"Sign-in interrupted"); authReply = null; }
         if (chooser != null) chooser.onReceiveValue(null);
