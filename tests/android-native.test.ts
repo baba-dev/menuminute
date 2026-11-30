@@ -5,6 +5,7 @@ import {
   playBillingSupported,
   PlayPurchaseCancelled,
   purchaseWithPlay,
+  queryPlayLocalizedPrice,
 } from "../src/lib/play-billing-client";
 
 function portWith(reply: (action: string, sku: string) => Record<string, unknown>) {
@@ -51,6 +52,25 @@ describe("Android WebView Play transport", () => {
     await expect(purchaseWithPlay("menuminute_ordering", w)).rejects.toThrow(
       "missing its organization authorization"
     );
+  });
+
+  it("accepts only a matching monthly Play price and never fabricates a fallback", async () => {
+    const quote = {
+      sku: "menuminute_ordering",
+      basePlanId: "monthly",
+      formattedPrice: "₹499",
+      currency: "INR",
+      period: "P1M",
+    };
+    const w = portWith(() => ({ value: quote }));
+    expect(await queryPlayLocalizedPrice(quote.sku, "monthly", w)).toEqual({
+      formattedPrice: "₹499",
+      currency: "INR",
+      period: "P1M",
+    });
+    const wrong = portWith(() => ({ value: { ...quote, period: "P1Y" } }));
+    expect(await queryPlayLocalizedPrice(quote.sku, "monthly", wrong)).toBeNull();
+    expect(await queryPlayLocalizedPrice(quote.sku, "monthly", {})).toBeNull();
   });
 
   it("does not expose Play checkout in a normal browser", () => {

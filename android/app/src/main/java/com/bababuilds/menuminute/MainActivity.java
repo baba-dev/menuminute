@@ -258,6 +258,7 @@ public final class MainActivity extends Activity {
                             case "push.reset": push.reset(); respond.accept(true,null); break;
                             case "billing.purchase": billing.purchase(req.optString("sku"), req.optString("basePlanId"), req.optString("obfuscatedAccountId"), respond); break;
                             case "billing.restore": billing.restore(req.optString("sku"), respond); break;
+                            case "billing.price": billing.price(req.optString("sku"), req.optString("basePlanId"), respond); break;
                             case "auth.open": {
                                 long now = android.os.SystemClock.elapsedRealtime();
                                 if (lastAuthAt != 0 && now - lastAuthAt < 1500) { respond.accept(null,"Sign-in already opening"); break; }

@@ -113,3 +113,43 @@ export async function listPlayPurchaseTokens(
   const purchases = await service.listPurchases();
   return purchases.filter((p) => p.itemId === sku).map((p) => p.purchaseToken);
 }
+
+export type PlayLocalizedPrice = {
+  formattedPrice: string;
+  currency: string;
+  period: "P1M";
+};
+
+/** Never substitute a web price or convert currencies for a Play offer. */
+export async function queryPlayLocalizedPrice(
+  sku: string,
+  basePlanId: string,
+  w: PlayBillingWindow = browserWindow()
+): Promise<PlayLocalizedPrice | null> {
+  const port = nativePort(w);
+  if (!port) return null;
+  try {
+    const raw = (await nativeRequest(port, "billing.price", { sku, basePlanId }, 15_000)) as {
+      sku?: unknown;
+      basePlanId?: unknown;
+      formattedPrice?: unknown;
+      currency?: unknown;
+      period?: unknown;
+    } | null;
+    if (
+      !raw ||
+      raw.sku !== sku ||
+      raw.basePlanId !== basePlanId ||
+      typeof raw.formattedPrice !== "string" ||
+      raw.formattedPrice.length < 1 ||
+      raw.formattedPrice.length > 80 ||
+      typeof raw.currency !== "string" ||
+      !/^[A-Z]{3}$/.test(raw.currency) ||
+      raw.period !== "P1M"
+    )
+      return null;
+    return { formattedPrice: raw.formattedPrice, currency: raw.currency, period: raw.period };
+  } catch {
+    return null;
+  }
+}

@@ -11,6 +11,8 @@ import {
   playBillingSupported,
   PlayPurchaseCancelled,
   purchaseWithPlay,
+  queryPlayLocalizedPrice,
+  type PlayLocalizedPrice,
 } from "@/lib/play-billing-client";
 import "@/components/plans/plan-usage.css";
 
@@ -54,6 +56,38 @@ export function BillingConsole({
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const planAtCheckout = useRef(view.plan);
+  const playCheckoutLock = useRef(false);
+  const [playPrices, setPlayPrices] = useState<Partial<Record<Paid, PlayLocalizedPrice>>>({});
+  const priceSkuKey = view.playSkus?.join(",") ?? "";
+  useEffect(() => {
+    if (!playClient || !priceSkuKey) return;
+    let disposed = false;
+    const [ordering, kitchen] = priceSkuKey.split(",");
+    void Promise.all([
+      ordering ? queryPlayLocalizedPrice(ordering, "monthly") : Promise.resolve(null),
+      kitchen ? queryPlayLocalizedPrice(kitchen, "monthly") : Promise.resolve(null),
+    ]).then(([orderingPrice, kitchenPrice]) => {
+      if (!disposed)
+        setPlayPrices({
+          ...(orderingPrice ? { ordering: orderingPrice } : {}),
+          ...(kitchenPrice ? { kitchen_pro: kitchenPrice } : {}),
+        });
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [playClient, priceSkuKey]);
+
+  const priceLabel = (plan: string, fallback: string) =>
+    playClient && (plan === "ordering" || plan === "kitchen_pro")
+      ? playPrices[plan]?.formattedPrice ?? "See Google Play"
+      : fallback;
+  const priceNote = (plan: string, fallback: string) =>
+    playClient && (plan === "ordering" || plan === "kitchen_pro")
+      ? playPrices[plan]
+        ? "/ month"
+        : ""
+      : fallback;
 
   // Scroll a deep-linked plan (?plan=ordering) into view, respecting reduced motion.
   useEffect(() => {
@@ -114,7 +148,7 @@ export function BillingConsole({
           key: data.keyId,
           subscription_id: data.subscriptionId,
           name: "MenuMinute",
-          description: `${card.label} (${card.price.label}/month)`,
+          description: `${card.label} (${priceLabel(card.key, card.price.label)}/month)`,
           theme: { color: "#ea580c" },
           handler: () => {
             setNotice({
@@ -153,6 +187,9 @@ export function BillingConsole({
 
   const startPlayCheckout = useCallback(
     async (plan: Paid) => {
+      if (playCheckoutLock.current) return;
+      playCheckoutLock.current = true;
+      let attemptId: string | undefined;
       setBusy(plan);
       setNotice(null);
       try {
@@ -169,9 +206,11 @@ export function BillingConsole({
           sku?: string;
           basePlanId?: string;
           obfuscatedAccountId?: string;
+          attemptId?: string;
         };
         if (!intentRes.ok || !intent.sku || !intent.basePlanId || !intent.obfuscatedAccountId)
           throw new Error(intent.message ?? "We could not start the purchase.");
+        attemptId = intent.attemptId;
         // 2. Google Play's own purchase sheet.
         const token = await purchaseWithPlay(intent.sku, undefined, {
           basePlanId: intent.basePlanId,
@@ -190,13 +229,21 @@ export function BillingConsole({
         );
         router.refresh();
       } catch (error) {
-        if (!(error instanceof PlayPurchaseCancelled))
+        if (error instanceof PlayPurchaseCancelled && attemptId) {
+          await fetch(`/api/organizations/${organizationId}/billing/play/cancel-intent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ attemptId }),
+          }).catch(() => undefined);
+        } else if (!(error instanceof PlayPurchaseCancelled))
           setNotice({
             kind: "error",
             text: error instanceof Error ? error.message : "The purchase could not be completed.",
           });
       } finally {
+        playCheckoutLock.current = false;
         setBusy(null);
+        router.refresh();
       }
     },
     [organizationId, router, verifyPlayPurchase]
@@ -362,7 +409,7 @@ export function BillingConsole({
           <span className="bp-label">Current plan</span>
           <strong>{view.planLabel}</strong>
           <span className="bp-hero-price">
-            {view.price.label} <span>{view.price.note}</span>
+            {priceLabel(view.plan, view.price.label)} <span>{priceNote(view.plan, view.price.note)}</span>
           </span>
         </div>
       </header>
@@ -407,8 +454,8 @@ export function BillingConsole({
           </span>
           <p className="bp-name">{view.planLabel}</p>
           <p className="bp-price">
-            <strong>{view.price.label}</strong>
-            <span>{view.price.note}</span>
+            <strong>{priceLabel(view.plan, view.price.label)}</strong>
+            <span>{priceNote(view.plan, view.price.note)}</span>
             <span className="bp-chip">{statusChip}</span>
           </p>
           {current && (
@@ -479,8 +526,8 @@ export function BillingConsole({
                 <div className="bp-next-head">
                   <p className="bp-name">{view.next.label}</p>
                   <p className="bp-price">
-                    <strong>{view.next.price.label}</strong>
-                    <span>{view.next.price.note}</span>
+                    <strong>{priceLabel(view.next.plan, view.next.price.label)}</strong>
+                    <span>{priceNote(view.next.plan, view.next.price.note)}</span>
                   </p>
                 </div>
                 <p className="bp-muted">{view.next.tagline}</p>
@@ -537,10 +584,10 @@ export function BillingConsole({
                   )}
                 </header>
                 <p className="bp-price">
-                  <strong>{card.price.label}</strong>
-                  <span>{card.price.note}</span>
+                  <strong>{priceLabel(card.key, card.price.label)}</strong>
+                  <span>{priceNote(card.key, card.price.note)}</span>
                 </p>
-                {card.price.detail && <p className="bp-price-detail">{card.price.detail}</p>}
+                {!playClient && card.price.detail && <p className="bp-price-detail">{card.price.detail}</p>}
                 <p className="bp-muted">{card.tagline}</p>
                 <ul className="bp-checks">
                   {card.highlights.map((h) => (
