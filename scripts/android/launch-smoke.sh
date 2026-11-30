@@ -13,6 +13,16 @@ adb shell dumpsys package "$pkg" > "$out/installed-package.txt"
 adb shell getprop ro.build.version.release > "$out/android-version.txt"
 adb shell settings put global window_animation_scale 0
 adb logcat -c
+# Capture the native reason even when the destination check exits early.
+capture_native_diagnostics() {
+  local status=$?
+  adb logcat -d -v threadtime MenuMinuteWebView:W '*:S' > "$out/native-webview-diagnostics.txt" 2>&1 || true
+  if [ "$status" -ne 0 ]; then
+    cat "$out/native-webview-diagnostics.txt" || true
+  fi
+  return "$status"
+}
+trap capture_native_diagnostics EXIT
 adb shell am force-stop "$pkg"
 echo "Launching $pkg/$activity in the clean emulator..."
 if ! adb shell am start -W -n "$pkg/$activity" > "$out/launch-result.txt" 2>&1; then
