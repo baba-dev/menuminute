@@ -86,6 +86,7 @@ export const nativeCapabilityNames = [
   "fileUploads",
   "downloads",
   "passkeys",
+  "sharedDeviceReset",
 ] as const;
 
 type Capability = (typeof nativeCapabilityNames)[number];

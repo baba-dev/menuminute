@@ -20,6 +20,7 @@ import java.util.function.BiConsumer;
 /** Same-origin authenticated downloads, with redirects forbidden to avoid leaking cookies. */
 final class NativeDownloads {
     private final Activity activity;
+    private volatile boolean closed;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private static final int LIMIT = 20 * 1024 * 1024;
@@ -35,7 +36,7 @@ final class NativeDownloads {
     }
 
     void download(Uri uri, String ua, String disposition, String mime) {
-        if (!MainActivity.trusted(uri)) return;
+        if (closed || !MainActivity.trusted(uri)) return;
         String cookie = CookieManager.getInstance().getCookie(uri.toString());
         worker.execute(() -> {
             HttpURLConnection connection = null;
@@ -57,6 +58,7 @@ final class NativeDownloads {
     }
 
     void saveBlob(JSONObject req, BiConsumer<Object,String> done) {
+        if (closed) { done.accept(null,"Download unavailable"); return; }
         String data = req.optString("data");
         int comma = data.indexOf(',');
         if (!data.startsWith("data:") || comma < 0 || comma > 150 || !data.substring(0,comma).endsWith(";base64")
@@ -78,17 +80,22 @@ final class NativeDownloads {
         if (!dir.exists() && !dir.mkdirs()) throw new IOException("Storage unavailable");
         String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
         if (safe.length() > 100) safe = safe.substring(safe.length()-100);
-        File file = File.createTempFile("mm-", "-" + safe, dir);
+        final File file;
+        synchronized (this) {
+            if (closed) throw new IOException("Download cancelled");
+            file = File.createTempFile("mm-", "-" + safe, dir);
+        }
         try (OutputStream out = new FileOutputStream(file)) {
             byte[] buf = new byte[8192]; int n, total=0;
             while ((n=input.read(buf)) != -1) {
+                if (closed || Thread.currentThread().isInterrupted()) throw new IOException("Download cancelled");
                 total += n; if (total > LIMIT) throw new IOException("Download too large");
                 out.write(buf,0,n);
             }
         } catch (IOException e) { file.delete(); throw e; }
         Uri content = FileProvider.getUriForFile(activity,activity.getPackageName()+".fileprovider",file);
         main.post(() -> {
-            if (activity.isFinishing() || activity.isDestroyed()) return;
+            if (closed || activity.isFinishing() || activity.isDestroyed()) { file.delete(); return; }
             Intent share = new Intent(Intent.ACTION_SEND).setType(type == null ? "application/octet-stream" : type.split(";")[0])
                 .putExtra(Intent.EXTRA_STREAM,content).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             share.setClipData(android.content.ClipData.newRawUri("Download",content));
@@ -96,6 +103,22 @@ final class NativeDownloads {
             catch (Exception unavailable) { notifyFailure(); }
         });
     }
-    private void notifyFailure() { main.post(() -> Toast.makeText(activity,"Download failed. Please retry.",Toast.LENGTH_LONG).show()); }
-    void close() { worker.shutdownNow(); }
+    private void notifyFailure() { main.post(() -> {
+        if (!closed) Toast.makeText(activity,"Download failed. Please retry.",Toast.LENGTH_LONG).show();
+    }); }
+    void close() { closed = true; worker.shutdownNow(); }
+    synchronized void clearPrivateFiles() {
+        close();
+        for (String folder : new String[]{"downloads","camera"}) {
+            File[] entries = new File(activity.getCacheDir(), folder).listFiles();
+            if (entries == null) continue;
+            for (File file : entries) if (file.isFile()) {
+                try {
+                    Uri uri = FileProvider.getUriForFile(activity,activity.getPackageName()+".fileprovider",file);
+                    activity.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                } catch (RuntimeException ignored) {}
+                file.delete();
+            }
+        }
+    }
 }

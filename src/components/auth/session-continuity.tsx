@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { isAndroidWebView } from "@/lib/android-native";
+import { finishAndroidSignOut } from "@/lib/android-session-client";
 import {
   SESSION_CONTINUITY_INTERVAL_MS,
   SESSION_CONTINUITY_MIN_GAP_MS,
@@ -10,7 +12,7 @@ import {
  * Best-effort browser-side session renewal. The ordinary get-session endpoint is
  * same-origin, sets its own signed HttpOnly cookie and verifies PostgreSQL state.
  * Server Component reads cannot reliably forward their Set-Cookie to the browser.
- * No redirect, identity cache or logout on network/5xx failures.
+ * Android clears shared-device state on a confirmed null response only; no logout on network/5xx failures.
  */
 export function SessionContinuity() {
   useEffect(() => {
@@ -29,12 +31,15 @@ export function SessionContinuity() {
       lastAttempt = Date.now();
       inFlight = true;
       try {
-        await fetch("/api/auth/get-session", {
+        const response = await fetch("/api/auth/get-session", {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
           headers: { accept: "application/json" },
         });
+        // Only an explicit successful null response proves loss of session.
+        if (!disposed && isAndroidWebView() && response.ok && (await response.json()) === null)
+          await finishAndroidSignOut();
       } catch {
         // A network error never proves that the session expired.
       } finally {

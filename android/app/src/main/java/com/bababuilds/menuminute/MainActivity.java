@@ -45,6 +45,13 @@ public final class MainActivity extends Activity {
     private NativeDownloads downloads;
     private String pendingLink;
     private String authChallenge;
+    private String authDocumentUrl;
+    private long authDeadline;
+    private boolean browserOpened, browserPaused, resetting;
+    private long documentGeneration;
+    private AlertDialog authDialog;
+    private Runnable authExpiry;
+    private boolean localLoginCleared;
     private java.util.function.BiConsumer<Object,String> authReply;
     private boolean failed, firstPage = true;
     private static final String WEBVIEW_LOG = "MenuMinuteWebView";
@@ -76,6 +83,8 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         root = new FrameLayout(this);
         web = new WebView(this);
@@ -94,6 +103,7 @@ public final class MainActivity extends Activity {
             else finish();
         };
         Uri data = getIntent().getData();
+        setIntent(new Intent(this, MainActivity.class)); // never retain external bearer return data
         if (merchantLink(data) && !"/api/app/launch".equals(data.getPath())) pendingLink = data.toString();
         // Start through the server's Play cookie boundary on every new Activity.
         // Never restore a stale page that might expose web-only checkout.
@@ -228,7 +238,7 @@ public final class MainActivity extends Activity {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(web, "MenuMinuteNative", Collections.singleton(ORIGIN),
                 (view, message, origin, mainFrame, reply) -> {
-                    if (!mainFrame || !trusted(origin) || !trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) return;
+                    if (resetting || view != web || !mainFrame || !trusted(origin) || !trusted(Uri.parse(view.getUrl() == null ? "" : view.getUrl()))) return;
                     String raw = message.getData();
                     if (raw == null || raw.length() > 20_000_000) return;
                     try {
@@ -236,7 +246,9 @@ public final class MainActivity extends Activity {
                         String id = req.optString("id");
                         if (!id.matches("[A-Za-z0-9_-]{1,80}")) return;
                         String action = req.optString("action");
+                        final long generation = documentGeneration;
                         java.util.function.BiConsumer<Object,String> respond = (value,error) -> {
+                            if (view != web || resetting || generation != documentGeneration) return;
                             try {
                                 JSONObject result = new JSONObject().put("id", id);
                                 if (error != null) result.put("error", error);
@@ -251,6 +263,17 @@ public final class MainActivity extends Activity {
                                 startActivity(new Intent(this, PrintBridgeActivity.class).putExtra("mm_dark", darkTheme));
                                 respond.accept(true,null); break;
                             }
+                            case "session.reset": respond.accept(true,null); resetSession(); break;
+                            case "session.clearLocal": {
+                                if (!"/login".equals(Uri.parse(web.getUrl()).getPath())) { respond.accept(null,"Login required"); break; }
+                                if (!localLoginCleared) {
+                                    localLoginCleared = true;
+                                    clearLocalIdentity();
+                                    web.clearHistory();
+                                    updateBackCallback();
+                                }
+                                respond.accept(true,null); break;
+                            }
                             case "push.status": respond.accept(push.status(),null); break;
                             case "push.register": push.register(true,respond); break;
                             case "push.refresh": push.register(false,respond); break;
@@ -260,30 +283,35 @@ public final class MainActivity extends Activity {
                             case "billing.restore": billing.restore(req.optString("sku"), respond); break;
                             case "billing.price": billing.price(req.optString("sku"), req.optString("basePlanId"), respond); break;
                             case "auth.open": {
+                                String challenge = req.optString("challenge");
+                                String path = Uri.parse(web.getUrl()).getPath();
+                                if (!"/login".equals(path) && !"/register".equals(path)) {
+                                    respond.accept(null,"Sign out before connecting an account"); break;
+                                }
+                                if (authReply != null) { respond.accept(null,"Sign-in already in progress"); break; }
                                 long now = android.os.SystemClock.elapsedRealtime();
                                 if (lastAuthAt != 0 && now - lastAuthAt < 1500) { respond.accept(null,"Sign-in already opening"); break; }
                                 lastAuthAt = now;
-                                String challenge = req.optString("challenge");
                                 if (!challenge.matches("[a-f0-9]{64}")) { respond.accept(null,"Invalid sign-in request"); break; }
-                                Uri url = Uri.parse(ORIGIN + "/android/authorize?challenge=" + challenge);
-                                if (authReply != null) authReply.accept(null,"Previous sign-in cancelled");
                                 authChallenge = challenge;
+                                authDocumentUrl = web.getUrl();
                                 authReply = respond;
-                                new AlertDialog.Builder(this).setTitle("Continue in browser")
+                                authDeadline = now + 300_000;
+                                Uri url = Uri.parse(ORIGIN + "/android/authorize?challenge=" + challenge);
+                                authExpiry = () -> finishAuth(null,"Sign-in expired. Please retry.");
+                                startupHandler.postDelayed(authExpiry, 300_000);
+                                authDialog = new AlertDialog.Builder(this).setTitle("Continue in browser")
                                     .setMessage("Confirm this code on the browser's approval screen: " + challenge.substring(0, 8).toUpperCase(java.util.Locale.ROOT))
                                     .setPositiveButton("Continue", (dialog, which) -> {
-                                        try { new CustomTabsIntent.Builder().build().launchUrl(this, url); }
-                                        catch (Exception e) {
-                                            authChallenge = null; authReply = null;
-                                            respond.accept(null,"No browser available");
-                                        }
+                                        if (!challenge.equals(authChallenge)) return;
+                                        try {
+                                            browserOpened = true;
+                                            new CustomTabsIntent.Builder().build().launchUrl(this, url);
+                                        } catch (Exception e) { finishAuth(null,"No browser available"); }
                                     })
-                                    .setNegativeButton("Cancel", (dialog, which) -> {
-                                        authChallenge = null; authReply = null; respond.accept(null,"Sign-in cancelled");
-                                    })
-                                    .setOnCancelListener(dialog -> {
-                                        authChallenge = null; authReply = null; respond.accept(null,"Sign-in cancelled");
-                                    }).show();
+                                    .setNegativeButton("Cancel", (dialog, which) -> finishAuth(null,"Sign-in cancelled"))
+                                    .setOnCancelListener(dialog -> finishAuth(null,"Sign-in cancelled")).create();
+                                authDialog.show();
                                 break;
                             }
                             case "theme.set": applyTheme("dark".equals(req.optString("mode"))); respond.accept(true,null); break;
@@ -326,6 +354,11 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                if (view != web || resetting) return;
+                finishAuth(null,"Sign-in interrupted by navigation");
+                documentGeneration++;
+                localLoginCleared = false;
+                cancelDocumentRequests();
                 if (startupRetry != null) return;
                 if (!trusted(Uri.parse(url))) {
                     android.util.Log.w(WEBVIEW_LOG, "Blocked untrusted main-frame navigation");
@@ -337,10 +370,11 @@ public final class MainActivity extends Activity {
                 updateBackCallback();
             }
             @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+                if (authDocumentUrl != null && !authDocumentUrl.equals(url)) finishAuth(null,"Sign-in interrupted by navigation");
                 updateBackCallback();
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (failed || !trusted(Uri.parse(url))) return;
+                if (view != web || resetting || failed || !trusted(Uri.parse(url))) return;
                 CookieManager.getInstance().flush();
                 if (firstPage && !url.endsWith("/api/app/launch")) {
                     firstPage = false;
@@ -350,24 +384,29 @@ public final class MainActivity extends Activity {
                 updateBackCallback();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (!request.isForMainFrame()) return;
+                if (view != web || resetting || !request.isForMainFrame()) return;
                 int code = error.getErrorCode();
                 android.util.Log.w(WEBVIEW_LOG, "Main-frame network failure; code=" + code + " startup=" + firstPage);
                 if (!retryStartup(request, code)) showError();
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (request.isForMainFrame() && response.getStatusCode() >= 400) {
+                if (view == web && !resetting && request.isForMainFrame() && response.getStatusCode() >= 400) {
                     android.util.Log.w(WEBVIEW_LOG, "Main-frame HTTP failure; status=" + response.getStatusCode());
                     if (response.getStatusCode() >= 500) showError();
                 }
             }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {
                 handler.cancel();
+                if (view != web || resetting) return;
                 android.util.Log.w(WEBVIEW_LOG, "TLS validation failed; primaryError=" + error.getPrimaryError());
                 if (web.getUrl() == null || error.getUrl().equals(web.getUrl()) || firstPage) showError();
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != web || resetting) return true;
                 // A crashed renderer cannot be reused. Do not replay a financial form.
+                finishAuth(null,"Sign-in interrupted");
+                cancelDocumentRequests();
+                documentGeneration++;
                 root.removeView(view);
                 view.destroy();
                 web = null;
@@ -390,7 +429,7 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPermissionRequest(PermissionRequest request) {
-                if (!trusted(request.getOrigin()) || !trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))
+                if (resetting || web == null || !trusted(request.getOrigin()) || !trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))
                     || request.getResources().length != 1
                     || !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(request.getResources()[0])) { request.deny(); return; }
                 if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -469,24 +508,91 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    private void finishAuth(String code, String error) {
+        java.util.function.BiConsumer<Object,String> reply = authReply;
+        authReply = null; authChallenge = null; authDocumentUrl = null; authDeadline = 0;
+        browserOpened = false; browserPaused = false;
+        if (authExpiry != null) startupHandler.removeCallbacks(authExpiry);
+        authExpiry = null;
+        if (authDialog != null) { authDialog.dismiss(); authDialog = null; }
+        if (reply != null) reply.accept(code,error);
+    }
+
+    private void cancelDocumentRequests() {
+        if (chooser != null) { chooser.onReceiveValue(null); chooser = null; }
+        if (cameraRequest != null) { cameraRequest.deny(); cameraRequest = null; }
+        pendingChooser = null;
+        if (cameraUri != null) {
+            revokeUriPermission(cameraUri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            cameraUri = null;
+        }
+    }
+
+    private void clearLocalIdentity() {
+        finishAuth(null,"Sign-in interrupted");
+        cancelDocumentRequests();
+        if (push != null) push.reset();
+        if (billing != null) billing.close();
+        billing = new NativeBilling(this);
+        if (downloads != null) downloads.clearPrivateFiles();
+        downloads = new NativeDownloads(this);
+        if (web != null) {
+            web.clearCache(true);
+            web.clearFormData();
+            web.clearHistory();
+        }
+    }
+
+    private void resetSession() {
+        if (resetting) return;
+        resetting = true;
+        pendingLink = null;
+        clearLocalIdentity();
+        documentGeneration++;
+        splash();
+        if (web != null) {
+            web.stopLoading();
+            root.removeView(web);
+            web.destroy();
+            web = null;
+        }
+        updateBackCallback();
+        WebStorage.getInstance().deleteAllData();
+        WebViewDatabase.getInstance(this).clearFormData();
+        setIntent(new Intent(this, MainActivity.class));
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.removeAllCookies(removed -> {
+            cookies.flush();
+            if (!isFinishing() && !isDestroyed()) recreate();
+        });
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        setIntent(intent);
         Uri uri = intent.getData();
+        setIntent(new Intent(this, MainActivity.class));
+        if (resetting || web == null) return;
         if (trusted(uri) && "/android/return".equals(uri.getPath())) {
             Uri result = uri;
-            if (uri.getFragment() != null) result = Uri.parse(ORIGIN + "/android/return?" + uri.getFragment());
+            if (uri.getFragment() != null) {
+                if (uri.getEncodedQuery() != null) return;
+                result = Uri.parse(ORIGIN + "/android/return?" + uri.getFragment());
+            }
+            if (result.getQueryParameterNames().size() != 2
+                || result.getQueryParameters("code").size() != 1
+                || result.getQueryParameters("challenge").size() != 1) return;
             String code = result.getQueryParameter("code");
             String challenge = result.getQueryParameter("challenge");
-            if (authReply != null && authChallenge != null && authChallenge.equals(challenge)
+            if (browserOpened && authReply != null && authChallenge != null && authChallenge.equals(challenge)
+                && authDocumentUrl != null && authDocumentUrl.equals(web.getUrl())
+                && android.os.SystemClock.elapsedRealtime() < authDeadline
                 && code != null && code.matches("[a-f0-9]{64}")) {
-                java.util.function.BiConsumer<Object,String> callback = authReply;
-                authReply = null; authChallenge = null;
-                callback.accept(code,null);
+                finishAuth(code,null);
             }
             return;
         }
         if (merchantLink(uri)) {
+            finishAuth(null,"Sign-in interrupted");
             if (firstPage) pendingLink = uri.toString();
             else web.loadUrl(uri.toString());
         }
@@ -494,6 +600,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (resetting || web == null) return;
         if (code == NativePush.PERMISSION) { push.permissionResult(); return; }
         if (code == FILE_CAMERA_PERMISSION && pendingChooser != null) {
             WebChromeClient.FileChooserParams params = pendingChooser;
@@ -512,7 +619,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK_FILE || chooser == null) return;
+        if (resetting || web == null || request != PICK_FILE || chooser == null) return;
         Uri[] values = result == RESULT_OK ? WebChromeClient.FileChooserParams.parseResult(result, data) : null;
         if (result == RESULT_OK && values == null && cameraUri != null) values = new Uri[]{cameraUri};
         if (values != null && values.length > 25) values = null;
@@ -547,16 +654,25 @@ public final class MainActivity extends Activity {
         if (web != null && web.canGoBack() && !failed) web.goBack();
         else super.onBackPressed();
     }
+    @Override protected void onResume() {
+        super.onResume();
+        if (browserOpened && browserPaused && authChallenge != null) {
+            final String challenge = authChallenge;
+            startupHandler.postDelayed(() -> {
+                if (challenge.equals(authChallenge)) finishAuth(null,"Browser sign-in cancelled. Please retry.");
+            }, 1500);
+        }
+    }
     @Override protected void onPause() {
+        if (browserOpened) browserPaused = true;
         CookieManager.getInstance().flush();
         super.onPause();
     }
     @Override protected void onDestroy() {
         cancelStartupRetry();
         if (Build.VERSION.SDK_INT >= 33 && backRegistered) getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
-        if (authReply != null) { authReply.accept(null,"Sign-in interrupted"); authReply = null; }
-        if (chooser != null) chooser.onReceiveValue(null);
-        if (cameraRequest != null) cameraRequest.deny();
+        finishAuth(null,"Sign-in interrupted");
+        cancelDocumentRequests();
         if (push != null) push.close();
         if (billing != null) billing.close();
         if (downloads != null) downloads.close();

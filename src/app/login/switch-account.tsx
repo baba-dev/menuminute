@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, UserRound } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { resetAndroidPush } from "@/lib/android-push-client";
+import { finishAndroidSignOut } from "@/lib/android-session-client";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { clearRememberedAccount, discardPendingLoginPreference } from "@/lib/remembered-account";
 
@@ -51,7 +51,7 @@ export function SwitchAccount({ email, next }: { email: string; next: string }) 
                 setError("Unable to switch accounts right now. Try again.");
                 return;
               }
-              await resetAndroidPush();
+              if (await finishAndroidSignOut()) return;
               clearRememberedAccount();
               discardPendingLoginPreference();
               router.replace("/login" + (next ? "?next=" + encodeURIComponent(next) : ""));

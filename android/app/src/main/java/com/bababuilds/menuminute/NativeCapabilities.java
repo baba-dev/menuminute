@@ -23,7 +23,8 @@ final class NativeCapabilities {
             .put("camera", pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
             .put("fileUploads", true)
             .put("downloads", true)
-            .put("passkeys", false);
+            .put("passkeys", false)
+            .put("sharedDeviceReset", true);
         return new JSONObject().put("platform", "android")
             .put("bridgeVersion", VERSION).put("capabilities", flags);
     }

@@ -19,7 +19,7 @@ final class NativePush {
     private final MainActivity activity;
     private BiConsumer<Object,String> pending;
     private int generation;
-    private boolean deletingToken;
+    private static boolean deletingToken;
 
     NativePush(MainActivity activity) { this.activity = activity; }
 
@@ -79,6 +79,7 @@ final class NativePush {
     }
 
     private void token() {
+        prefs(activity).edit().putBoolean("token_requested", true).apply();
         final int current = generation;
         FirebaseMessaging.getInstance().getToken().addOnCompleteListener(activity, task -> {
             if (current != generation || pending == null) return;
@@ -99,6 +100,8 @@ final class NativePush {
     }
 
     void reset() {
+        boolean hadRegistration = pending != null || prefs(activity).getBoolean("active", false)
+            || prefs(activity).getBoolean("token_requested", false);
         generation++;
         finish(null,"Alert registration cancelled");
         // Rotate the local scope before deleting the old provider token. Any in-flight
@@ -106,7 +109,7 @@ final class NativePush {
         prefs(activity).edit().clear().commit();
         NotificationManager manager = activity.getSystemService(NotificationManager.class);
         if (manager != null) manager.cancelAll();
-        if (configured(activity)) {
+        if (hadRegistration && configured(activity) && !deletingToken) {
             FirebaseMessaging.getInstance().setAutoInitEnabled(false);
             deletingToken = true;
             FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task -> deletingToken = false);
