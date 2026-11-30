@@ -18,7 +18,10 @@ async function observed_POST(
     if (!(await isPlayClient())) throw new ForbiddenError("Android checkout only");
     const { organizationId } = await context.params;
     await reservePlayPurchaseCall("intent", actor.userId, organizationId);
-    const { attemptId } = z.object({ attemptId: z.uuid() }).strict().parse(await boundedJson(req));
+    const { attemptId } = z
+      .object({ attemptId: z.uuid() })
+      .strict()
+      .parse(await boundedJson(req));
     await withActor(actor, (tx) =>
       tx.execute(sql`SELECT app_private.cancel_play_checkout(${organizationId},${attemptId})`)
     );

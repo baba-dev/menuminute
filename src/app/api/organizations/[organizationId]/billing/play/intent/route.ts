@@ -7,7 +7,7 @@ import { withActor } from "@/modules/tenancy/service";
 import { env } from "@/lib/config/env";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { isPlayClient } from "@/lib/app-distribution";
-import { playCatalog, playOrganizationBinding } from "@/modules/billing/play";
+import { playCatalog, playOrganizationBinding, verifyPlayWriterReady } from "@/modules/billing/play";
 import { ANDROID_WEBVIEW_MARKER } from "@/lib/android-native";
 import { reservePlayPurchaseCall } from "@/modules/billing/play-rate-limit";
 
@@ -42,6 +42,14 @@ async function observed_POST(
       throw new ValidationError("Invalid plan. Choose 'ordering' or 'kitchen_pro'");
     if (plan === "kitchen_pro" && !env.PLAY_KITCHEN_ENABLED)
       throw new ValidationError("Kitchen Pro is not available in the Android app yet.");
+    await withActor(actor, async (tx) => {
+      const owner = await tx.execute<{ allowed: boolean }>(
+        sql`SELECT app_private.org_admin(${organizationId},true,false) AS allowed`
+      );
+      if (!owner.rows[0]?.allowed)
+        throw new ForbiddenError("Only organization owners can manage subscriptions");
+    });
+    await verifyPlayWriterReady();
     const { sku, basePlanId } = playCatalog()[plan];
     const checkout = await withActor(actor, async (tx) => {
       const result = await tx.execute<{

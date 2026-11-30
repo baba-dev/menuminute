@@ -165,3 +165,29 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION app_private.finish_play_reconciliation(text,text,boolean) FROM PUBLIC,menuminute_app,menuminute_worker;
 GRANT EXECUTE ON FUNCTION app_private.finish_play_reconciliation(text,text,boolean) TO menuminute_billing;
+
+-- Acknowledgement is a monotonic fact about the token. Never re-apply a stale
+-- entitlement snapshot just because Google acknowledged it after a newer event.
+CREATE FUNCTION app_private.mark_play_acknowledged(p_token text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ UPDATE app_private.play_purchases SET acknowledged_at=COALESCE(acknowledged_at,clock_timestamp()),
+ updated_at=clock_timestamp() WHERE purchase_token=p_token;
+ RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION app_private.mark_play_acknowledged(text) FROM PUBLIC,menuminute_app,menuminute_worker;
+GRANT EXECUTE ON FUNCTION app_private.mark_play_acknowledged(text) TO menuminute_billing;
+
+-- Include the registered-but-not-yet-verified rows in the owner view, never tokens.
+CREATE OR REPLACE FUNCTION app_private.play_subscription_state(p_org text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF NOT app_private.org_admin(p_org,true,true) THEN
+  RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
+ RETURN COALESCE((
+  SELECT jsonb_agg(jsonb_build_object('product',product_key,'state',state,
+   'currentPeriodEnd',expiry_time,'autoRenewing',auto_renewing,'createdAt',created_at,
+   'testPurchase',test_purchase) ORDER BY created_at DESC)
+  FROM app_private.play_purchases WHERE organization_id=p_org AND state<>'replaced'
+ ),'[]'::jsonb);
+END $$;

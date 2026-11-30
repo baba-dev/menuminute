@@ -172,6 +172,23 @@ describe("billing page in the Play app", () => {
     expect(view.subscriptions).toHaveLength(1);
     expect(view.subscriptions[0]!.cancelScheduled).toBe(true);
   });
+  it("blocks both providers while a purchase is pending or unresolved", () => {
+    for (const state of ["registered", "pending", "conflict", "on_hold", "paused"]) {
+      const playSubscriptions = [{ product: "ordering", state, autoRenewing: false }];
+      for (const playClient of [true, false]) {
+        const view = buildBillingPageView({
+          ...base,
+          plan: "free",
+          playClient,
+          billing: billing({ playSubscriptions, playKitchenEnabled: true }),
+        });
+        expect(view.checkoutAvailable).toBe(false);
+        expect(
+          view.ladder.some((c) => ["checkout", "play-checkout"].includes(c.action?.kind ?? ""))
+        ).toBe(false);
+      }
+    }
+  });
   it("leaves the web experience unchanged when Play is not involved", () => {
     const view = buildBillingPageView({ ...base, plan: "free", billing: billing() });
     expect(view.ladder.find((c) => c.key === "ordering")!.action).toMatchObject({

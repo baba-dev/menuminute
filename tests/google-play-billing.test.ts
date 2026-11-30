@@ -388,10 +388,12 @@ describe("Google Play RTDN webhook route", () => {
       /^POST .*purchases\/subscriptions\/menuminute_ordering\/tokens\/.*:acknowledge$/
     );
     const stateCalls = m.query.mock.calls.filter((c) => String(c[0]).includes("record_play_state"));
-    expect(stateCalls).toHaveLength(2);
+    expect(stateCalls).toHaveLength(1);
     // The notification body never reaches the ledger: only the re-queried state does.
     expect(stateCalls[0]![1][5]).toBe("active");
-    expect(stateCalls[1]![1][11]).toBe(true);
+    expect(
+      m.query.mock.calls.find((c) => String(c[0]).includes("mark_play_acknowledged"))?.[1]
+    ).toEqual([PT]);
   });
   it("does not acknowledge when the ledger refuses entitlement (so Google auto-refunds a conflict)", async () => {
     m.query

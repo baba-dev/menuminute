@@ -81,11 +81,13 @@ export function BillingConsole({
 
   const priceLabel = (plan: string, fallback: string) =>
     playClient && (plan === "ordering" || plan === "kitchen_pro")
-      ? playPrices[plan]?.formattedPrice ?? "See Google Play"
+      ? plan === view.plan && !view.trial
+        ? "See Google Play for billing"
+        : (playPrices[plan]?.formattedPrice ?? "See Google Play")
       : fallback;
   const priceNote = (plan: string, fallback: string) =>
     playClient && (plan === "ordering" || plan === "kitchen_pro")
-      ? playPrices[plan]
+      ? playPrices[plan] && (plan !== view.plan || view.trial)
         ? "/ month"
         : ""
       : fallback;
@@ -225,7 +227,10 @@ export function BillingConsole({
             ? { kind: "ok", text: "Subscription active. Thank you!" }
             : result.state === "pending"
               ? { kind: "info", text: "Payment pending with Google Play. Do not pay again." }
-              : { kind: "error", text: "Purchase requires reconciliation. Do not pay again; check subscriptions or contact support." }
+              : {
+                  kind: "error",
+                  text: "Purchase requires reconciliation. Do not pay again; check subscriptions or contact support.",
+                }
         );
         router.refresh();
       } catch (error) {
@@ -279,7 +284,10 @@ export function BillingConsole({
               : "No purchases found on this Google Play account.",
       });
     } catch {
-      setNotice({ kind: "error", text: "Restore is temporarily unavailable. Do not pay again until verified." });
+      setNotice({
+        kind: "error",
+        text: "Restore is temporarily unavailable. Do not pay again until verified.",
+      });
     } finally {
       setRestoring(false);
       router.refresh();
@@ -446,7 +454,8 @@ export function BillingConsole({
           <span className="bp-label">Current plan</span>
           <strong>{view.planLabel}</strong>
           <span className="bp-hero-price">
-            {priceLabel(view.plan, view.price.label)} <span>{priceNote(view.plan, view.price.note)}</span>
+            {priceLabel(view.plan, view.price.label)}{" "}
+            <span>{priceNote(view.plan, view.price.note)}</span>
           </span>
         </div>
       </header>
@@ -624,7 +633,9 @@ export function BillingConsole({
                   <strong>{priceLabel(card.key, card.price.label)}</strong>
                   <span>{priceNote(card.key, card.price.note)}</span>
                 </p>
-                {!playClient && card.price.detail && <p className="bp-price-detail">{card.price.detail}</p>}
+                {!playClient && card.price.detail && (
+                  <p className="bp-price-detail">{card.price.detail}</p>
+                )}
                 <p className="bp-muted">{card.tagline}</p>
                 <ul className="bp-checks">
                   {card.highlights.map((h) => (

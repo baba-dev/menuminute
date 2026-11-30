@@ -220,6 +220,15 @@ async function publisherFetch(path: string, init: RequestInit = {}): Promise<Res
   return response;
 }
 
+/** Fail before opening the payment sheet if the isolated Play writer is not provisioned. */
+export async function verifyPlayWriterReady(): Promise<void> {
+  const result = await billingQuery<{ permitted: boolean }>(
+    "SELECT has_function_privilege(current_user,'app_private.record_play_state(text,text,text,text,text,text,timestamptz,boolean,text,text,boolean,boolean,text)','EXECUTE') AND has_function_privilege(current_user,'app_private.mark_play_acknowledged(text)','EXECUTE') AS permitted",
+    []
+  );
+  if (!result.permitted) throw new Error("Google Play billing writer is unavailable");
+}
+
 export async function fetchPlaySubscription(token: string): Promise<PlaySubscriptionSnapshot> {
   if (!isPlausiblePurchaseToken(token)) throw new ValidationError("Invalid purchase token");
   const response = await publisherFetch(
@@ -354,10 +363,7 @@ export async function reconcilePlayPurchase(params: {
   );
   if (result.entitled && !snapshot.acknowledged) {
     await acknowledgePlaySubscription(snapshot.playProductId, params.token);
-    await writePlayState(`${params.eventId}:ack`, params.token, {
-      ...snapshot,
-      acknowledged: true,
-    });
+    await billingQuery("SELECT app_private.mark_play_acknowledged($1) AS marked", [params.token]);
   }
   // Kitchen Pro includes Ordering: stop the organization's Play Ordering subscription from renewing.
   // A failure throws so the caller or Pub/Sub retries; every step is idempotent.

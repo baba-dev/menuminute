@@ -123,14 +123,27 @@ describe("Google Play purchase ledger", () => {
     const f = await fixture();
     const token = tokenOf();
     await register(f, token);
-    expect(await record(token, "pending", null)).toMatchObject({ state: "pending", entitled: false });
+    expect(await record(token, "pending", null)).toMatchObject({
+      state: "pending",
+      entitled: false,
+    });
     expect(await orderingAllowed(f)).toBe(false);
+    const checkout = await withActor(f.actor, (tx) =>
+      tx.execute<{ blocker: string; web: boolean }>(
+        sql`SELECT app_private.play_checkout_blocker(${f.outlet.organizationId},'ordering') AS blocker,
+            app_private.play_subscription_blocks_razorpay(${f.outlet.organizationId}) AS web`
+      )
+    );
+    expect(checkout.rows[0]).toEqual({ blocker: "play", web: true });
     const blocked = await owner<{ result: boolean }>(
       "select app_private.finish_play_reconciliation($1,$2,true) as result",
       [token, crypto.randomUUID()]
     );
     expect(blocked[0]?.result).toBe(false);
-    expect(await record(token, "expired", null)).toMatchObject({ state: "expired", entitled: false });
+    expect(await record(token, "expired", null)).toMatchObject({
+      state: "expired",
+      entitled: false,
+    });
     expect(await orderingAllowed(f)).toBe(false);
   });
 
