@@ -118,7 +118,7 @@ export function StepLaunch({ draft, busy, onLaunch, quick = false }: StepLaunchP
         </div>
       </div>
       <div className="wizard-content">
-        <label className="wizard-label">
+        <label className="wizard-label wizard-confirm-label">
           <input
             type="checkbox"
             checked={confirmedTimezone}
@@ -126,7 +126,7 @@ export function StepLaunch({ draft, busy, onLaunch, quick = false }: StepLaunchP
           />{" "}
           I confirm the operating timezone ({draft.timezone}) matches my restaurant location.
         </label>
-        <label className="wizard-label">
+        <label className="wizard-label wizard-confirm-label">
           <input
             type="checkbox"
             checked={confirmedCurrency}
