@@ -37,3 +37,11 @@ This is an implementation draft, not production evidence.
 ## B3 native printing implementation
 
 A unified native printer selector and serialized transfer manager now provide Classic, BLE and USB, using the existing server-authorized receipt bytes. Explicit selection, contextual permissions, bounded scanning, MTU-safe chunks, one-attempt receipt lifecycle and no automatic replay are enforced. Device & App opens the same selector for test pages. See [print-bridge.md](print-bridge.md) for limitations and hardware acceptance. Physical printer testing is still mandatory; no vendor compatibility is certified.
+
+## B4 checkout and recovery (implementation in progress)
+
+- Migration 0128 adds an organization-wide 30-minute checkout reservation under the same organization lock used by Razorpay. Known registered/pending/conflict/hold purchases block repeat checkout; explicit cancellation releases only the initiating owner's matching attempt. An ambiguous callback is not cancellation.
+- The native client queries owned subscriptions before opening Play, forwards both pending and purchased tokens, and verifies callbacks against the expected SKU and obfuscated account. Play is still authoritative; no local acknowledgement or entitlement.
+- Localized monthly base-plan price is queried from ProductDetails and validated. Unsupported clients fall back to “See Google Play,” not INR web pricing. This is an offer price, not proof of the amount of an existing renewal.
+- Migration 0129 adds isolated leases for scheduled known-token recovery. Run `pnpm exec tsx scripts/play-reconcile.ts` every five minutes in a restricted billing-capable service with existing Play and billing credentials; do not grant the normal worker role access to purchase tokens. This command is not yet installed or scheduled on the VPS. RTDN remains the primary recovery path for unknown tokens.
+- A finite reservation cannot guarantee zero duplicate charges when a sheet stays open past the reservation or external/provider events are delayed. The existing conflict ledger prevents double entitlement; operators must resolve verified conflicting charges with Google Play. No automatic refunds are introduced. Keep Play billing disabled until license-tester scenarios pass.

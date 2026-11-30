@@ -27,7 +27,8 @@ BEGIN
         OR s.current_end>clock_timestamp()))
   THEN RETURN 'razorpay'; END IF;
   IF EXISTS(SELECT 1 FROM app_private.play_purchases p WHERE p.organization_id=p_org
-      AND (p_product='ordering' OR p.product_key='kitchen_pro')
+      AND (p_product='ordering' OR p.product_key='kitchen_pro'
+        OR p.state IN ('registered','pending','conflict','on_hold','paused'))
       AND ((p.state IN ('registered','pending','conflict','on_hold','paused'))
         OR (p.state IN ('active','grace') AND (p.expiry_time IS NULL OR p.expiry_time>clock_timestamp()))
         OR (p.state='canceled' AND p.expiry_time>clock_timestamp())))

@@ -53,6 +53,7 @@ export function BillingConsole({
   const [busy, setBusy] = useState<Paid | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [confirming, setConfirming] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const planAtCheckout = useRef(view.plan);
@@ -222,10 +223,9 @@ export function BillingConsole({
         setNotice(
           result.entitled
             ? { kind: "ok", text: "Subscription active. Thank you!" }
-            : {
-                kind: "info",
-                text: "Your purchase is pending confirmation from Google Play. Your plan will unlock automatically.",
-              }
+            : result.state === "pending"
+              ? { kind: "info", text: "Payment pending with Google Play. Do not pay again." }
+              : { kind: "error", text: "Purchase requires reconciliation. Do not pay again; check subscriptions or contact support." }
         );
         router.refresh();
       } catch (error) {
@@ -249,6 +249,43 @@ export function BillingConsole({
     [organizationId, router, verifyPlayPurchase]
   );
 
+  async function restoreExplicitly() {
+    if (restoring || busy || !view.playSkus) return;
+    setRestoring(true);
+    try {
+      let restored = 0;
+      let pending = 0;
+      let rejected = 0;
+      for (const sku of view.playSkus) {
+        for (const token of await listPlayPurchaseTokens(sku)) {
+          try {
+            const result = await verifyPlayPurchase(sku, token);
+            if (result.entitled) restored++;
+            else if (result.state === "pending") pending++;
+            else rejected++;
+          } catch {
+            rejected++;
+          }
+        }
+      }
+      setNotice({
+        kind: "info",
+        text: restored
+          ? "Verified subscriptions restored. Check the subscription list for any unresolved payments."
+          : pending
+            ? "Payment is still pending with Google Play. Do not pay again."
+            : rejected
+              ? "Some purchases could not be restored to this organization. Check the Google Play account or contact support."
+              : "No purchases found on this Google Play account.",
+      });
+    } catch {
+      setNotice({ kind: "error", text: "Restore is temporarily unavailable. Do not pay again until verified." });
+    } finally {
+      setRestoring(false);
+      router.refresh();
+    }
+  }
+
   // Recheck on foreground and after a missed callback. Never let a previous
   // failed restore or an empty initial query permanently suppress recovery.
   const restoreSkuKey = view.playClient && view.canManage ? view.playSkus?.join(",") : null;
@@ -259,7 +296,7 @@ export function BillingConsole({
     let running = false;
     let lastAttempt = 0;
     async function restore() {
-      if (cancelled || running || Date.now() - lastAttempt < 30_000) return;
+      if (cancelled || running || playCheckoutLock.current || Date.now() - lastAttempt < 30_000) return;
       running = true;
       lastAttempt = Date.now();
       try {
@@ -343,7 +380,7 @@ export function BillingConsole({
         <button
           type="button"
           className={size === "lg" ? "bp-btn bp-btn--primary bp-btn--lg" : "bp-btn bp-btn--primary"}
-          disabled={busy !== null}
+          disabled={busy !== null || restoring}
           aria-busy={working}
           onClick={() => void startPlayCheckout(plan)}
         >
@@ -616,6 +653,16 @@ export function BillingConsole({
           <span className="bp-label" id="bp-subs-title">
             Subscriptions
           </span>
+          {playClient && view.canManage && view.playSkus && (
+            <button
+              type="button"
+              className="bp-btn bp-btn--quiet"
+              disabled={restoring || busy !== null}
+              onClick={() => void restoreExplicitly()}
+            >
+              {restoring ? "Checking Google Play…" : "Restore purchases"}
+            </button>
+          )}
           {view.subscriptions.length === 0 ? (
             <p className="bp-muted">
               {view.plan === "free"

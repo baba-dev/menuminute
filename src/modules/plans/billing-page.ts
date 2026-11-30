@@ -273,7 +273,10 @@ export function buildBillingPageView(input: {
     };
   }
 
-  const subscribedViaPlay = livePlay !== undefined;
+  const unresolvedPlay = playSubs.some((p) =>
+    ["registered", "pending", "conflict", "on_hold", "paused"].includes(p.state)
+  );
+  const subscribedViaPlay = livePlay !== undefined || unresolvedPlay;
   const liveStates = (product: string) =>
     playSubs.some(
       (p) =>
@@ -287,7 +290,8 @@ export function buildBillingPageView(input: {
   // A live Play subscription closes web checkout entirely. Inside the Play app, a live Ordering
   // subscription still allows the Kitchen Pro upgrade; a live Kitchen Pro subscription blocks everything.
   const blockedByPlay = (offerKey: string) =>
-    subscribedViaPlay && (!playClient || playKitchenLive || offerKey !== "kitchen_pro");
+    subscribedViaPlay &&
+    (unresolvedPlay || !playClient || playKitchenLive || offerKey !== "kitchen_pro");
   const playKitchenEnabled = billing?.playKitchenEnabled === true;
   const ordersOnSubscription = subs.some(
     (s) =>
@@ -368,14 +372,19 @@ export function buildBillingPageView(input: {
     id: `play-${i}`,
     provider: "play",
     product: p.product === "kitchen_pro" ? "Kitchen Pro" : "Online ordering",
-    status: titleCase(
-      p.state === "grace" ? "payment issue" : p.state.replace("canceled", "active")
-    ),
+    status:
+      p.state === "conflict"
+        ? "Needs support"
+        : p.state === "pending" || p.state === "registered"
+          ? "Payment pending"
+          : titleCase(p.state === "grace" ? "payment issue" : p.state.replace("canceled", "active")),
     periodEnd: p.currentPeriodEnd ? formatDate(p.currentPeriodEnd) : null,
     cancelScheduled: PLAY_LIVE_STATES.includes(p.state) && !p.autoRenewing,
     canCancel: false,
     manageUrl:
-      canManage && PLAY_LIVE_STATES.includes(p.state) ? GOOGLE_PLAY_SUBSCRIPTIONS_URL : null,
+      canManage && [...PLAY_LIVE_STATES, "pending", "conflict"].includes(p.state)
+        ? GOOGLE_PLAY_SUBSCRIPTIONS_URL
+        : null,
   }));
   const subscriptions: SubscriptionRow[] = [...playRows, ...razorpayRows];
   const history: HistoryRow[] = [...grants]

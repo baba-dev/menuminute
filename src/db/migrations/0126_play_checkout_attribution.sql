@@ -51,6 +51,8 @@ BEGIN
  AND (p_expected_org IS NULL OR organization_id=p_expected_org);
  IF NOT FOUND OR a.initiated_by IS NULL OR NOT EXISTS(SELECT 1 FROM organizations WHERE id=a.organization_id AND is_active)
  THEN RETURN NULL; END IF;
+ PERFORM 1 FROM organizations WHERE id=a.organization_id AND is_active FOR UPDATE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
  INSERT INTO app_private.play_purchases(purchase_token,organization_id,product_key,created_by)
  VALUES(p_token,a.organization_id,a.product_key,a.initiated_by)
  ON CONFLICT(purchase_token) DO NOTHING;
