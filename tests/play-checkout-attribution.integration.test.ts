@@ -7,7 +7,8 @@ describe("durable Play checkout attribution", () => {
   it("preserves the original binding and prevents cross-organization recovery", async () => {
     const a = await fixture();
     const b = await fixture();
-    const binding = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
+    const binding =
+      crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
     const token = "test_" + crypto.randomUUID();
     const prepare = (candidate: string) =>
       withActor(a.actor, (tx) =>

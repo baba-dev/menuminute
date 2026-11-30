@@ -17,3 +17,10 @@ Base: merged PR A (WebView). Preserve the existing Next.js frontend, Android pac
 Additive migrations first; keep native alerts disabled until credentials and real-device validation. Maintain compatibility with PR A clients. Use the same Play listing, signing pipeline and version sequence. Verify via Play Internal Testing before closed-track promotion.
 
 This is an implementation draft, not production evidence.
+
+## Initial implementation evidence
+
+- Native bridge v2: capability handshake and old-client fallback implemented; native push/BLE/passkey flags stay false until their transports are implemented.
+- Migration 0126: persistent Play checkout attribution, exact catalog matching and RTDN-first registration through the restricted billing role. Unmapped older purchases retain explicit owner restore only. A deleted original initiator without a subsequent checkout requires operator review. This mapping is not a full checkout reservation or duplicate-payment prevention system.
+- Migration 0127: Android installation/session binding, subscription preferences, canonical outbox trigger, worker-only delivery leases with live role/station checks and cleanup. No FCM sender, client registration API, SDK configuration or notification UI yet. No production feature is enabled.
+- Automated tests have been added, but not yet verified. Physical-device acceptance remains mandatory.

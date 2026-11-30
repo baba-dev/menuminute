@@ -44,11 +44,17 @@ describe("Android native push database foundation", () => {
     await register("rotated_" + crypto.randomUUID());
     await admin(async (_, pool) => {
       expect(
-        (await pool.query("select id from app_private.android_push_deliveries where event_id=$1", [eventId])).rowCount
+        (
+          await pool.query("select id from app_private.android_push_deliveries where event_id=$1", [
+            eventId,
+          ])
+        ).rowCount
       ).toBe(0);
       await pool.query("delete from sessions where id=$1", [sessionId]);
       expect(
-        (await pool.query("select id from app_private.android_installations where id=$1", [install])).rowCount
+        (
+          await pool.query("select id from app_private.android_installations where id=$1", [install])
+        ).rowCount
       ).toBe(0);
     });
   });

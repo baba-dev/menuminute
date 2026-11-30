@@ -288,7 +288,9 @@ describe("Google Play RTDN webhook route", () => {
         }
         return Response.json(
           subscription(
-            recoveryBinding ? { externalAccountIdentifiers: { obfuscatedExternalAccountId: recoveryBinding } } : {}
+            recoveryBinding
+              ? { externalAccountIdentifiers: { obfuscatedExternalAccountId: recoveryBinding } }
+              : {}
           )
         );
       }
@@ -359,7 +361,14 @@ describe("Google Play RTDN webhook route", () => {
       .mockResolvedValue({ result: { state: "active", entitled: true } });
     expect((await POST(request(subNote()))).status).toBe(200);
     const recover = m.query.mock.calls.find((call) => String(call[0]).includes("recover_play_purchase"));
-    expect(recover?.[1]).toEqual([PT, recoveryBinding, "ordering", "menuminute_ordering", "monthly", null]);
+    expect(recover?.[1]).toEqual([
+      PT,
+      recoveryBinding,
+      "ordering",
+      "menuminute_ordering",
+      "monthly",
+      null,
+    ]);
     expect(calls.some((call) => call.includes(":acknowledge"))).toBe(true);
   });
   it("re-queries Google, records state, then acknowledges only an entitled purchase", async () => {

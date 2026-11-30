@@ -166,18 +166,24 @@ GRANT EXECUTE ON FUNCTION app_private.android_push_claim(text[]) TO menuminute_w
 
 CREATE FUNCTION app_private.android_push_finish(p_id text,p_lease text,p_result text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE sub text;
+DECLARE sub text; install text;
 BEGIN
  IF p_result NOT IN ('accepted','gone','retry','failed') THEN
  RAISE EXCEPTION 'Invalid delivery result' USING ERRCODE='22023'; END IF;
+ -- Match registration's lock order: installation first, then delivery. Rotation or
+ -- logout may delete an old lease while an HTTP request is in flight.
+ SELECT i.id INTO install FROM app_private.android_push_deliveries d
+ JOIN app_private.android_push_subscriptions s ON s.id=d.subscription_id
+ JOIN app_private.android_installations i ON i.id=s.installation_id
+ WHERE d.id=p_id AND d.lease_token=p_lease AND d.status='pending' FOR UPDATE OF i;
+ IF NOT FOUND THEN RETURN; END IF;
  UPDATE app_private.android_push_deliveries SET status=CASE WHEN p_result='retry' AND attempts<4 THEN 'pending'
  WHEN p_result='retry' THEN 'failed' ELSE p_result END,
  next_attempt_at=now()+make_interval(secs=>LEAST(120,power(2,attempts)::integer*10)),
  lease_token=null,lease_until=null,processed_at=CASE WHEN p_result='retry' AND attempts<4 THEN NULL ELSE now() END
  WHERE id=p_id AND lease_token=p_lease AND status='pending' RETURNING subscription_id INTO sub;
  IF p_result='gone' AND sub IS NOT NULL THEN
- DELETE FROM app_private.android_installations i USING app_private.android_push_subscriptions s
- WHERE s.id=sub AND i.id=s.installation_id;
+ DELETE FROM app_private.android_installations WHERE id=install;
  END IF;
 END $$;
 REVOKE ALL ON FUNCTION app_private.android_push_finish(text,text,text) FROM PUBLIC,menuminute_app,menuminute_billing;

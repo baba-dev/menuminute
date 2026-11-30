@@ -6,7 +6,7 @@ CREATE TABLE app_private.play_checkout_attribution (
  obfuscated_account_id text NOT NULL CHECK(obfuscated_account_id ~ '^[a-f0-9]{64}$'),
  play_product_id text NOT NULL CHECK(length(play_product_id) BETWEEN 1 AND 200),
  base_plan_id text NOT NULL CHECK(length(base_plan_id) BETWEEN 1 AND 200),
- initiated_by text NOT NULL REFERENCES users(id),
+ initiated_by text REFERENCES users(id) ON DELETE SET NULL,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  last_requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(organization_id,product_key),
@@ -25,7 +25,8 @@ BEGIN
  THEN RAISE EXCEPTION 'Organization unavailable' USING ERRCODE='42501'; END IF;
  INSERT INTO app_private.play_checkout_attribution(organization_id,product_key,obfuscated_account_id,play_product_id,base_plan_id,initiated_by)
  VALUES(p_org,p_product,p_binding,p_sku,p_plan,actor)
- ON CONFLICT(organization_id,product_key) DO UPDATE SET last_requested_at=clock_timestamp()
+ ON CONFLICT(organization_id,product_key) DO UPDATE SET last_requested_at=clock_timestamp(),
+ initiated_by=COALESCE(play_checkout_attribution.initiated_by,excluded.initiated_by)
  WHERE play_checkout_attribution.play_product_id=excluded.play_product_id
  AND play_checkout_attribution.base_plan_id=excluded.base_plan_id
  RETURNING obfuscated_account_id INTO binding;
@@ -48,7 +49,7 @@ BEGIN
  WHERE obfuscated_account_id=p_binding AND product_key=p_product
  AND play_product_id=p_sku AND base_plan_id=p_plan
  AND (p_expected_org IS NULL OR organization_id=p_expected_org);
- IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM organizations WHERE id=a.organization_id AND is_active)
+ IF NOT FOUND OR a.initiated_by IS NULL OR NOT EXISTS(SELECT 1 FROM organizations WHERE id=a.organization_id AND is_active)
  THEN RETURN NULL; END IF;
  INSERT INTO app_private.play_purchases(purchase_token,organization_id,product_key,created_by)
  VALUES(p_token,a.organization_id,a.product_key,a.initiated_by)
