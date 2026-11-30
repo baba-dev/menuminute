@@ -14,12 +14,14 @@ import {
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  Printer,
   Trash2,
   WifiOff,
 } from "lucide-react";
 import styles from "./pwa-device-panel.module.css";
 import { isAndroidWebView } from "@/lib/android-native";
 import { AndroidAlertPreferences } from "./android-alert-preferences";
+import { nativePort, nativeRequest, type AndroidNativeWindow } from "@/lib/android-native";
 import { isInstalledAppClient } from "@/lib/pwa/installed";
 
 type ServerState = {
@@ -89,7 +91,9 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
       setWebView(true);
       setInstalled(true);
       setStatus("Manage Android alerts below.");
-      const registration = await navigator.serviceWorker?.getRegistration("/").catch(() => undefined);
+      const registration = await navigator.serviceWorker
+        ?.getRegistration("/")
+        .catch(() => undefined);
       setRegistered(Boolean(registration?.active));
       return;
     }
@@ -240,8 +244,8 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
             {webView
               ? "See activity alerts"
               : permission === "granted"
-              ? "Allowed"
-              : permission === "denied"
+                ? "Allowed"
+                : permission === "denied"
                   ? "Blocked in browser"
                   : permission === "default"
                     ? "Not asked yet"
@@ -344,6 +348,39 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
             : "On iPhone or iPad, first install using Safari → Share → Add to Home Screen (iOS/iPadOS 16.4 or later). Permission is requested only after your tap. Push delivery is best effort; always check the live order and kitchen queues."}
         </p>
       </section>
+      {webView && (
+        <section className={styles.panel} aria-labelledby="device-printers">
+          <div className={styles.heading}>
+            <Printer size={22} aria-hidden="true" />
+            <div>
+              <h2 id="device-printers">Receipt printers</h2>
+              <p>Choose and test a local printer without using a real sale.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.secondary}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const port = nativePort(window as unknown as AndroidNativeWindow);
+                if (!port) throw new Error("Native printer settings unavailable.");
+                await nativeRequest(port, "print.settings", {}, 3000);
+              } catch {
+                setStatus("Printer settings need a supported MenuMinute Android update.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Printer size={16} aria-hidden="true" /> Open printer setup
+          </button>
+          <p className={styles.footnote}>
+            Test output contains no customer data. Select a printer explicitly for each receipt.
+          </p>
+        </section>
+      )}
       <section className={styles.panel} aria-labelledby="device-storage">
         <div className={styles.heading}>
           <HardDrive size={22} aria-hidden="true" />

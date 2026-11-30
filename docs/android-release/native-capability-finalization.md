@@ -33,3 +33,7 @@ This is an implementation draft, not production evidence.
 - Leave `ANDROID_PUSH_ENABLED=false` until the signed build, registration API, delivery and logout tests pass. Web and worker must use the same explicit `ANDROID_PUSH_OUTLET_IDS` allowlist.
 - FCM auto-init is disabled; the client requests Android permission and retrieves a registration token only on opt-in or authorized foreground refresh. No analytics SDK is added.
 - Native alerts open an opaque delivery landing page; the server checks the original live session, membership, preferences and station access again, then the operator explicitly opens the authorized outlet's Orders or Kitchen workspace through the existing context API. No direct order detail or arbitrary URL is in the push payload. Exact order-detail routing is not required for generic queue alerts. Real-device notification tests remain a release gate. Firebase delivery is best effort.
+
+## B3 native printing implementation
+
+A unified native printer selector and serialized transfer manager now provide Classic, BLE and USB, using the existing server-authorized receipt bytes. Explicit selection, contextual permissions, bounded scanning, MTU-safe chunks, one-attempt receipt lifecycle and no automatic replay are enforced. Device & App opens the same selector for test pages. See [print-bridge.md](print-bridge.md) for limitations and hardware acceptance. Physical printer testing is still mandatory; no vendor compatibility is certified.

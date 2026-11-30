@@ -62,6 +62,8 @@ public class PrintBridgeActivity extends Activity {
     private String grant;
     private long grantReceived;
     private boolean busy, scanning, destroyed, foreground, receiverRegistered;
+    private volatile boolean cancelTransfer;
+    private volatile Thread transferThread;
     private BluetoothLeScanner scanner;
     private ScanCallback scanCallback;
     private String usbAction;
@@ -118,6 +120,16 @@ public class PrintBridgeActivity extends Activity {
         foreground = false;
         stopScan(false);
         super.onPause();
+    }
+
+    @Override protected void onStop() {
+        // A backgrounded receipt screen cannot initiate another transfer. Interrupt an
+        // active one; blocked system I/O also has its own bounded timeout.
+        cancelTransfer = true;
+        Thread running = transferThread;
+        if (running != null) running.interrupt();
+        if (pendingUsb == null) grant = null;
+        super.onStop();
     }
 
     @Override protected void onDestroy() {
@@ -325,11 +337,12 @@ public class PrintBridgeActivity extends Activity {
             if (device == null || manager == null) { setStatus("USB printer disconnected."); refreshPrinters(); return; }
             if (!manager.hasPermission(device)) { requestUsb(manager, device); return; }
         }
-        if (!option.likelyPrinter && test == false) {
+        if (!option.likelyPrinter) {
+            final String confirmedGrant = grant;
             new AlertDialog.Builder(this).setTitle("Confirm printer")
                 .setMessage("This device has not identified itself as a standard printer. Confirm it is your ESC/POS printer.")
-                .setNegativeButton("Cancel", null).setPositiveButton("Print", (dialog, which) -> {
-                    if (foreground && !busy && option == selectedPrinter() && grant != null) runPrint(option, false);
+                .setNegativeButton("Cancel", null).setPositiveButton(test ? "Test print" : "Print", (dialog, which) -> {
+                    if (foreground && !busy && option == selectedPrinter() && java.util.Objects.equals(confirmedGrant, grant)) runPrint(option, test);
                 }).show();
             return;
         }
@@ -373,16 +386,24 @@ public class PrintBridgeActivity extends Activity {
 
     private void runPrint(PrinterOption option, boolean test) {
         if (busy || !foreground || (!test && grant == null)) return;
+        if (!test && SystemClock.elapsedRealtime() - grantReceived >= 120_000) {
+            grant = null;
+            setBusy(false, "Receipt request expired. Prepare a new print.");
+            return;
+        }
+        cancelTransfer = false;
         final String selectedGrant = test ? null : grant;
         if (!test) grant = null; // this screen will never reuse a receipt grant after an attempt
         setBusy(true, test ? "Sending test page…" : "Checking receipt access and sending…");
         worker.execute(() -> {
+            transferThread = Thread.currentThread();
             byte[] bytes = null;
             boolean transferStarted = false;
             String result;
             try {
+                if (cancelTransfer) throw new IOException("Print cancelled.");
                 bytes = test ? testPage() : ReceiptDownloader.fetch(getString(R.string.print_api_url), selectedGrant);
-                if (Thread.currentThread().isInterrupted()) throw new IOException("Print cancelled.");
+                if (cancelTransfer || Thread.currentThread().isInterrupted()) throw new IOException("Print cancelled.");
                 transferStarted = true;
                 PrinterManager.print(getApplicationContext(), option, bytes);
                 result = "Transfer complete. Check the paper; transport acceptance is not proof of printing.";
@@ -392,6 +413,7 @@ public class PrintBridgeActivity extends Activity {
                     : "Could not prepare receipt. Return to the receipt and prepare a new print.";
             } finally {
                 if (bytes != null) Arrays.fill(bytes, (byte)0);
+                transferThread = null;
             }
             final String message = result;
             runOnUiThread(() -> { if (!destroyed) setBusy(false, message); });

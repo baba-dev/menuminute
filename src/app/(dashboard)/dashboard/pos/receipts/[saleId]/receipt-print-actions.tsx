@@ -1,7 +1,11 @@
 "use client";
 
 import { type MouseEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { isAndroidWebView } from "@/lib/android-native";
+import {
+  getNativeCapabilities,
+  isAndroidWebView,
+  type AndroidNativeWindow,
+} from "@/lib/android-native";
 import { isAndroidInstalledClient, printThermalBle } from "@/lib/pos/thermal-ble";
 import {
   nativePrintIsExpired,
@@ -53,6 +57,17 @@ export function ReceiptPrintActions({
     getServerEnvironment
   );
   const [printing, setPrinting] = useState(false);
+  const [nativeBle, setNativeBle] = useState(false);
+  useEffect(() => {
+    if (environment !== "native") return;
+    let disposed = false;
+    void getNativeCapabilities(window as unknown as AndroidNativeWindow).then((result) => {
+      if (!disposed) setNativeBle(result?.capabilities.bluetoothLE === true);
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [environment]);
   const [message, setMessage] = useState<string | null>(null);
   const [preparedNative, setPreparedNative] = useState<
     (PreparedNativePrint & { saleId: string; paper: ThermalPaper }) | null
@@ -92,6 +107,8 @@ export function ReceiptPrintActions({
       return;
     }
     setMessage("Opening the MenuMinute printer screen…");
+    // Do not keep the same signed grant available for another native attempt.
+    window.setTimeout(() => setPreparedNative(null), 0);
   }
 
   async function printBluetooth() {
@@ -128,19 +145,19 @@ export function ReceiptPrintActions({
             disabled={printing}
             className="receipt-print-button"
           >
-            {printing ? "Preparing receipt…" : "Prepare thermal receipt (Bluetooth / USB)"}
+            {printing ? "Preparing receipt…" : "Prepare thermal receipt"}
           </button>
           {readyNative && (
             <a href={readyNative.intentUrl} onClick={openNative} className="receipt-print-button">
-              Open printer (Bluetooth / USB)
+              {nativeBle ? "Open printer (Classic / BLE / USB)" : "Open printer (Bluetooth / USB)"}
             </a>
           )}
         </>
       )}
-      {environment === "native" && (
+      {environment === "native" && !nativeBle && (
         <p>
-          Bluetooth LE printing is not available in this Android release. Use a paired Bluetooth
-          Classic or USB printer.
+          Bluetooth LE is not available on this device or app version. Use Bluetooth Classic, USB or
+          system print.
         </p>
       )}
       {environment === "ble" && (

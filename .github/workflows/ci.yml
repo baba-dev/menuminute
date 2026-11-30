@@ -604,7 +604,7 @@ jobs:
           gradle-version: "8.13"
       - name: Build debug APK and unsigned release bundle
         working-directory: android
-        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:bundleRelease
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease
       - name: Verify packages exist without declaring store readiness
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
