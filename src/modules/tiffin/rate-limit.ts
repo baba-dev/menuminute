@@ -2,13 +2,17 @@ import { createHash } from "node:crypto";
 import { redisClient } from "@/lib/redis";
 import { tiffinFlagEnabled } from "./contracts";
 
-type Operation = "week" | "quote";
+type Operation = "week" | "quote" | "book";
 const WINDOW_SECONDS = 60;
 
 /** Per verified source, per minute. The week response is large, unauthenticated and uncached. */
-export const TIFFIN_SOURCE_LIMIT: Record<Operation, number> = { week: 60, quote: 30 };
+export const TIFFIN_SOURCE_LIMIT: Record<Operation, number> = { week: 60, quote: 30, book: 10 };
 /** Per verified source and token, per minute. */
-export const TIFFIN_SOURCE_TOKEN_LIMIT: Record<Operation, number> = { week: 40, quote: 20 };
+export const TIFFIN_SOURCE_TOKEN_LIMIT: Record<Operation, number> = {
+  week: 40,
+  quote: 20,
+  book: 6,
+};
 /**
  * Per token across all sources, per minute. Deliberately high: QR tokens are public, so a low
  * token-wide cap would let a few sources (or one IPv6 /64) keep one real outlet's menu at 429.
@@ -16,10 +20,19 @@ export const TIFFIN_SOURCE_TOKEN_LIMIT: Record<Operation, number> = { week: 40, 
  */
 export const TIFFIN_TOKEN_LIMIT = 2000;
 /**
+ * Booking creates real orders and takes row and advisory locks, so its token-wide cap is far lower
+ * than the read operations'. 300/min is far above any real outlet's booking rate.
+ */
+export const TIFFIN_BOOK_TOKEN_LIMIT = 300;
+/**
  * Across all sources, per minute. This global cap is the PostgreSQL protection: a ceiling on the
  * load the unauthenticated routes can place on the database.
  */
-export const TIFFIN_GLOBAL_LIMIT: Record<Operation, number> = { week: 3000, quote: 1500 };
+export const TIFFIN_GLOBAL_LIMIT: Record<Operation, number> = {
+  week: 3000,
+  quote: 1500,
+  book: 600,
+};
 
 /** Counters are incremented in one Redis operation; the most specific quota is charged first. */
 const script = `
@@ -62,7 +75,10 @@ export function reserveTiffinPublicToken(operation: Operation, source: string, t
       key: `tiffin:cap:${operation}:source:${hash(source)}:${capability}`,
       max: TIFFIN_SOURCE_TOKEN_LIMIT[operation],
     },
-    { key: `tiffin:cap:${operation}:token:${capability}`, max: TIFFIN_TOKEN_LIMIT },
+    {
+      key: `tiffin:cap:${operation}:token:${capability}`,
+      max: operation === "book" ? TIFFIN_BOOK_TOKEN_LIMIT : TIFFIN_TOKEN_LIMIT,
+    },
   ]);
 }
 
