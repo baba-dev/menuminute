@@ -36,9 +36,9 @@ describe("Android WebView Play transport", () => {
 
   it("treats cancellation separately and rejects malformed callbacks", async () => {
     const cancelled = portWith(() => ({ error: "cancelled" }));
-    await expect(purchaseWithPlay("menuminute_ordering", cancelled, binding)).rejects.toBeInstanceOf(
-      PlayPurchaseCancelled
-    );
+    await expect(
+      purchaseWithPlay("menuminute_ordering", cancelled, binding)
+    ).rejects.toBeInstanceOf(PlayPurchaseCancelled);
     const invalid = portWith(() => ({ value: true }));
     await expect(purchaseWithPlay("menuminute_ordering", invalid, binding)).rejects.toThrow();
     await expect(listPlayPurchaseTokens("menuminute_ordering", invalid)).rejects.toThrow();

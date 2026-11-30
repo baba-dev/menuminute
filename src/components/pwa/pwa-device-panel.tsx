@@ -313,7 +313,11 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
                   className={styles.primary}
                   onClick={() => void enable()}
                   disabled={
-                    webView || busy || !remote?.enabled || !online || (!newOrders && !kitchenUpdates)
+                    webView ||
+                    busy ||
+                    !remote?.enabled ||
+                    !online ||
+                    (!newOrders && !kitchenUpdates)
                   }
                   type="button"
                 >

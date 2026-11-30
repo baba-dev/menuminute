@@ -20,10 +20,10 @@ async function browserSession() {
   const email = "android-" + userId + "@test.invalid";
   const sessionId = crypto.randomUUID();
   await admin(async (_db, pool) => {
-    await pool.query("insert into users(id,name,email,email_verified) values($1,'Android fixture',$2,true)", [
-      userId,
-      email,
-    ]);
+    await pool.query(
+      "insert into users(id,name,email,email_verified) values($1,'Android fixture',$2,true)",
+      [userId, email]
+    );
     await pool.query(
       "insert into sessions(id,token,user_id,expires_at) values($1,$2,$3,now()+interval '10 minutes')",
       [sessionId, crypto.randomUUID(), userId]
@@ -55,7 +55,10 @@ describe("Android browser handoff (real Redis)", () => {
     expect(response.status, await response.clone().text()).toBe(200);
     const sessionCookie = response.headers.getSetCookie().find((c) => c.includes("session_token="));
     expect(sessionCookie).toMatch(/httponly/i);
-    const cookie = response.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const cookie = response.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
     const check = await authServer.handler(
       new Request(origin + "/api/auth/get-session", { headers: { cookie } })
     );

@@ -41,8 +41,8 @@ export default async function AccountSecurityPage() {
       googleAccountId={linked.find((account) => account.providerId === "google")?.id ?? null}
       googleEnabled={Boolean(
         env.GOOGLE_CLIENT_ID &&
-          env.GOOGLE_CLIENT_SECRET &&
-          !(await headers()).get("user-agent")?.includes(ANDROID_WEBVIEW_MARKER)
+        env.GOOGLE_CLIENT_SECRET &&
+        !(await headers()).get("user-agent")?.includes(ANDROID_WEBVIEW_MARKER)
       )}
       emailVerified={Boolean(session.user.emailVerified)}
       isDemo={isDemoActor(session.user.id)}

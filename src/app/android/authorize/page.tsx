@@ -45,7 +45,9 @@ export default async function AndroidAuthorizePage({
         </button>
       </form>
       <Link
-        href={"/login?switch=1&next=" + encodeURIComponent("/android/authorize?challenge=" + challenge)}
+        href={
+          "/login?switch=1&next=" + encodeURIComponent("/android/authorize?challenge=" + challenge)
+        }
       >
         Use another account
       </Link>

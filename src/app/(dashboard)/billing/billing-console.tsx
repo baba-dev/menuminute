@@ -202,23 +202,21 @@ export function BillingConsole({
     [organizationId, router, verifyPlayPurchase]
   );
 
-  // Restore: re-submit purchases Google Play still reports (reinstall, missed callback, new device).
-  // The server binds tokens only for the signed-in owner and ignores anything Google does not confirm.
-  const restoreSkus = view.playClient && view.canManage ? view.playSkus : null;
+  // Recheck on foreground and after a missed callback. Never let a previous
+  // failed restore or an empty initial query permanently suppress recovery.
+  const restoreSkuKey = view.playClient && view.canManage ? view.playSkus?.join(",") : null;
   useEffect(() => {
-    if (!restoreSkus || !playBillingSupported()) return;
-    let flagged = false;
-    try {
-      flagged = window.sessionStorage.getItem("mm.play.restored") === organizationId;
-    } catch {
-      /* storage unavailable: restore once per mount instead */
-    }
-    if (flagged) return;
+    if (!restoreSkuKey || !playBillingSupported()) return;
+    const restoreSkus = restoreSkuKey.split(",");
     let cancelled = false;
-    void (async () => {
+    let running = false;
+    let lastAttempt = 0;
+    async function restore() {
+      if (cancelled || running || Date.now() - lastAttempt < 30_000) return;
+      running = true;
+      lastAttempt = Date.now();
       try {
         let restored = 0;
-        let failed = false;
         for (const sku of restoreSkus) {
           for (const token of await listPlayPurchaseTokens(sku)) {
             if (cancelled) return;
@@ -226,24 +224,29 @@ export function BillingConsole({
               await verifyPlayPurchase(sku, token);
               restored += 1;
             } catch {
-              failed = true;
+              // A token may belong to another restaurant or be temporarily unavailable.
             }
           }
         }
-        try {
-          if (!failed) window.sessionStorage.setItem("mm.play.restored", organizationId);
-        } catch {
-          /* ignore */
-        }
         if (restored > 0 && !cancelled) router.refresh();
       } catch {
-        /* restore is best-effort; the manual purchase flow is unaffected */
+        // Restore is best-effort; a later foreground attempt can recover.
+      } finally {
+        running = false;
       }
-    })();
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void restore();
+    };
+    void restore();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
     };
-  }, [restoreSkus, organizationId, router, verifyPlayPurchase]);
+  }, [restoreSkuKey, organizationId, router, verifyPlayPurchase]);
 
   async function cancelRenewal() {
     if (!cancelTarget) return;

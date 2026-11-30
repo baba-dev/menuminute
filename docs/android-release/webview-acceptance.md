@@ -10,16 +10,16 @@ This document supersedes TWA-specific launcher and browser capability statements
 4. Install from Play Internal testing. Confirm the installed package remains `com.bababuilds.menuminute`. Record app, WebView, Android and web release versions.
 5. Exercise the following on physical devices before uploading the closed-track release.
 
-| Area | Required evidence |
-| --- | --- |
-| Launch | Native WebView activity foreground; splash then real login; signed-in restart; no Chrome handoff for normal UI |
-| UI | Light/dark, 320–430 px phones, tablet, keyboard, rotation, cutout, navigation and offline retry |
+| Area           | Required evidence                                                                                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch         | Native WebView activity foreground; splash then real login; signed-in restart; no Chrome handoff for normal UI                                                                            |
+| UI             | Light/dark, 320–430 px phones, tablet, keyboard, rotation, cutout, navigation and offline retry                                                                                           |
 | Authentication | Email login, registration, verification, TOTP and logout; Google in external browser; explicit approval, wrong verifier, replay, expiration, revoked source, cancellation and return link |
-| Billing | Both allowed SKUs, monthly base plan, cancellation, pending purchase, restore, server-verified entitlement and acknowledgement; no external SaaS checkout |
-| Uploads | Gallery, camera capture, camera denial, QR camera, malformed URI; import wizard and upload progress |
-| Downloads | PDF, CSV, images, blob links, Android share/save, authenticated download without redirecting cookies |
-| POS/KDS | Order lifecycle, payment attestation, native receipt intent, paired SPP and USB printer, PDF, reconnect without duplicate sale |
-| Limits | BLE controls hidden, background push disabled with a notice, Google account linking on website only |
+| Billing        | Both allowed SKUs, monthly base plan, cancellation, pending purchase, restore, server-verified entitlement and acknowledgement; no external SaaS checkout                                 |
+| Uploads        | Gallery, camera capture, camera denial, QR camera, malformed URI; import wizard and upload progress                                                                                       |
+| Downloads      | PDF, CSV, images, blob links, Android share/save, authenticated download without redirecting cookies                                                                                      |
+| POS/KDS        | Order lifecycle, payment attestation, native receipt intent, paired SPP and USB printer, PDF, reconnect without duplicate sale                                                            |
+| Limits         | BLE controls hidden, background push disabled with a notice, Google account linking on website only                                                                                       |
 
 ## Security and maintenance
 
@@ -32,3 +32,11 @@ This document supersedes TWA-specific launcher and browser capability statements
 ## Current evidence
 
 Source implementation and review only. CI, Android compilation, on-device verification, Play purchase testing and physical printing are release blockers until results are recorded. Do not treat the 14-day testing requirement as a substitute for these checks.
+
+## Audit decisions
+
+- The testing provider's guide is useful for wrapper conversion but does not guarantee Google Play approval. The app retains its genuine restaurant workflows and native printing. Google OAuth remains in an external user agent; WebView and browser cookies are not shared.
+- Global pull-to-refresh is intentionally omitted in favor of existing explicit refresh controls and native retry. Reloading an in-progress POS sale, KDS action or menu import can lose state.
+- The Android smoke workflow requires a real login destination on API 35 and 36. Transient HTTP probes retry within bounded time; failures remain failures.
+- The source upgrade must not be mistaken for a Play-signed artifact. Record the Play Console highest version code, the signed artifact code and upload-certificate verification before promotion.
+- Unregistered historical TWA purchases without an organization identifier need operator reconciliation. Keep Play billing disabled until the signed internal-test purchase, cancellation and restore scenarios pass. A pending/unregistered native purchase still depends on the app's restore flow if RTDN arrives before token registration; verify recovery and do not claim automatic background attribution.

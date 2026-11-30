@@ -3,10 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const root = "android/app/src/main/";
 const manifest = readFileSync(root + "AndroidManifest.xml", "utf8");
-const launcher = readFileSync(
-  root + "java/com/bababuilds/menuminute/MainActivity.java",
-  "utf8"
-);
+const launcher = readFileSync(root + "java/com/bababuilds/menuminute/MainActivity.java", "utf8");
 const gradle = readFileSync("android/app/build.gradle.kts", "utf8");
 
 describe("Android WebView launch and trust boundary", () => {

@@ -30,7 +30,9 @@ async function observed_POST(
     // Older TWA clients can restore already-bound subscriptions, but cannot attach
     // an organization identifier to a new purchase. Ask them to update first.
     if (!req.headers.get("user-agent")?.includes(ANDROID_WEBVIEW_MARKER))
-      throw new ValidationError("Update MenuMinute from Google Play before starting a subscription.");
+      throw new ValidationError(
+        "Update MenuMinute from Google Play before starting a subscription."
+      );
     const { organizationId } = await context.params;
     await reservePlayPurchaseCall("intent", actor.userId, organizationId);
     const body: unknown = await boundedJson(req);

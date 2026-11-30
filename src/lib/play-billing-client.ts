@@ -59,7 +59,8 @@ export async function purchaseWithPlay(
         throw new Error("Purchase is missing its organization authorization.");
       token = await nativeRequest(port, "billing.purchase", { sku, ...binding });
     } catch (error) {
-      if (error instanceof Error && error.message === "cancelled") throw new PlayPurchaseCancelled();
+      if (error instanceof Error && error.message === "cancelled")
+        throw new PlayPurchaseCancelled();
       throw error;
     }
     if (typeof token !== "string" || token.length < 16)

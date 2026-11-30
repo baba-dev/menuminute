@@ -45,10 +45,14 @@ export async function POST(request: Request) {
       "https://food.bababuilds.com/android/return#code=" + code + "&amp;challenge=" + challenge;
     return new Response(
       '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-        '<title>Return to MenuMinute</title><style>body{font:16px system-ui;max-width:420px;margin:48px auto;padding:24px}a{display:block;margin:20px 0;color:#c2410c}</style>' +
-        '<h1>Account connected</h1><p>Return to the app within 90 seconds to finish signing in.</p>' +
-        '<a href="' + intent + '">Open MenuMinute</a><a href="' + link + '">Open with verified app link</a>' +
-        '<p>If the app does not open, return to MenuMinute and restart sign-in.</p></html>',
+        "<title>Return to MenuMinute</title><style>body{font:16px system-ui;max-width:420px;margin:48px auto;padding:24px}a{display:block;margin:20px 0;color:#c2410c}</style>" +
+        "<h1>Account connected</h1><p>Return to the app within 90 seconds to finish signing in.</p>" +
+        '<a href="' +
+        intent +
+        '">Open MenuMinute</a><a href="' +
+        link +
+        '">Open with verified app link</a>' +
+        "<p>If the app does not open, return to MenuMinute and restart sign-in.</p></html>",
       { headers }
     );
   } catch {
