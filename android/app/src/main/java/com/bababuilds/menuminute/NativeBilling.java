@@ -14,6 +14,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
     private BiConsumer<Object,String> pending;
     private String pendingSku;
     private String pendingAccount;
+    private String pendingAttempt;
     private boolean closed, connecting;
     private final java.util.ArrayList<Runnable> readyQueue = new java.util.ArrayList<>();
     private final java.util.ArrayList<BiConsumer<Object,String>> failureQueue = new java.util.ArrayList<>();
@@ -54,11 +55,12 @@ final class NativeBilling implements PurchasesUpdatedListener {
             @Override public void onBillingServiceDisconnected() { }
         });
     }
-    void purchase(String sku, String basePlanId, String accountId, BiConsumer<Object,String> done) {
-        if (!valid(sku) || !"monthly".equals(basePlanId) || !accountId.matches("[a-f0-9]{64}") || pending != null) { done.accept(null,"Purchase unavailable"); return; }
+    void purchase(String sku, String basePlanId, String accountId, String attemptId, BiConsumer<Object,String> done) {
+        if (!valid(sku) || !"monthly".equals(basePlanId) || !accountId.matches("[a-f0-9]{64}") || !attemptId.matches("[a-f0-9-]{36}") || pending != null) { done.accept(null,"Purchase unavailable"); return; }
         pending = done;
         pendingSku = sku;
         pendingAccount = accountId;
+        pendingAttempt = attemptId;
         ready(() -> client.queryPurchasesAsync(QueryPurchasesParams.newBuilder()
             .setProductType(BillingClient.ProductType.SUBS).build(), (status, existing) -> activity.runOnUiThread(() -> {
             if (closed || pending == null) return;
@@ -89,7 +91,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
                     }
                 }
                 if (selected == null) { finish(null,"Monthly subscription unavailable"); return; }
-                BillingFlowParams flow = BillingFlowParams.newBuilder().setObfuscatedAccountId(accountId).setProductDetailsParamsList(java.util.Collections.singletonList(
+                BillingFlowParams flow = BillingFlowParams.newBuilder().setObfuscatedAccountId(accountId).setObfuscatedProfileId(attemptId).setProductDetailsParamsList(java.util.Collections.singletonList(
                     BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product)
                         .setOfferToken(selected.getOfferToken()).build())).build();
                 BillingResult launched = client.launchBillingFlow(activity, flow);
@@ -106,6 +108,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
                     AccountIdentifiers ids = p.getAccountIdentifiers();
                     if (p.getProducts().contains(pendingSku) && ids != null
                         && pendingAccount.equals(ids.getObfuscatedAccountId())
+                        && pendingAttempt.equals(ids.getObfuscatedProfileId())
                         && (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED
                             || p.getPurchaseState() == Purchase.PurchaseState.PENDING)) {
                         // Pending tokens are durable lookup keys too. Only the server decides access.
@@ -160,7 +163,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
     }
     private void finish(Object value, String error) {
         BiConsumer<Object,String> callback = pending;
-        pending = null; pendingSku = null; pendingAccount = null;
+        pending = null; pendingSku = null; pendingAccount = null; pendingAttempt = null;
         if (callback != null) callback.accept(value,error);
     }
     void close() { closed = true; finish(null,"Billing closed"); readyQueue.clear(); failureQueue.clear(); client.endConnection(); }

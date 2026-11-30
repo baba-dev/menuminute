@@ -15,6 +15,7 @@ import {
   type PlayLocalizedPrice,
 } from "@/lib/play-billing-client";
 import "@/components/plans/plan-usage.css";
+import { getNativeCapabilities, type AndroidNativeWindow } from "@/lib/android-native";
 
 declare global {
   interface Window {
@@ -198,11 +199,14 @@ export function BillingConsole({
       try {
         if (!playBillingSupported())
           throw new Error("Google Play purchases are not available on this device.");
+        const capabilities = await getNativeCapabilities(window as unknown as AndroidNativeWindow);
+        if (!capabilities?.capabilities.checkoutAttribution)
+          throw new Error("Update MenuMinute from Google Play before starting a new subscription.");
         // 1. Server decides whether this owner may start a purchase and names the catalog SKU.
         const intentRes = await fetch(`/api/organizations/${organizationId}/billing/play/intent`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ plan }),
+          body: JSON.stringify({ plan, protocol: 2 }),
         });
         const intent = (await intentRes.json()) as {
           message?: string;
@@ -211,13 +215,20 @@ export function BillingConsole({
           obfuscatedAccountId?: string;
           attemptId?: string;
         };
-        if (!intentRes.ok || !intent.sku || !intent.basePlanId || !intent.obfuscatedAccountId)
+        if (
+          !intentRes.ok ||
+          !intent.sku ||
+          !intent.basePlanId ||
+          !intent.obfuscatedAccountId ||
+          !intent.attemptId
+        )
           throw new Error(intent.message ?? "We could not start the purchase.");
         attemptId = intent.attemptId;
         // 2. Google Play's own purchase sheet.
         const token = await purchaseWithPlay(intent.sku, undefined, {
           basePlanId: intent.basePlanId,
           obfuscatedAccountId: intent.obfuscatedAccountId,
+          attemptId: intent.attemptId,
         });
         setNotice({ kind: "info", text: "Purchase received. Confirming it with Google Play…" });
         // 3. The server re-queries Google Play and only then unlocks the plan.
@@ -304,7 +315,8 @@ export function BillingConsole({
     let running = false;
     let lastAttempt = 0;
     async function restore() {
-      if (cancelled || running || playCheckoutLock.current || Date.now() - lastAttempt < 30_000) return;
+      if (cancelled || running || playCheckoutLock.current || Date.now() - lastAttempt < 30_000)
+        return;
       running = true;
       lastAttempt = Date.now();
       try {

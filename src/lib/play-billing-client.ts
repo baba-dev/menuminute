@@ -49,7 +49,7 @@ export class PlayPurchaseCancelled extends Error {
 export async function purchaseWithPlay(
   sku: string,
   w: PlayBillingWindow = browserWindow(),
-  binding?: { obfuscatedAccountId: string; basePlanId: string }
+  binding?: { obfuscatedAccountId: string; basePlanId: string; attemptId?: string }
 ): Promise<string> {
   const port = nativePort(w);
   if (port) {

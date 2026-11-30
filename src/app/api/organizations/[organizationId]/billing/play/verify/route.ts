@@ -70,7 +70,11 @@ async function observed_POST(
       const recovered = await recoverVerifiedPlayPurchase(purchaseToken, verified, organizationId);
       // PR A purchases opened before the durable mapping shipped can still be
       // explicitly restored by the owner when the original binding matches.
-      if (!recovered && verified.obfuscatedAccountId !== playOrganizationBinding(organizationId))
+      if (
+        !recovered &&
+        (verified.obfuscatedProfileId ||
+          verified.obfuscatedAccountId !== playOrganizationBinding(organizationId))
+      )
         throw new ForbiddenError("Purchase could not be associated with this organization.");
     }
 

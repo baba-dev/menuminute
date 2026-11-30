@@ -75,6 +75,7 @@ export function nativeRequest(
 
 export const nativeCapabilityNames = [
   "nativeBilling",
+  "checkoutAttribution",
   "nativePush",
   "bluetoothClassic",
   "bluetoothLE",

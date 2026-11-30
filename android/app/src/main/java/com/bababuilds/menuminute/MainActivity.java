@@ -256,7 +256,7 @@ public final class MainActivity extends Activity {
                             case "push.refresh": push.register(false,respond); break;
                             case "push.activate": respond.accept(push.activate(req.optString("installationId")),null); break;
                             case "push.reset": push.reset(); respond.accept(true,null); break;
-                            case "billing.purchase": billing.purchase(req.optString("sku"), req.optString("basePlanId"), req.optString("obfuscatedAccountId"), respond); break;
+                            case "billing.purchase": billing.purchase(req.optString("sku"), req.optString("basePlanId"), req.optString("obfuscatedAccountId"), req.optString("attemptId"), respond); break;
                             case "billing.restore": billing.restore(req.optString("sku"), respond); break;
                             case "billing.price": billing.price(req.optString("sku"), req.optString("basePlanId"), respond); break;
                             case "auth.open": {

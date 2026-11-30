@@ -136,7 +136,10 @@ const subscriptionV2 = z.object({
   latestOrderId: z.string().max(200).optional(),
   linkedPurchaseToken: z.string().max(4096).optional(),
   externalAccountIdentifiers: z
-    .object({ obfuscatedExternalAccountId: z.string().max(64).optional() })
+    .object({
+      obfuscatedExternalAccountId: z.string().max(64).optional(),
+      obfuscatedExternalProfileId: z.string().max(64).optional(),
+    })
     .optional(),
   testPurchase: z.object({}).passthrough().optional(),
   lineItems: z.array(lineItem).min(1).max(8),
@@ -152,6 +155,7 @@ export interface PlaySubscriptionSnapshot {
   latestOrderId: string | null;
   linkedPurchaseToken: string | null;
   obfuscatedAccountId?: string | null;
+  obfuscatedProfileId?: string | null;
   testPurchase: boolean;
   acknowledged: boolean;
   currency: string | null;
@@ -197,6 +201,7 @@ export function normalizePlaySubscription(raw: unknown): PlaySubscriptionSnapsho
     latestOrderId: data.latestOrderId ?? item.latestSuccessfulOrderId ?? null,
     linkedPurchaseToken: data.linkedPurchaseToken ?? null,
     obfuscatedAccountId: data.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null,
+    obfuscatedProfileId: data.externalAccountIdentifiers?.obfuscatedExternalProfileId ?? null,
     testPurchase: data.testPurchase !== undefined,
     acknowledged: data.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
     currency: item.autoRenewingPlan?.recurringPrice?.currencyCode ?? null,
@@ -300,7 +305,9 @@ export async function recoverVerifiedPlayPurchase(
   if (!snapshot.obfuscatedAccountId || !/^[a-f0-9]{64}$/.test(snapshot.obfuscatedAccountId))
     return false;
   const row = await billingQuery<{ found: unknown }>(
-    "SELECT app_private.recover_play_purchase($1,$2,$3,$4,$5,$6) AS found",
+    snapshot.obfuscatedProfileId
+      ? "SELECT app_private.recover_play_attempt($1,$2,$3,$4,$5,$6,$7) AS found"
+      : "SELECT app_private.recover_play_purchase($1,$2,$3,$4,$5,$6) AS found",
     [
       token,
       snapshot.obfuscatedAccountId,
@@ -308,6 +315,7 @@ export async function recoverVerifiedPlayPurchase(
       snapshot.playProductId,
       snapshot.basePlanId,
       expectedOrganizationId ?? null,
+      ...(snapshot.obfuscatedProfileId ? [snapshot.obfuscatedProfileId] : []),
     ]
   );
   return Boolean(row.found);

@@ -7,7 +7,11 @@ import { withActor } from "@/modules/tenancy/service";
 import { env } from "@/lib/config/env";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { isPlayClient } from "@/lib/app-distribution";
-import { playCatalog, playOrganizationBinding, verifyPlayWriterReady } from "@/modules/billing/play";
+import {
+  playCatalog,
+  playOrganizationBinding,
+  verifyPlayWriterReady,
+} from "@/modules/billing/play";
 import { ANDROID_WEBVIEW_MARKER } from "@/lib/android-native";
 import { reservePlayPurchaseCall } from "@/modules/billing/play-rate-limit";
 
@@ -36,6 +40,8 @@ async function observed_POST(
     const { organizationId } = await context.params;
     await reservePlayPurchaseCall("intent", actor.userId, organizationId);
     const body: unknown = await boundedJson(req);
+    if (!body || typeof body !== "object" || !("protocol" in body) || body.protocol !== 2)
+      throw new ValidationError("Update MenuMinute before starting a new subscription.");
     const plan =
       body !== null && typeof body === "object" && "plan" in body ? body.plan : undefined;
     if (plan !== "ordering" && plan !== "kitchen_pro")

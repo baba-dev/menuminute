@@ -27,10 +27,11 @@ async function main() {
     } catch {
       console.error("[play-reconcile] Provider reconciliation unavailable");
     }
-    await billingQuery(
-      "SELECT app_private.finish_play_reconciliation($1,$2,$3) AS finished",
-      [job.token, job.lease, ok]
-    );
+    await billingQuery("SELECT app_private.finish_play_reconciliation($1,$2,$3) AS finished", [
+      job.token,
+      job.lease,
+      ok,
+    ]);
   }
 }
 

@@ -1,13 +1,18 @@
 -- Shared organization-row checkout lock prevents concurrent Play intents and
 -- web checkout reservations. A provider sheet is not an entitlement.
 CREATE TABLE app_private.play_checkout_reservations (
- organization_id text PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+ organization_id text NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
  product_key text NOT NULL CHECK(product_key IN ('ordering','kitchen_pro')),
- attempt_id text NOT NULL UNIQUE,
+ attempt_id text PRIMARY KEY,
+ status text NOT NULL DEFAULT 'open' CHECK(status IN ('open','cancelled','associated')),
+ obfuscated_account_id text NOT NULL,
+ play_product_id text NOT NULL,
+ base_plan_id text NOT NULL,
  initiated_by text REFERENCES users(id) ON DELETE SET NULL,
- expires_at timestamptz NOT NULL,
+ resolved_at timestamptz,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+CREATE UNIQUE INDEX play_one_open_checkout ON app_private.play_checkout_reservations(organization_id) WHERE status='open';
 REVOKE ALL ON app_private.play_checkout_reservations FROM PUBLIC,menuminute_app,menuminute_worker,menuminute_billing;
 
 CREATE OR REPLACE FUNCTION app_private.play_checkout_blocker(p_org text,p_product text) RETURNS text
@@ -35,7 +40,7 @@ BEGIN
   THEN RETURN 'play'; END IF;
   -- Kitchen Pro may be bought over an Ordering entitlement; only a live Kitchen entitlement blocks it.
   IF EXISTS(SELECT 1 FROM app_private.play_checkout_reservations c WHERE c.organization_id=p_org
-      AND c.expires_at>clock_timestamp()) THEN RETURN 'checkout_in_progress'; END IF;
+      AND c.status='open') THEN RETURN 'checkout_in_progress'; END IF;
   IF app_private.entitlement_blocks_checkout(p_org,cap) THEN RETURN 'entitlement'; END IF;
   RETURN NULL;
 END $$;
@@ -50,7 +55,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
       AND (p.state IN ('registered','pending','conflict','on_hold','paused')
         OR (p.state IN ('active','canceled','grace') AND p.expiry_time>clock_timestamp())))
     OR EXISTS(SELECT 1 FROM app_private.play_checkout_reservations c WHERE c.organization_id=p_org
-      AND c.expires_at>clock_timestamp()))
+      AND c.status='open'))
 $$;
 REVOKE ALL ON FUNCTION app_private.play_subscription_blocks_razorpay(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app_private.play_subscription_blocks_razorpay(text) TO menuminute_app;
@@ -72,10 +77,8 @@ BEGIN
  reason:=app_private.play_checkout_blocker(p_org,p_product);
  IF reason IS NOT NULL THEN RETURN jsonb_build_object('blocker',reason); END IF;
  binding:=app_private.prepare_play_checkout(p_org,p_product,p_binding,p_sku,p_plan);
- INSERT INTO app_private.play_checkout_reservations(organization_id,product_key,attempt_id,initiated_by,expires_at)
- VALUES(p_org,p_product,attempt,nullif(current_setting('app.actor_id',true),''),clock_timestamp()+interval '30 minutes')
- ON CONFLICT(organization_id) DO UPDATE SET product_key=excluded.product_key,attempt_id=excluded.attempt_id,
- initiated_by=excluded.initiated_by,expires_at=excluded.expires_at,created_at=clock_timestamp();
+ INSERT INTO app_private.play_checkout_reservations(organization_id,product_key,attempt_id,initiated_by,obfuscated_account_id,play_product_id,base_plan_id)
+ VALUES(p_org,p_product,attempt,nullif(current_setting('app.actor_id',true),''),binding,p_sku,p_plan);
  RETURN jsonb_build_object('binding',binding,'attemptId',attempt);
 END $$;
 REVOKE ALL ON FUNCTION app_private.reserve_play_checkout(text,text,text,text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
@@ -88,7 +91,8 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pub
 BEGIN
  IF NOT app_private.org_admin(p_org,true,false) THEN RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
  PERFORM 1 FROM organizations WHERE id=p_org FOR UPDATE;
- DELETE FROM app_private.play_checkout_reservations WHERE organization_id=p_org AND attempt_id=p_attempt
+ UPDATE app_private.play_checkout_reservations SET status='cancelled',resolved_at=clock_timestamp()
+ WHERE organization_id=p_org AND attempt_id=p_attempt AND status='open'
  AND initiated_by=nullif(current_setting('app.actor_id',true),'');
  RETURN FOUND;
 END $$;
@@ -111,15 +115,23 @@ END $$;
 REVOKE ALL ON FUNCTION app_private.begin_razorpay_checkout(text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
 GRANT EXECUTE ON FUNCTION app_private.begin_razorpay_checkout(text,text) TO menuminute_app;
 
--- A known token replaces the temporary reservation. The durable ledger blocks
--- pending/registered/conflict states regardless of the temporary expiry.
-CREATE FUNCTION app_private.play_release_registered_reservation()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+-- Preserve every attempt. Google returns the exact non-PII obfuscated profile ID.
+-- An old token may arrive after a later attempt starts; it must not release it.
+CREATE FUNCTION app_private.recover_play_attempt(p_token text,p_binding text,p_product text,p_sku text,p_plan text,p_expected_org text,p_attempt text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE a app_private.play_checkout_reservations%ROWTYPE; found_purchase jsonb;
 BEGIN
- DELETE FROM app_private.play_checkout_reservations WHERE organization_id=NEW.organization_id
- AND product_key=NEW.product_key AND created_at<=NEW.created_at;
- RETURN NEW;
+ SELECT * INTO a FROM app_private.play_checkout_reservations WHERE attempt_id=p_attempt
+ AND obfuscated_account_id=p_binding AND product_key=p_product AND play_product_id=p_sku AND base_plan_id=p_plan
+ AND (p_expected_org IS NULL OR organization_id=p_expected_org);
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ PERFORM 1 FROM organizations WHERE id=a.organization_id AND is_active FOR UPDATE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ found_purchase:=app_private.recover_play_purchase(p_token,p_binding,p_product,p_sku,p_plan,a.organization_id);
+ IF found_purchase IS NULL THEN RETURN NULL; END IF;
+ UPDATE app_private.play_checkout_reservations SET status='associated',resolved_at=clock_timestamp()
+ WHERE attempt_id=a.attempt_id AND status<>'associated';
+ RETURN found_purchase;
 END $$;
-REVOKE ALL ON FUNCTION app_private.play_release_registered_reservation() FROM PUBLIC,menuminute_app,menuminute_worker,menuminute_billing;
-CREATE TRIGGER play_release_registered_reservation AFTER INSERT ON app_private.play_purchases
- FOR EACH ROW EXECUTE FUNCTION app_private.play_release_registered_reservation();
+REVOKE ALL ON FUNCTION app_private.recover_play_attempt(text,text,text,text,text,text,text) FROM PUBLIC,menuminute_app,menuminute_worker;
+GRANT EXECUTE ON FUNCTION app_private.recover_play_attempt(text,text,text,text,text,text,text) TO menuminute_billing;

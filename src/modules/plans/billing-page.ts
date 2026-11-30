@@ -377,7 +377,9 @@ export function buildBillingPageView(input: {
         ? "Needs support"
         : p.state === "pending" || p.state === "registered"
           ? "Payment pending"
-          : titleCase(p.state === "grace" ? "payment issue" : p.state.replace("canceled", "active")),
+          : titleCase(
+              p.state === "grace" ? "payment issue" : p.state.replace("canceled", "active")
+            ),
     periodEnd: p.currentPeriodEnd ? formatDate(p.currentPeriodEnd) : null,
     cancelScheduled: PLAY_LIVE_STATES.includes(p.state) && !p.autoRenewing,
     canCancel: false,

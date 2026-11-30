@@ -13,6 +13,7 @@ final class NativeCapabilities {
         PackageManager pm = context.getPackageManager();
         JSONObject flags = new JSONObject()
             .put("nativeBilling", true)
+            .put("checkoutAttribution", true)
             .put("nativePush", NativePush.configured(context))
             .put("bluetoothClassic", pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH))
             .put("bluetoothLE", pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE))
