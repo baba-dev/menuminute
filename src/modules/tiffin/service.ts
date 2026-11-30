@@ -169,6 +169,19 @@ const SAFE_22023 = new Set([
   "Invalid share link",
   "Share link not allowed",
   "Share link limit reached",
+  "Subscriptions need the Ordering plan",
+  "Invalid customer",
+  "Customer not allowed",
+  "Customer already exists",
+  "Customer limit reached",
+  "Invalid ledger entry",
+  "Ledger entry not allowed",
+  "Ledger key reused",
+  "Entry already reversed",
+  "Invalid subscription",
+  "Subscription not allowed",
+  "This meal has closed",
+  "Subscription limit reached",
 ]);
 
 /**
