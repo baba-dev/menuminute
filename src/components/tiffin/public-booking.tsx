@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type {
-  PublicSlot,
-  PublicWeek as PublicWeekData,
-  SerializedQuotedLine,
-} from "@/modules/tiffin/service";
+import type { PublicWeek as PublicWeekData, SerializedQuotedLine } from "@/modules/tiffin/service";
 import { formatDayHeading, formatMinute, formatPublicMinor } from "./public-format";
 import "./public-booking.css";
 
@@ -19,23 +15,10 @@ import "./public-booking.css";
 
 type Mode = "pickup" | "delivery";
 /**
- * Optional booking data the page may supply. Pickup is assumed when `fulfillmentModes` is absent
- * (the server still rejects a mode the outlet does not offer); delivery is offered only when the
- * outlet lists it AND has at least one delivery area. `cutoffAt` is an ISO instant and `soldOut`
- * a hint only: the server re-checks both on every booking.
+ * The public week now carries the booking hints (outlet.fulfillmentModes, outlet.deliveryAreas and, per
+ * slot, cutoffAt and soldOut). They are hints only: the server re-checks every one on each booking.
  */
-type HintSlot = Omit<PublicSlot, "cutoffAt" | "soldOut"> & { cutoffAt?: string; soldOut?: boolean };
-export type BookingWeek = Omit<PublicWeekData, "outlet" | "days"> & {
-  outlet: Omit<PublicWeekData["outlet"], "fulfillmentModes" | "deliveryAreas"> & {
-    fulfillmentModes?: string[];
-    deliveryAreas?: { id: string; name: string }[];
-  };
-  days: {
-    localDate: string;
-    weekday: number;
-    slots: Partial<Record<"lunch" | "dinner", HintSlot>>;
-  }[];
-};
+export type BookingWeek = PublicWeekData;
 
 type Quote = { totalMinor: string; currency: string; lines: SerializedQuotedLine[] };
 type QuoteState =
@@ -51,11 +34,14 @@ type Confirmation = {
   currency: string;
   isDuplicate: boolean;
 };
-type Fail = { message: string; retry: boolean };
+type Fail = { message: string; retry: boolean; uncertain?: boolean };
 
 const MEAL_LABEL = { lunch: "Lunch", dinner: "Dinner" } as const;
 const SAFE_PART = /^[A-Za-z0-9_-]{1,128}$/;
+// Mirrors the E.164 check in src/modules/tiffin/booking.ts (phoneSchema) and the database check; that
+// module imports the database layer, so it cannot be shared into the client bundle.
 const E164 = /^\+[1-9][0-9]{7,14}$/;
+const QUOTE_DEBOUNCE_MS = 350;
 const WHOLE = /^(0|[1-9][0-9]*)$/;
 
 /**
@@ -97,14 +83,13 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
   const modes = useMemo<Mode[]>(() => {
     const offered = week.outlet.fulfillmentModes;
     const out: Mode[] = [];
-    if (!offered || offered.includes("pickup")) out.push("pickup");
-    if (offered?.includes("delivery") && (week.outlet.deliveryAreas?.length ?? 0) > 0)
-      out.push("delivery");
+    if (offered.includes("pickup")) out.push("pickup");
+    if (offered.includes("delivery") && week.outlet.deliveryAreas.length > 0) out.push("delivery");
     return out;
   }, [week]);
-  const areas = week.outlet.deliveryAreas ?? [];
+  const areas = week.outlet.deliveryAreas;
 
-  const [selKey, setSelKey] = useState(slots[0]?.key ?? "");
+  const [picked, setPicked] = useState<string | null>(null);
   const [qty, setQty] = useState<Record<string, string>>({});
   const [addons, setAddons] = useState<Record<string, string[]>>({});
   const [mode, setMode] = useState<Mode>(modes[0] ?? "pickup");
@@ -116,6 +101,7 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
   const [notes, setNotes] = useState("");
   const [step, setStep] = useState<"edit" | "review" | "done">("edit");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [quoteNonce, setQuoteNonce] = useState(0);
   const [quoteResult, setQuoteResult] = useState<{ key: string; state: QuoteState } | null>(null);
   const [fail, setFail] = useState<Fail | null>(null);
   const [priceNote, setPriceNote] = useState<string | null>(null);
@@ -127,6 +113,7 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
   const setFocusId = (target: string) => {
     focusRef.current = target;
   };
+  const immediateQuote = useRef(false);
   const submittingRef = useRef(false);
   const keyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
@@ -138,7 +125,25 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
     return () => clearInterval(timer);
   }, []);
 
+  const closedReason = (entry: (typeof slots)[number]) => {
+    if (blocked[entry.key] === "unavailable") return "unavailable" as const;
+    if (blocked[entry.key] === "sold_out" || entry.slot.soldOut) return "sold out" as const;
+    const cutoff = Date.parse(entry.slot.cutoffAt);
+    if (
+      blocked[entry.key] === "cutoff" ||
+      (now !== null && Number.isFinite(cutoff) && now >= cutoff)
+    )
+      return "closed" as const;
+    return null;
+  };
+  // The guest's own choice wins; otherwise the first meal that can still be booked.
+  const selKey =
+    picked && slots.some((s) => s.key === picked)
+      ? picked
+      : (slots.find((s) => !closedReason(s))?.key ?? slots[0]?.key ?? "");
   const selected = slots.find((s) => s.key === selKey) ?? null;
+  /** Fixes the current meal once the guest starts choosing, so the default cannot move under them. */
+  const pinSlot = () => setPicked((p) => p ?? selKey);
   const combos = useMemo(
     () =>
       selected
@@ -171,7 +176,7 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
 
   // Server quote for the current selection. State is set only from the async response, keyed by the
   // request, so a newer selection supersedes an older one and anything else reads as loading.
-  const quoteKey = `${slotKeyForQuote}#${linesKey}`;
+  const quoteKey = `${slotKeyForQuote}#${linesKey}#${quoteNonce}`;
   const quote: QuoteState =
     !slotKeyForQuote || lines.length === 0
       ? { status: "idle" }
@@ -182,9 +187,11 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
     const current = JSON.parse(linesKey) as typeof lines;
     if (!slotKeyForQuote || current.length === 0) return;
     const [localDate, slotKind] = slotKeyForQuote.split("|");
-    const key = `${slotKeyForQuote}#${linesKey}`;
+    const key = `${slotKeyForQuote}#${linesKey}#${quoteNonce}`;
     const controller = new AbortController();
-    (async () => {
+    const delay = immediateQuote.current ? 0 : QUOTE_DEBOUNCE_MS;
+    immediateQuote.current = false;
+    const run = async () => {
       let state: QuoteState;
       try {
         const res = await fetch(`${base}/quote`, {
@@ -208,9 +215,20 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
         };
       }
       if (!controller.signal.aborted) setQuoteResult({ key, state });
-    })();
-    return () => controller.abort();
-  }, [base, linesKey, slotKeyForQuote]);
+    };
+    // Typing is debounced; a stale response is dropped by the abort and the key check.
+    const timer = setTimeout(run, delay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [base, linesKey, slotKeyForQuote, quoteNonce]);
+
+  /** Re-requests a failed quote straight away (no debounce). */
+  function recalculate() {
+    immediateQuote.current = true;
+    setQuoteNonce((n) => n + 1);
+  }
 
   // Focus requests are queued in a ref by handlers (which also update state) and applied after render.
   useEffect(() => {
@@ -222,17 +240,16 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
 
   const blockReason = (() => {
     if (!selected) return null;
-    if (blocked[selected.key] === "unavailable")
-      return "Online booking is unavailable for this restaurant right now.";
-    if (blocked[selected.key] === "sold_out" || selected.slot.soldOut)
-      return "This meal is sold out.";
-    const cutoff = selected.slot.cutoffAt ? Date.parse(selected.slot.cutoffAt) : NaN;
-    if (
-      blocked[selected.key] === "cutoff" ||
-      (now !== null && Number.isFinite(cutoff) && now >= cutoff)
-    )
-      return "Booking for this meal has closed.";
-    return null;
+    switch (closedReason(selected)) {
+      case "unavailable":
+        return "Online booking is unavailable for this restaurant right now.";
+      case "sold out":
+        return "This meal is sold out.";
+      case "closed":
+        return "Booking for this meal has closed.";
+      default:
+        return null;
+    }
   })();
 
   function resetCart() {
@@ -271,14 +288,16 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
       if (!areaId) add("area", "Choose a delivery area.", id("area"));
       if (!address.trim()) add("address", "Enter the delivery address.", id("address"));
     }
-    if (!next["cart"] && quote.status !== "ok")
+    if (!next["cart"] && quote.status !== "ok") {
+      if (quote.status === "error") recalculate();
       add(
         "cart",
         quote.status === "loading"
           ? "The price is still being calculated. Please wait a moment."
-          : "The price is not available yet. Please check your selection and try again.",
+          : "The price could not be calculated. We are trying again; press Review booking once the total appears.",
         id(`qty-${lines[0]!.comboId}`)
       );
+    }
     setErrors(next);
     if (order.length > 0) {
       setFocusId(order[0]!);
@@ -364,6 +383,7 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
           message:
             "Could not reach the server. Your booking may not have been placed. Retry is safe: it will not create a duplicate.",
           retry: true,
+          uncertain: true,
         });
         return;
       }
@@ -440,7 +460,7 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
         setStep("edit");
         failWith({
           message: data?.message
-            ? `${data.message}. Please check your details and try again.`
+            ? `${data.message.replace(/[.\s]+$/, "")}. Please check your details and try again.`
             : "Please check your details and try again.",
           retry: false,
         });
@@ -453,6 +473,7 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
       failWith({
         message: "Something went wrong, and the booking may not have been placed. Please retry.",
         retry: true,
+        uncertain: true,
       });
     } finally {
       submittingRef.current = false;
@@ -511,6 +532,14 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
       </section>
     );
   }
+
+  if (modes.length === 0)
+    return (
+      <section className="tiffin-booking" aria-labelledby={id("title")}>
+        <h2 id={id("title")}>Book a meal</h2>
+        <p className="tiffin-public-state">Online booking is unavailable for this menu.</p>
+      </section>
+    );
 
   if (slots.length === 0)
     return (
@@ -580,6 +609,11 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
               ? "Delivery is planned within the meal window shown above; the owner arranges the exact time."
               : "Collect it during the meal window shown above."}
           </p>
+          {blockReason ? (
+            <p className="tiffin-booking-error" id={id("review-blocked")} role="alert">
+              {blockReason}
+            </p>
+          ) : null}
           {fail ? (
             <p className="tiffin-booking-error" id={id("submit-error")} role="alert" tabIndex={-1}>
               {fail.message}
@@ -587,11 +621,21 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
           ) : null}
           <div className="tiffin-booking-actions">
             {fail?.retry ? (
-              <button type="button" onClick={submit} disabled={submitting}>
+              <button
+                type="button"
+                onClick={submit}
+                disabled={submitting || !!blockReason}
+                aria-describedby={blockReason ? id("review-blocked") : undefined}
+              >
                 Retry
               </button>
             ) : (
-              <button type="button" onClick={submit} disabled={submitting || !!blockReason}>
+              <button
+                type="button"
+                onClick={submit}
+                disabled={submitting || !!blockReason}
+                aria-describedby={blockReason ? id("review-blocked") : undefined}
+              >
                 {submitting
                   ? "Placing booking…"
                   : priceNote
@@ -604,7 +648,15 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
               className="tiffin-booking-secondary"
               onClick={() => {
                 setStep("edit");
-                setFail(null);
+                setFail(
+                  fail?.uncertain
+                    ? {
+                        message:
+                          "If you are not sure your earlier attempt went through, check with the owner before booking again.",
+                        retry: false,
+                      }
+                    : null
+                );
               }}
               disabled={submitting}
             >
@@ -620,7 +672,7 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
               id={id("slot")}
               value={selKey}
               onChange={(e) => {
-                setSelKey(e.target.value);
+                setPicked(e.target.value);
                 resetCart();
               }}
             >
@@ -628,6 +680,9 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
                 <option key={s.key} value={s.key}>
                   {formatDayHeading(s.localDate)}, {MEAL_LABEL[s.kind]}{" "}
                   {formatMinute(s.slot.startMinute)}–{formatMinute(s.slot.endMinute)}
+                  {closedReason(s)
+                    ? ` (${closedReason(s) === "unavailable" ? "closed" : closedReason(s)})`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -652,6 +707,7 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
                   value={qty[c.id] ?? ""}
                   placeholder="0"
                   onChange={(e) => {
+                    pinSlot();
                     setQty((q) => ({ ...q, [c.id]: e.target.value }));
                     setFail(null);
                     setPriceNote(null);
@@ -668,14 +724,15 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
                         <input
                           type="checkbox"
                           checked={(addons[c.id] ?? []).includes(a.id)}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            pinSlot();
                             setAddons((m) => {
                               const set = new Set(m[c.id] ?? []);
                               if (e.target.checked) set.add(a.id);
                               else set.delete(a.id);
                               return { ...m, [c.id]: [...set] };
-                            })
-                          }
+                            });
+                          }}
                         />
                         {a.label} (+{formatPublicMinor(a.priceMinor, currency)} each)
                       </label>
@@ -693,7 +750,14 @@ export function PublicBooking({ publicMenuId, week }: { publicMenuId: string; we
 
           <div className="tiffin-booking-quote" role="status" aria-live="polite">
             {quote.status === "loading" ? <span>Updating the price…</span> : null}
-            {quote.status === "error" ? <span>{quote.message}</span> : null}
+            {quote.status === "error" ? (
+              <>
+                <span>{quote.message}</span>{" "}
+                <button type="button" className="tiffin-booking-secondary" onClick={recalculate}>
+                  Recalculate
+                </button>
+              </>
+            ) : null}
             {quote.status === "ok" ? (
               <>
                 <ul>

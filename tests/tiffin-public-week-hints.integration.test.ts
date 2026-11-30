@@ -69,6 +69,8 @@ describe("tiffin_public_week booking hints (0120): fulfillment modes and areas",
     await sql("update restaurants set fulfillment_modes=array['pickup'] where id=$1", [o.outletId]);
     w = await weekAt(o.token, null, 1);
     expect(w.outlet.fulfillmentModes).toEqual(["pickup"]);
+    // Areas exist but the outlet does not offer delivery: they are not exposed.
+    expect(w.outlet.deliveryAreas).toEqual([]);
   });
 
   it("caps the area list at 100", async () => {

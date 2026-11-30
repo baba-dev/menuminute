@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PublicWeek } from "../src/components/tiffin/public-week";
 import {
   PublicBooking,
@@ -33,8 +33,8 @@ const week = (o: Over = {}): BookingWeek => ({
     name: "Asha's Kitchen",
     currency: "INR",
     timezone: "Asia/Kolkata",
-    ...(o.modes ? { fulfillmentModes: o.modes as ("pickup" | "delivery")[] } : {}),
-    ...(o.areas ? { deliveryAreas: o.areas } : {}),
+    fulfillmentModes: (o.modes ?? ["pickup"]) as ("pickup" | "delivery")[],
+    deliveryAreas: o.areas ?? [],
   },
   today: "2026-11-22",
   combos: { c1: thali, c2: snack },
@@ -51,6 +51,7 @@ const week = (o: Over = {}): BookingWeek => ({
           closed: false,
           comboIds: ["c1", "c2"],
           cutoffAt: FUTURE,
+          soldOut: false,
           ...o.lunch,
         },
         dinner: {
@@ -61,6 +62,7 @@ const week = (o: Over = {}): BookingWeek => ({
           closed: false,
           comboIds: ["c1"],
           cutoffAt: FUTURE,
+          soldOut: false,
         },
       },
     },
@@ -107,6 +109,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(reply.body), { status: reply.status });
   });
   vi.stubGlobal("fetch", fetchMock);
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   let n = 0;
   vi.spyOn(crypto, "randomUUID").mockImplementation(
     () =>
@@ -115,6 +118,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -361,7 +365,7 @@ describe("submit", () => {
     }
   });
 
-  it("reuses the same key on a network retry and issues a new key after the cart changes", async () => {
+  it("reuses the same key when a network failure is retried unchanged", async () => {
     mount();
     await fillCart();
     fillContact();
@@ -377,7 +381,7 @@ describe("submit", () => {
     expect(first.clientSubmissionKey).toBe("00000000-0000-4000-8000-000000000001");
   });
 
-  it("generates a new key when the cart changed between attempts", async () => {
+  it("generates a new key when the cart changed after a failed attempt", async () => {
     mount();
     await fillCart();
     fillContact();
@@ -559,6 +563,9 @@ describe("submit", () => {
 describe("closed states", () => {
   it("disables submission with an explanation when the cutoff has passed", async () => {
     mount({ lunch: { cutoffAt: PAST } });
+    fireEvent.change(screen.getByLabelText(/day and meal/i), {
+      target: { value: "2026-11-22|lunch" },
+    });
     const button = screen.getByRole("button", { name: /review booking/i }) as HTMLButtonElement;
     await waitFor(() => expect(button.disabled).toBe(true));
     const why = document.getElementById(button.getAttribute("aria-describedby")!)!;
@@ -567,6 +574,9 @@ describe("closed states", () => {
 
   it("disables submission with an explanation when the meal is sold out", async () => {
     mount({ lunch: { soldOut: true } });
+    fireEvent.change(screen.getByLabelText(/day and meal/i), {
+      target: { value: "2026-11-22|lunch" },
+    });
     const button = screen.getByRole("button", { name: /review booking/i }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     const why = document.getElementById(button.getAttribute("aria-describedby")!)!;
@@ -587,5 +597,124 @@ describe("closed states", () => {
     render(<PublicBooking publicMenuId={TOKEN} week={w} />);
     expect(screen.getByText(/no meals are open for booking/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /review booking/i })).toBeNull();
+  });
+});
+
+describe("hardening round", () => {
+  it("shows an unavailable message and no form when the outlet offers no bookable mode", () => {
+    mount({ modes: [] });
+    expect(screen.getByText(/online booking is unavailable for this menu/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /review booking/i })).toBeNull();
+    cleanup();
+    // dine in only is not a booking mode, and delivery without areas is not offered
+    mount({ modes: ["delivery"], areas: [] });
+    expect(screen.getByText(/online booking is unavailable for this menu/i)).toBeTruthy();
+  });
+
+  it("debounces quote requests while typing", async () => {
+    mount();
+    type(/Home thali quantity/i, "1");
+    type(/Home thali quantity/i, "12");
+    type(/Home thali quantity/i, "120");
+    expect(calls("/quote")).toHaveLength(0);
+    await act(async () => {
+      vi.advanceTimersByTime(400);
+    });
+    await waitFor(() => expect(calls("/quote")).toHaveLength(1));
+    expect(bodyOf(calls("/quote")[0]!).lines[0].quantity).toBe(120);
+  });
+
+  it("lets a failed quote be requested again with Recalculate and with Review", async () => {
+    let fail = 2;
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+      if (String(url).endsWith("/quote") && fail-- > 0)
+        return new Response(JSON.stringify({ message: "Too many requests" }), { status: 429 });
+      return original(url, init);
+    });
+    mount();
+    type(/Home thali quantity/i, "2");
+    fillContact();
+    const recalc = await screen.findByRole("button", { name: /recalculate/i });
+    expect(calls("/quote")).toHaveLength(1);
+    fireEvent.click(recalc);
+    await waitFor(() => expect(calls("/quote")).toHaveLength(2));
+    // second attempt also failed (fail counter): Review re-fetches instead of only complaining
+    await screen.findByRole("button", { name: /recalculate/i });
+    fireEvent.click(screen.getByRole("button", { name: /review booking/i }));
+    await waitFor(() => expect(calls("/quote")).toHaveLength(3));
+    await waitFor(() =>
+      expect(screen.getByText(/Total/).parentElement!.textContent).toMatch(/290/)
+    );
+  });
+
+  it("shows the block reason in the review step and disables Confirm and Retry", async () => {
+    mount({ lunch: { cutoffAt: new Date(Date.now() + 60_000).toISOString() } });
+    await fillCart();
+    fillContact();
+    bookReplies = ["network"];
+    await toReview();
+    fireEvent.click(screen.getByRole("button", { name: /confirm booking/i }));
+    const retry = (await screen.findByRole("button", {
+      name: /retry/i,
+    })) as HTMLButtonElement;
+    expect(retry.disabled).toBe(false);
+    await act(async () => {
+      vi.advanceTimersByTime(95_000);
+    });
+    const review = screen.getByRole("region", { name: /review/i });
+    const alerts = within(review).getAllByRole("alert");
+    const why = alerts.find((a) => /closed/i.test(a.textContent ?? ""))!;
+    expect(why).toBeTruthy();
+    const nowRetry = within(review).getByRole("button", { name: /retry/i }) as HTMLButtonElement;
+    expect(nowRetry.disabled).toBe(true);
+    expect(nowRetry.getAttribute("aria-describedby")).toContain(why.id);
+  });
+
+  it("defaults to the first bookable meal and labels sold out and closed meals", async () => {
+    const w = week({ lunch: { soldOut: true } });
+    w.days.push({
+      ...w.days[0]!,
+      localDate: "2026-11-23",
+      weekday: 1,
+      slots: {
+        lunch: { ...w.days[0]!.slots.lunch!, soldOut: false, cutoffAt: PAST },
+        dinner: { ...w.days[0]!.slots.dinner! },
+      },
+    });
+    render(<PublicBooking publicMenuId={TOKEN} week={w} />);
+    const select = screen.getByLabelText(/day and meal/i) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe("2026-11-22|dinner"));
+    const labels = within(select)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(labels[0]).toMatch(/\(sold out\)/);
+    expect(labels.find((l) => /23 November, Lunch/.test(l!))).toMatch(/\(closed\)/);
+  });
+
+  it("does not double the full stop in a 422 message", async () => {
+    mount();
+    await fillCart();
+    fillContact();
+    bookReplies = [{ status: 422, body: { message: "Check the booking details." } }];
+    await toReview();
+    fireEvent.click(screen.getByRole("button", { name: /confirm booking/i }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).not.toContain("..");
+    expect(alert.textContent).toMatch(/check the booking details\. please/i);
+  });
+
+  it("cautions the guest to check with the owner when they edit after an unreachable server", async () => {
+    mount();
+    await fillCart();
+    fillContact();
+    bookReplies = ["network"];
+    await toReview();
+    fireEvent.click(screen.getByRole("button", { name: /confirm booking/i }));
+    await screen.findByRole("button", { name: /retry/i });
+    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /check with the owner before booking again/i
+    );
   });
 });

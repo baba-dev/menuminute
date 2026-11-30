@@ -4,7 +4,7 @@ import type {
   PublicWeek as PublicWeekData,
 } from "@/modules/tiffin/service";
 import { formatDayHeading, formatMinute, formatPublicMinor } from "./public-format";
-import { PublicBooking, type BookingWeek } from "./public-booking";
+import { PublicBooking } from "./public-booking";
 import "./public-week.css";
 
 export { formatPublicMinor, formatMinute, formatDayHeading } from "./public-format";
@@ -88,7 +88,7 @@ export function PublicWeek({
   week,
   publicMenuId,
 }: {
-  week: PublicWeekData | BookingWeek;
+  week: PublicWeekData;
   /** The public menu token; booking is offered only when it is supplied. */
   publicMenuId?: string;
 }) {

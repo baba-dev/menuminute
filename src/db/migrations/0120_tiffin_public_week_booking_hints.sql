@@ -5,7 +5,7 @@
 -- closed or full meals instead of discovering both through a 409:
 --   outlet.fulfillmentModes: the outlet's restaurants.fulfillment_modes restricted to pickup/delivery
 --     (dine_in is never a tiffin booking mode), and 'delivery' only while at least one delivery area exists.
---   outlet.deliveryAreas: [{id,name}] ordered by lower(name),id, at most 100. tiffin_areas has no fee and no
+--   outlet.deliveryAreas: [{id,name}] (empty unless 'delivery' is one of the outlet's fulfillment_modes) ordered by lower(name),id, at most 100. tiffin_areas has no fee and no
 --     active flag (0114), so nothing else exists to expose; no organization id, no timestamps.
 --   slot.cutoffAt: the booking cutoff instant as UTC ISO-8601 (whole seconds), the exact expression
 --     tiffin_book_at (0119 step 5) uses: ((date + start_minute) local) AT TIME ZONE tz - cutoff_minutes_before.
@@ -41,7 +41,8 @@ BEGIN
  SELECT COALESCE(jsonb_agg(jsonb_build_object('id',a.id,'name',a.name) ORDER BY lower(a.name),a.id),'[]'::jsonb)
  INTO v_areas
  FROM (SELECT x.id,x.name FROM tiffin_areas x
-   WHERE x.organization_id=r.organization_id AND x.outlet_id=r.id ORDER BY lower(x.name),x.id LIMIT 100) a;
+   WHERE x.organization_id=r.organization_id AND x.outlet_id=r.id AND 'delivery'=ANY(r.fulfillment_modes)
+   ORDER BY lower(x.name),x.id LIMIT 100) a;
  SELECT COALESCE(jsonb_agg(m ORDER BY m='delivery'),'[]'::jsonb) INTO v_modes
  FROM unnest(ARRAY['pickup','delivery']) m
  WHERE m=ANY(r.fulfillment_modes) AND (m<>'delivery' OR jsonb_array_length(v_areas)>0);
