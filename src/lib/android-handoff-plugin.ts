@@ -3,7 +3,7 @@ import { setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { sessions } from "@/db/schema";
+import { sessions, users } from "@/db/schema";
 import {
   allowAndroidHandoff,
   androidHandoffSameOrigin,
@@ -30,11 +30,15 @@ export function androidHandoffPlugin() {
           const sessionId = await consumeAndroidGrant(ctx.body.code, ctx.body.verifier);
           if (!sessionId) throw new APIError("UNAUTHORIZED", { message: "Sign-in expired" });
           const [row] = await getDb()
-            .select({ token: sessions.token })
+            .select({
+              token: sessions.token,
+              mfa: users.twoFactorEnabled,
+            })
             .from(sessions)
+            .innerJoin(users, eq(sessions.userId, users.id))
             .where(eq(sessions.id, sessionId))
             .limit(1);
-          const source = row ? await ctx.context.internalAdapter.findSession(row.token) : null;
+          const source = row && !row.mfa ? await ctx.context.internalAdapter.findSession(row.token) : null;
           // A revoked source or an MFA-protected account must never mint a new session here.
           if (
             !source ||

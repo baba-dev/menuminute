@@ -12,12 +12,15 @@ final class NativeBilling implements PurchasesUpdatedListener {
     private final BillingClient client;
     private BiConsumer<Object,String> pending;
     private String pendingSku;
-    private boolean closed;
+    private boolean closed, connecting;
+    private final java.util.ArrayList<Runnable> readyQueue = new java.util.ArrayList<>();
+    private final java.util.ArrayList<BiConsumer<Object,String>> failureQueue = new java.util.ArrayList<>();
 
     NativeBilling(Activity activity) {
         this.activity = activity;
         client = BillingClient.newBuilder(activity)
             .setListener(this)
+            .enableAutoServiceReconnection()
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .build();
     }
@@ -27,11 +30,22 @@ final class NativeBilling implements PurchasesUpdatedListener {
     private void ready(Runnable work, BiConsumer<Object,String> done) {
         if (closed) { done.accept(null,"Billing unavailable"); return; }
         if (client.isReady()) { work.run(); return; }
+        readyQueue.add(work);
+        failureQueue.add(done);
+        if (connecting) return;
+        connecting = true;
         client.startConnection(new BillingClientStateListener() {
             @Override public void onBillingSetupFinished(BillingResult result) {
                 activity.runOnUiThread(() -> {
-                    if (!closed && result.getResponseCode() == BillingClient.BillingResponseCode.OK) work.run();
-                    else done.accept(null,"Google Play Billing unavailable");
+                    connecting = false;
+                    java.util.ArrayList<Runnable> works = new java.util.ArrayList<>(readyQueue);
+                    java.util.ArrayList<BiConsumer<Object,String>> failures = new java.util.ArrayList<>(failureQueue);
+                    readyQueue.clear(); failureQueue.clear();
+                    if (!closed && result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                        for (Runnable queued : works) queued.run();
+                    } else {
+                        for (BiConsumer<Object,String> failure : failures) failure.accept(null,"Google Play Billing unavailable");
+                    }
                 });
             }
             @Override public void onBillingServiceDisconnected() { }
@@ -98,5 +112,5 @@ final class NativeBilling implements PurchasesUpdatedListener {
         pending = null; pendingSku = null;
         if (callback != null) callback.accept(value,error);
     }
-    void close() { closed = true; finish(null,"Billing closed"); client.endConnection(); }
+    void close() { closed = true; finish(null,"Billing closed"); readyQueue.clear(); failureQueue.clear(); client.endConnection(); }
 }

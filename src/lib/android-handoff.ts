@@ -20,7 +20,10 @@ export async function allowAndroidHandoff(headers: Headers | undefined, kind: "i
     "for i=1,#KEYS do if tonumber(redis.call('GET',KEYS[i]) or '0') >= tonumber(ARGV[i]) then return 0 end end " +
       "for i=1,#KEYS do local n=redis.call('INCR',KEYS[i]); if n==1 then redis.call('EXPIRE',KEYS[i],300) end end return 1",
     {
-      keys: ["auth:android:" + kind + ":" + digest(ip || "test"), "auth:android:" + kind + ":global"],
+      keys: [
+        "auth:android:" + kind + ":" + digest(ip || "test"),
+        "auth:android:" + kind + ":global",
+      ],
       arguments: ["20", "1000"],
     }
   );
@@ -38,7 +41,8 @@ export async function issueAndroidGrant(challenge: string, sessionId: string) {
 
 /** Compare proof and delete in a single Redis operation; concurrent exchanges cannot both win. */
 export async function consumeAndroidGrant(code: string, verifier: string) {
-  if (!handoffValue.safeParse(code).success || !handoffValue.safeParse(verifier).success) return null;
+  if (!handoffValue.safeParse(code).success || !handoffValue.safeParse(verifier).success)
+    return null;
   const redis = await redisClient("cache");
   const result = await redis.eval(
     "local v=redis.call('GET',KEYS[1]); if not v then return false end " +

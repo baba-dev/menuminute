@@ -115,10 +115,10 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
         isAndroidWebView()
           ? "Background device alerts are not available in this Android release. Keep the live order or kitchen queue open."
           : !state.enabled
-          ? "Alerts are not enabled for this outlet yet. Other app features still work."
-          : currentRecord
-            ? "This device is subscribed. Alerts may be delayed and are not order confirmations."
-            : "Device alerts are optional and are off until you enable them."
+            ? "Alerts are not enabled for this outlet yet. Other app features still work."
+            : currentRecord
+              ? "This device is subscribed. Alerts may be delayed and are not order confirmations."
+              : "Device alerts are optional and are off until you enable them."
       );
     } catch {
       setStatus("Could not check device alerts. Refresh after your connection returns.");
@@ -256,66 +256,71 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
           </button>
         </div>
         {webView ? (
-          <p>Background alerts are not available in this Android release. Live orders and kitchen queues still update while open.</p>
+          <p>
+            Background alerts are not available in this Android release. Live orders and kitchen
+            queues still update while open.
+          </p>
         ) : (
           <>
-        <div className={styles.preferences}>
-          <label className={styles.option}>
-            <span>
-              <strong>New orders</strong>
-              <small>Check the latest tickets in MenuMinute</small>
-            </span>
-            <input
-              type="checkbox"
-              checked={newOrders}
-              disabled={webView || busy || !remote?.enabled}
-              onChange={(e) => setNewOrders(e.target.checked)}
-            />
-          </label>
-          <label className={styles.option}>
-            <span>
-              <strong>Kitchen activity</strong>
-              <small>Generic station activity reminders, not job acknowledgements</small>
-            </span>
-            <input
-              type="checkbox"
-              checked={kitchenUpdates}
-              disabled={webView || busy || !remote?.enabled || !remote.canKitchen}
-              onChange={(e) => setKitchenUpdates(e.target.checked)}
-            />
-          </label>
-        </div>
-        <div className={styles.actions}>
-          {enabledForDevice ? (
-            <>
-              <button
-                className={styles.primary}
-                onClick={() => void enable()}
-                disabled={webView || busy || !remote?.enabled || !online}
-                type="button"
-              >
-                Save preferences
-              </button>
-              <button
-                className={styles.danger}
-                onClick={() => void disable()}
-                disabled={busy || !online}
-                type="button"
-              >
-                Stop alerts
-              </button>
-            </>
-          ) : (
-            <button
-              className={styles.primary}
-              onClick={() => void enable()}
-              disabled={webView || busy || !remote?.enabled || !online || (!newOrders && !kitchenUpdates)}
-              type="button"
-            >
-              Enable device alerts
-            </button>
-          )}
-        </div>
+            <div className={styles.preferences}>
+              <label className={styles.option}>
+                <span>
+                  <strong>New orders</strong>
+                  <small>Check the latest tickets in MenuMinute</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={newOrders}
+                  disabled={webView || busy || !remote?.enabled}
+                  onChange={(e) => setNewOrders(e.target.checked)}
+                />
+              </label>
+              <label className={styles.option}>
+                <span>
+                  <strong>Kitchen activity</strong>
+                  <small>Generic station activity reminders, not job acknowledgements</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={kitchenUpdates}
+                  disabled={webView || busy || !remote?.enabled || !remote.canKitchen}
+                  onChange={(e) => setKitchenUpdates(e.target.checked)}
+                />
+              </label>
+            </div>
+            <div className={styles.actions}>
+              {enabledForDevice ? (
+                <>
+                  <button
+                    className={styles.primary}
+                    onClick={() => void enable()}
+                    disabled={webView || busy || !remote?.enabled || !online}
+                    type="button"
+                  >
+                    Save preferences
+                  </button>
+                  <button
+                    className={styles.danger}
+                    onClick={() => void disable()}
+                    disabled={busy || !online}
+                    type="button"
+                  >
+                    Stop alerts
+                  </button>
+                </>
+              ) : (
+                <button
+                  className={styles.primary}
+                  onClick={() => void enable()}
+                  disabled={
+                    webView || busy || !remote?.enabled || !online || (!newOrders && !kitchenUpdates)
+                  }
+                  type="button"
+                >
+                  Enable device alerts
+                </button>
+              )}
+            </div>
           </>
         )}
         {lastUpdated && (

@@ -137,7 +137,12 @@ export function ReceiptPrintActions({
           )}
         </>
       )}
-      {environment === "native" && <p>Bluetooth LE printing is not available in this Android release. Use a paired Bluetooth Classic or USB printer.</p>}
+      {environment === "native" && (
+        <p>
+          Bluetooth LE printing is not available in this Android release. Use a paired Bluetooth
+          Classic or USB printer.
+        </p>
+      )}
       {environment === "ble" && (
         <button
           type="button"
