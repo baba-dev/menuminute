@@ -89,6 +89,8 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
       setWebView(true);
       setInstalled(true);
       setStatus("Manage Android alerts below.");
+      const registration = await navigator.serviceWorker?.getRegistration("/").catch(() => undefined);
+      setRegistered(Boolean(registration?.active));
       return;
     }
     if (!online) {
@@ -235,13 +237,15 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
           <Bell size={21} aria-hidden="true" />
           <span>Device permission</span>
           <strong>
-            {permission === "granted"
+            {webView
+              ? "See activity alerts"
+              : permission === "granted"
               ? "Allowed"
               : permission === "denied"
-                ? "Blocked in browser"
-                : permission === "default"
-                  ? "Not asked yet"
-                  : "Unsupported"}
+                  ? "Blocked in browser"
+                  : permission === "default"
+                    ? "Not asked yet"
+                    : "Unsupported"}
           </strong>
         </div>
       </div>

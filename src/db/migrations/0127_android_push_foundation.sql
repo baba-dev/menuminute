@@ -219,16 +219,25 @@ REVOKE ALL ON FUNCTION app_private.android_push_status(text,text) FROM PUBLIC,me
 GRANT EXECUTE ON FUNCTION app_private.android_push_status(text,text) TO menuminute_app;
 
 CREATE FUNCTION app_private.android_push_unsubscribe(p_outlet text,p_install text)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF p_outlet IS DISTINCT FROM current_setting('app.outlet_id',true)
  OR NOT app_private.can_outlet(p_outlet,'orders.read') THEN
  RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('android-install:'||p_install,0));
+ PERFORM 1 FROM app_private.android_installations i WHERE i.id=p_install
+ AND i.user_id=nullif(current_setting('app.actor_id',true),'')
+ AND i.session_id=nullif(current_setting('app.session_id',true),'') FOR UPDATE;
+ IF NOT FOUND THEN RETURN false; END IF;
  DELETE FROM app_private.android_push_subscriptions s USING app_private.android_installations i
  WHERE s.installation_id=i.id AND s.outlet_id=p_outlet AND i.id=p_install
  AND i.user_id=nullif(current_setting('app.actor_id',true),'')
  AND i.session_id=nullif(current_setting('app.session_id',true),'');
-END $$;
+ IF EXISTS(SELECT 1 FROM app_private.android_push_subscriptions WHERE installation_id=p_install AND enabled)
+ THEN RETURN true; END IF;
+ DELETE FROM app_private.android_installations WHERE id=p_install;
+ RETURN false;
+END $;
 REVOKE ALL ON FUNCTION app_private.android_push_unsubscribe(text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
 GRANT EXECUTE ON FUNCTION app_private.android_push_unsubscribe(text,text) TO menuminute_app;
 

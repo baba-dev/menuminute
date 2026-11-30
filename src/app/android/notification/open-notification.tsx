@@ -15,9 +15,10 @@ export function OpenAndroidNotification() {
     setError("");
     try {
       const id = params.get("delivery") ?? "";
-      const resolved = await fetch("/api/android/push/destination?delivery=" + encodeURIComponent(id), {
-        cache: "no-store",
-      });
+      const resolved = await fetch(
+        "/api/android/push/destination?delivery=" + encodeURIComponent(id),
+        { cache: "no-store" }
+      );
       if (!resolved.ok) throw new Error("This alert expired or your access changed.");
       const target = (await resolved.json()) as { outletId: string; workspace: string };
       if (target.workspace !== "orders" && target.workspace !== "kitchen")

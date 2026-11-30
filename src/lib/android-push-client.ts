@@ -25,7 +25,9 @@ export async function androidPushStatus(): Promise<AndroidPushStatus | null> {
   }
 }
 
-export async function requestAndroidRegistration(interactive: boolean): Promise<NativeRegistration> {
+export async function requestAndroidRegistration(
+  interactive: boolean
+): Promise<NativeRegistration> {
   const bridge = port();
   if (!bridge) throw new Error("Native alerts are not available.");
   const raw = (await nativeRequest(
@@ -34,7 +36,11 @@ export async function requestAndroidRegistration(interactive: boolean): Promise<
     {},
     60_000
   )) as NativeRegistration;
-  if (!raw || !/^[a-f0-9]{32}$/.test(raw.installationId) || typeof raw.registrationToken !== "string")
+  if (
+    !raw ||
+    !/^[a-f0-9]{32}$/.test(raw.installationId) ||
+    typeof raw.registrationToken !== "string"
+  )
     throw new Error("Invalid device registration.");
   return raw;
 }
@@ -54,7 +60,10 @@ export async function postAndroidPush(input: Record<string, string | boolean>, o
   const response = await fetch("/api/android/push", {
     method: "POST",
     credentials: "same-origin",
-    headers: { "content-type": "application/json", ...(outletId ? { "x-outlet-id": outletId } : {}) },
+    headers: {
+      "content-type": "application/json",
+      ...(outletId ? { "x-outlet-id": outletId } : {}),
+    },
     body: JSON.stringify(input),
     cache: "no-store",
   });

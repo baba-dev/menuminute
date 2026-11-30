@@ -25,11 +25,17 @@ const input = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("unsubscribe"), installationId: installation }).strict(),
-  z.object({
-    action: z.literal("rotate"),
-    installationId: installation,
-    registrationToken: z.string().min(32).max(4096).regex(/^[A-Za-z0-9_:.~-]+$/),
-  }).strict(),
+  z
+    .object({
+      action: z.literal("rotate"),
+      installationId: installation,
+      registrationToken: z
+        .string()
+        .min(32)
+        .max(4096)
+        .regex(/^[A-Za-z0-9_:.~-]+$/),
+    })
+    .strict(),
 ]);
 const enabled = (outlet: string) =>
   env.ANDROID_PUSH_ENABLED && env.ANDROID_PUSH_OUTLET_IDS.includes(outlet);
@@ -66,22 +72,36 @@ async function post(req: Request) {
     await reservePushMutation(actor, restaurant.id);
     const body = input.parse(JSON.parse((await boundedBytes(req, 5000)).toString("utf8")));
     if (body.action === "rotate") {
-      if (!env.ANDROID_PUSH_ENABLED) return NextResponse.json({ active: false }, { headers: noStore });
+      if (!env.ANDROID_PUSH_ENABLED)
+        return NextResponse.json({ active: false }, { headers: noStore });
       const row = await withActor(actor, (tx) =>
-        tx.execute<{ active: boolean }>(sql`select app_private.android_push_rotate(${body.installationId},${body.registrationToken}) as active`)
+        tx.execute<{ active: boolean }>(
+          sql`select app_private.android_push_rotate(${body.installationId},${body.registrationToken}) as active`
+        )
       );
       return NextResponse.json({ active: row.rows[0]?.active === true }, { headers: noStore });
     }
     if (body.action === "subscribe" && !enabled(restaurant.id))
-      return NextResponse.json({ message: "Native alerts are not enabled." }, { status: 403, headers: noStore });
-    await withOutlet(actor, restaurant.id, "orders.read", async (tx) => {
-      if (body.action === "unsubscribe")
-        await tx.execute(sql`select app_private.android_push_unsubscribe(${restaurant.id},${body.installationId})`);
-      else
-        await tx.execute(
-          sql`select app_private.android_push_subscribe(${restaurant.id},${body.installationId},${body.registrationToken},${body.newOrders},${body.kitchenUpdates})`
-        );
-    });
+      return NextResponse.json(
+        { message: "Native alerts are not enabled." },
+        { status: 403, headers: noStore }
+      );
+    if (body.action === "unsubscribe") {
+      const result = await withOutlet(actor, restaurant.id, "orders.read", (tx) =>
+        tx.execute<{ active: boolean }>(
+          sql`select app_private.android_push_unsubscribe(${restaurant.id},${body.installationId}) as active`
+        )
+      );
+      return NextResponse.json(
+        { ok: true, active: result.rows[0]?.active === true },
+        { headers: noStore }
+      );
+    }
+    await withOutlet(actor, restaurant.id, "orders.read", (tx) =>
+      tx.execute(
+        sql`select app_private.android_push_subscribe(${restaurant.id},${body.installationId},${body.registrationToken},${body.newOrders},${body.kitchenUpdates})`
+      )
+    );
     return NextResponse.json({ ok: true }, { headers: noStore });
   } catch (error) {
     const response = errorResponse(error, req);

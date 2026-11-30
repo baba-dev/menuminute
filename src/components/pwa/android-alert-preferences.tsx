@@ -6,6 +6,7 @@ import {
   androidPushStatus,
   postAndroidPush,
   requestAndroidRegistration,
+  resetAndroidPush,
   type AndroidPushStatus,
 } from "@/lib/android-push-client";
 import styles from "./pwa-device-panel.module.css";
@@ -75,10 +76,11 @@ export function AndroidAlertPreferences({ online }: { online: boolean }) {
     setBusy(true);
     try {
       if (stop) {
-        await postAndroidPush(
+        const result = await postAndroidPush(
           { action: "unsubscribe", installationId: native.installationId },
           state.outletId
         );
+        if (result.active === false) await resetAndroidPush();
       } else {
         const registration = await requestAndroidRegistration(true);
         await postAndroidPush(
@@ -105,34 +107,62 @@ export function AndroidAlertPreferences({ online }: { online: boolean }) {
                 <strong>New orders</strong>
                 <small>Generic restaurant order alerts</small>
               </span>
-              <input type="checkbox" checked={orders} disabled={busy || !state.enabled} onChange={(e) => setOrders(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={orders}
+                disabled={busy || !state.enabled}
+                onChange={(e) => setOrders(e.target.checked)}
+              />
             </label>
             <label className={styles.option}>
               <span>
                 <strong>Kitchen activity</strong>
                 <small>Updates for your authorized stations</small>
               </span>
-              <input type="checkbox" checked={kitchen} disabled={busy || !state.enabled || !state.canKitchen} onChange={(e) => setKitchen(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={kitchen}
+                disabled={busy || !state.enabled || !state.canKitchen}
+                onChange={(e) => setKitchen(e.target.checked)}
+              />
             </label>
           </div>
           <div className={styles.actions}>
-            <button type="button" className={styles.primary} disabled={busy || !online || !state.enabled || (!orders && !kitchen)} onClick={() => void save()}>
+            <button
+              type="button"
+              className={styles.primary}
+              disabled={busy || !online || !state.enabled || (!orders && !kitchen)}
+              onClick={() => void save()}
+            >
               {state.subscription ? "Save native alerts" : "Enable native alerts"}
             </button>
             {state.subscription && (
-              <button type="button" className={styles.danger} disabled={busy || !online} onClick={() => void save(true)}>
+              <button
+                type="button"
+                className={styles.danger}
+                disabled={busy || !online}
+                onClick={() => void save(true)}
+              >
                 Stop outlet alerts
               </button>
             )}
-            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void refresh()}>
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={busy}
+              onClick={() => void refresh()}
+            >
               Refresh native status
             </button>
           </div>
         </>
       )}
-      <p role="status" aria-live="polite">{message}</p>
+      <p role="status" aria-live="polite">
+        {message}
+      </p>
       <p className={styles.footnote}>
-        Notifications contain no customer or financial details. Android may delay alerts; the live order and kitchen queues remain authoritative.
+        Notifications contain no customer or financial details. Android may delay alerts; the live
+        order and kitchen queues remain authoritative.
       </p>
     </>
   );

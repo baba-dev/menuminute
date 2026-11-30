@@ -250,6 +250,12 @@ const envSchema = z
         message:
           "Global Concierge needs the Concierge gate, AI master flag, approved NVIDIA provider, API key and valid model",
       });
+    if (e.ANDROID_PUSH_ENABLED && e.ANDROID_PUSH_OUTLET_IDS.length === 0)
+      ctx.addIssue({
+        code: "custom",
+        path: ["ANDROID_PUSH_OUTLET_IDS"],
+        message: "Native alerts require an explicit approved outlet allowlist",
+      });
     if (
       e.PWA_PUSH_ENABLED &&
       ((e.PWA_PUSH_OUTLET_IDS.length === 0 && !e.PWA_PUSH_ALL_OUTLETS) ||

@@ -46,7 +46,10 @@ describe("Android native push database foundation", () => {
           sql`select app_private.android_push_destination(${deliveryId}) as destination`
         )
       );
-      expect(destination.rows[0]?.destination).toEqual({ outletId: f.outlet.id, kind: "order.created" });
+      expect(destination.rows[0]?.destination).toEqual({
+        outletId: f.outlet.id,
+        kind: "order.created",
+      });
       const other = await fixture();
       const denied = await withOutlet(other.actor, other.outlet.id, "orders.read", (tx) =>
         tx.execute<{ destination: unknown }>(

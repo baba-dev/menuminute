@@ -9,9 +9,13 @@ describe("FCM worker boundary", () => {
   });
 
   it("only retires explicitly unregistered addresses", () => {
-    expect(classifyFcmResponse(404, { error: { details: [{ errorCode: "UNREGISTERED" }] } })).toBe("gone");
+    expect(classifyFcmResponse(404, { error: { details: [{ errorCode: "UNREGISTERED" }] } })).toBe(
+      "gone"
+    );
     expect(classifyFcmResponse(404, {})).toBe("failed");
-    expect(classifyFcmResponse(400, { error: { details: [{ errorCode: "INVALID_ARGUMENT" }] } })).toBe("failed");
+    expect(
+      classifyFcmResponse(400, { error: { details: [{ errorCode: "INVALID_ARGUMENT" }] } })
+    ).toBe("failed");
     for (const status of [401, 403, 408, 429, 500, 503])
       expect(classifyFcmResponse(status, {})).toBe("retry");
     expect(classifyFcmResponse(200, {})).toBe("accepted");

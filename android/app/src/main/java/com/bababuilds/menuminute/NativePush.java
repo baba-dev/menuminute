@@ -19,6 +19,7 @@ final class NativePush {
     private final MainActivity activity;
     private BiConsumer<Object,String> pending;
     private int generation;
+    private boolean deletingToken;
 
     NativePush(MainActivity activity) { this.activity = activity; }
 
@@ -56,7 +57,7 @@ final class NativePush {
 
     void register(boolean interactive, BiConsumer<Object,String> done) {
         if (!configured(activity)) { done.accept(null,"Native alerts are not configured"); return; }
-        if (pending != null) { done.accept(null,"An alert request is already running"); return; }
+        if (pending != null || deletingToken) { done.accept(null,"An alert request is already running"); return; }
         if (!interactive && !prefs(activity).getBoolean("active", false)) {
             done.accept(null,"Alerts are not enabled on this device"); return;
         }
@@ -107,7 +108,8 @@ final class NativePush {
         if (manager != null) manager.cancelAll();
         if (configured(activity)) {
             FirebaseMessaging.getInstance().setAutoInitEnabled(false);
-            FirebaseMessaging.getInstance().deleteToken();
+            deletingToken = true;
+            FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task -> deletingToken = false);
         }
     }
 

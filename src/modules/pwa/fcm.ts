@@ -13,12 +13,17 @@ export type FcmSettings = {
 };
 
 /** The worker has its own narrow environment, never the web env or auth secret. */
-export function parseFcmSettings(source: Readonly<Record<string, string | undefined>>): FcmSettings | null {
+export function parseFcmSettings(
+  source: Readonly<Record<string, string | undefined>>
+): FcmSettings | null {
   const flag = source["ANDROID_PUSH_ENABLED"] ?? "false";
   if (flag === "false") return null;
   if (flag !== "true") throw new Error("Invalid Android push rollout flag");
   const projectId = source["FCM_PROJECT_ID"] ?? "";
-  const outletIds = (source["ANDROID_PUSH_OUTLET_IDS"] ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+  const outletIds = (source["ANDROID_PUSH_OUTLET_IDS"] ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
   if (
     !projectPattern.test(projectId) ||
     !outletIds.length ||
@@ -43,8 +48,18 @@ export function parseFcmSettings(source: Readonly<Record<string, string | undefi
 
 export function classifyFcmResponse(status: number, body: unknown): FcmOutcome {
   if (status >= 200 && status < 300) return "accepted";
-  const details = z.object({ error: z.object({ details: z.array(z.object({ errorCode: z.string().optional() })).optional() }) }).safeParse(body);
-  if (status === 404 && details.success && details.data.error.details?.some((entry) => entry.errorCode === "UNREGISTERED"))
+  const details = z
+    .object({
+      error: z.object({
+        details: z.array(z.object({ errorCode: z.string().optional() })).optional(),
+      }),
+    })
+    .safeParse(body);
+  if (
+    status === 404 &&
+    details.success &&
+    details.data.error.details?.some((entry) => entry.errorCode === "UNREGISTERED")
+  )
     return "gone";
   // Generic INVALID_ARGUMENT and 404 could be our payload/project configuration.
   // Never remove a valid registration merely because the provider rejected a request.
@@ -59,15 +74,19 @@ export function createFcmSender(settings: FcmSettings) {
     const now = Math.floor(Date.now() / 1000);
     if (cached && cached.expiresAt > now + 120) return cached.value;
     const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
-    const claims = Buffer.from(JSON.stringify({
-      iss: settings.email,
-      scope: "https://www.googleapis.com/auth/firebase.messaging",
-      aud: tokenUrl,
-      iat: now,
-      exp: now + 3600,
-    })).toString("base64url");
+    const claims = Buffer.from(
+      JSON.stringify({
+        iss: settings.email,
+        scope: "https://www.googleapis.com/auth/firebase.messaging",
+        aud: tokenUrl,
+        iat: now,
+        exp: now + 3600,
+      })
+    ).toString("base64url");
     const assertion = header + "." + claims;
-    const signature = sign("RSA-SHA256", Buffer.from(assertion), settings.key).toString("base64url");
+    const signature = sign("RSA-SHA256", Buffer.from(assertion), settings.key).toString(
+      "base64url"
+    );
     const response = await fetch(tokenUrl, {
       method: "POST",
       redirect: "error",
@@ -78,30 +97,44 @@ export function createFcmSender(settings: FcmSettings) {
       }),
     });
     if (!response.ok) throw new Error("FCM authorization unavailable");
-    const body = z.object({ access_token: z.string().min(10), expires_in: z.number().int().positive() }).parse(await response.json());
+    const body = z
+      .object({ access_token: z.string().min(10), expires_in: z.number().int().positive() })
+      .parse(await response.json());
     cached = { value: body.access_token, expiresAt: now + Math.min(body.expires_in, 3600) };
     return cached.value;
   }
 
-  return async (registrationToken: string, installationId: string, kind: "order.created" | "kitchen.changed", deliveryId: string): Promise<FcmOutcome> => {
+  return async (
+    registrationToken: string,
+    installationId: string,
+    kind: "order.created" | "kitchen.changed",
+    deliveryId: string
+  ): Promise<FcmOutcome> => {
     try {
-      if (!/^[a-f0-9]{32}$/.test(installationId) || !/^[a-zA-Z0-9_-]{1,128}$/.test(deliveryId)) return "failed";
+      if (!/^[a-f0-9]{32}$/.test(installationId) || !/^[a-zA-Z0-9_-]{1,128}$/.test(deliveryId))
+        return "failed";
       const bearer = await accessToken();
-      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${settings.projectId}/messages:send`, {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
-        headers: { authorization: "Bearer " + bearer, "content-type": "application/json" },
-        body: JSON.stringify({
-          message: {
-            token: registrationToken,
-            // Data-only: the native service can suppress an old installation's alert.
-            // No outlet, customer, order or financial data leaves the server.
-            data: { installationId, kind, deliveryId },
-            android: { ttl: "60s", priority: "HIGH" },
+      const response = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${settings.projectId}/messages:send`,
+        {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(8000),
+          headers: {
+            authorization: "Bearer " + bearer,
+            "content-type": "application/json",
           },
-        }),
-      });
+          body: JSON.stringify({
+            message: {
+              token: registrationToken,
+              // Data-only: the native service can suppress an old installation's alert.
+              // No outlet, customer, order or financial data leaves the server.
+              data: { installationId, kind, deliveryId },
+              android: { ttl: "60s", priority: "HIGH" },
+            },
+          }),
+        }
+      );
       if (response.status === 401) cached = undefined;
       if (response.ok) return "accepted";
       const body: unknown = await response.json().catch(() => null);
