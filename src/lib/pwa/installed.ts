@@ -1,3 +1,5 @@
+import { isAndroidWebView } from "@/lib/android-native";
+
 export function matchesInstalledAppContext(input: {
   standalone: boolean;
   fullscreen: boolean;
@@ -14,6 +16,7 @@ export function matchesInstalledAppContext(input: {
  */
 export function isInstalledAppClient(): boolean {
   if (typeof window === "undefined") return false;
+  if (isAndroidWebView()) return true;
   return matchesInstalledAppContext({
     standalone: window.matchMedia("(display-mode: standalone)").matches,
     fullscreen: window.matchMedia("(display-mode: fullscreen)").matches,

@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { ANDROID_WEBVIEW_MARKER } from "@/lib/android-native";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { env } from "@/lib/config/env";
@@ -37,7 +39,10 @@ export default async function AccountSecurityPage() {
       )}
       googleLinked={linked.some((account) => account.providerId === "google")}
       googleAccountId={linked.find((account) => account.providerId === "google")?.id ?? null}
-      googleEnabled={Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)}
+      googleEnabled={Boolean(
+        env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET &&
+          !(await headers()).get("user-agent")?.includes(ANDROID_WEBVIEW_MARKER)
+      )}
       emailVerified={Boolean(session.user.emailVerified)}
       isDemo={isDemoActor(session.user.id)}
     />

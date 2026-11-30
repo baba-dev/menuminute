@@ -26,7 +26,7 @@ describe("Android WebView launch and trust boundary", () => {
       "MIXED_CONTENT_NEVER_ALLOW",
       "setAcceptThirdPartyCookies(web, false)",
       "handler.cancel()",
-      "Set.of(ORIGIN)",
+      "Collections.singleton(ORIGIN)",
       "!mainFrame",
     ])
       expect(launcher).toContain(setting);

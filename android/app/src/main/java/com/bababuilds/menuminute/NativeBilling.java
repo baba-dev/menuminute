@@ -42,7 +42,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
         pending = done;
         pendingSku = sku;
         ready(() -> {
-            QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder().setProductList(List.of(
+            QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder().setProductList(java.util.Collections.singletonList(
                 QueryProductDetailsParams.Product.newBuilder().setProductId(sku)
                     .setProductType(BillingClient.ProductType.SUBS).build())).build();
             client.queryProductDetailsAsync(params, (result, details) -> activity.runOnUiThread(() -> {
@@ -60,7 +60,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
                     }
                 }
                 if (selected == null) { finish(null,"Monthly subscription unavailable"); return; }
-                BillingFlowParams flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(List.of(
+                BillingFlowParams flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(java.util.Collections.singletonList(
                     BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product)
                         .setOfferToken(selected.getOfferToken()).build())).build();
                 BillingResult launched = client.launchBillingFlow(activity, flow);

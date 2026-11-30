@@ -1,6 +1,7 @@
 "use client";
 
 import { type MouseEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isAndroidWebView } from "@/lib/android-native";
 import { isAndroidInstalledClient, printThermalBle } from "@/lib/pos/thermal-ble";
 import {
   nativePrintIsExpired,
@@ -22,7 +23,8 @@ function subscribeInstalledApp(onChange: () => void) {
   };
 }
 
-function getInstalledEnvironment(): "ble" | "browser" {
+function getInstalledEnvironment(): "ble" | "browser" | "native" {
+  if (isAndroidWebView()) return "native";
   return isAndroidInstalledClient() ? "ble" : "browser";
 }
 
@@ -118,7 +120,7 @@ export function ReceiptPrintActions({
 
   return (
     <div className="receipt-print-actions">
-      {environment === "ble" && nativePrint && (
+      {(environment === "ble" || environment === "native") && nativePrint && (
         <>
           <button
             type="button"
@@ -135,6 +137,7 @@ export function ReceiptPrintActions({
           )}
         </>
       )}
+      {environment === "native" && <p>Bluetooth LE printing is not available in this Android release. Use a paired Bluetooth Classic or USB printer.</p>}
       {environment === "ble" && (
         <button
           type="button"

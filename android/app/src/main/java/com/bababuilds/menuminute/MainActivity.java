@@ -24,7 +24,7 @@ import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import org.json.JSONObject;
 import java.io.File;
-import java.util.Set;
+import java.util.Collections;
 
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://food.bababuilds.com";
@@ -37,6 +37,8 @@ public final class MainActivity extends Activity {
     private NativeBilling billing;
     private NativeDownloads downloads;
     private String pendingLink;
+    private String authChallenge;
+    private java.util.function.BiConsumer<Object,String> authReply;
     private boolean failed, firstPage = true;
 
     static boolean trusted(Uri uri) {
@@ -156,7 +158,7 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            WebViewCompat.addWebMessageListener(web, "MenuMinuteNative", Set.of(ORIGIN),
+            WebViewCompat.addWebMessageListener(web, "MenuMinuteNative", Collections.singleton(ORIGIN),
                 (view, message, origin, mainFrame, reply) -> {
                     if (!mainFrame || !trusted(origin) || !trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) return;
                     String raw = message.getData();
@@ -181,8 +183,15 @@ public final class MainActivity extends Activity {
                                 String challenge = req.optString("challenge");
                                 if (!challenge.matches("[a-f0-9]{64}")) { respond.accept(null,"Invalid sign-in request"); break; }
                                 Uri url = Uri.parse(ORIGIN + "/android/authorize?challenge=" + challenge);
-                                new CustomTabsIntent.Builder().build().launchUrl(this, url);
-                                respond.accept(true,null); break;
+                                if (authReply != null) authReply.accept(null,"Previous sign-in cancelled");
+                                authChallenge = challenge;
+                                authReply = respond;
+                                try { new CustomTabsIntent.Builder().build().launchUrl(this, url); }
+                                catch (Exception e) {
+                                    authChallenge = null; authReply = null;
+                                    respond.accept(null,"No browser available");
+                                }
+                                break;
                             }
                             case "download.blob": downloads.saveBlob(req, respond); break;
                             default: respond.accept(null,"Unsupported native action");
@@ -303,7 +312,19 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         Uri uri = intent.getData();
-        if (trusted(uri) && "/android/return".equals(uri.getPath())) return;
+        if (trusted(uri) && "/android/return".equals(uri.getPath())) {
+            Uri result = uri;
+            if (uri.getFragment() != null) result = Uri.parse(ORIGIN + "/android/return?" + uri.getFragment());
+            String code = result.getQueryParameter("code");
+            String challenge = result.getQueryParameter("challenge");
+            if (authReply != null && authChallenge != null && authChallenge.equals(challenge)
+                && code != null && code.matches("[a-f0-9]{64}")) {
+                java.util.function.BiConsumer<Object,String> callback = authReply;
+                authReply = null; authChallenge = null;
+                callback.accept(code,null);
+            }
+            return;
+        }
         if (merchantLink(uri)) {
             if (firstPage) pendingLink = uri.toString();
             else web.loadUrl(uri.toString());

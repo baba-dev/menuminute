@@ -6,6 +6,8 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
+import { isAndroidWebView } from "@/lib/android-native";
+import { signInThroughAndroidBrowser } from "@/lib/android-handoff-client";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegistrationChallenge } from "@/components/auth/turnstile";
 import { safeReturnPath } from "@/lib/auth-return";
@@ -134,7 +136,11 @@ export function RegistrationForm({ googleEnabled = false }: { googleEnabled?: bo
                 setGoogleBusy(true);
                 setError("");
                 try {
-                  const result = await authClient.signIn.social({
+                  if (isAndroidWebView()) {
+  await signInThroughAndroidBrowser(next);
+  return;
+}
+const result = await authClient.signIn.social({
                     provider: "google",
                     requestSignUp: true,
                     callbackURL: "/login" + (next ? "?next=" + encodeURIComponent(next) : ""),
