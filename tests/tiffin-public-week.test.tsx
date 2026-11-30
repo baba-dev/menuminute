@@ -76,9 +76,7 @@ describe("PublicWeek", () => {
       "Monday 23 November",
     ]);
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3);
-    expect(container.textContent).toContain(
-      "Booking opens soon. For now, this is a preview of what is planned."
-    );
+    expect(container.textContent).toContain("Payment is arranged with the owner after you book.");
     const lunch = screen.getAllByRole("heading", { level: 3 })[0]!.parentElement!;
     expect(lunch.textContent).toContain("11:30–14:30");
     expect(within(lunch).getByText("Home thali")).toBeTruthy();

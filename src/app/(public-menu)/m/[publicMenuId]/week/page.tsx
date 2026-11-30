@@ -28,5 +28,5 @@ export default async function Page({ params }: Props) {
   const { publicMenuId } = await params;
   const week = await publicWeek(publicMenuId);
   if (!week) notFound();
-  return <PublicWeek week={week} />;
+  return <PublicWeek week={week} publicMenuId={publicMenuId} />;
 }
