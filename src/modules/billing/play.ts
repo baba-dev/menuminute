@@ -141,6 +141,9 @@ const subscriptionV2 = z.object({
       obfuscatedExternalProfileId: z.string().max(64).optional(),
     })
     .optional(),
+  outOfAppPurchaseContext: z
+    .object({ expiredPurchaseToken: z.string().max(4096).optional() })
+    .optional(),
   testPurchase: z.object({}).passthrough().optional(),
   lineItems: z.array(lineItem).min(1).max(8),
 });
@@ -154,6 +157,7 @@ export interface PlaySubscriptionSnapshot {
   autoRenewing: boolean;
   latestOrderId: string | null;
   linkedPurchaseToken: string | null;
+  expiredPurchaseToken?: string | null;
   obfuscatedAccountId?: string | null;
   obfuscatedProfileId?: string | null;
   testPurchase: boolean;
@@ -200,6 +204,7 @@ export function normalizePlaySubscription(raw: unknown): PlaySubscriptionSnapsho
     autoRenewing: item.autoRenewingPlan?.autoRenewEnabled === true,
     latestOrderId: item.latestSuccessfulOrderId ?? data.latestOrderId ?? null,
     linkedPurchaseToken: data.linkedPurchaseToken ?? null,
+    expiredPurchaseToken: data.outOfAppPurchaseContext?.expiredPurchaseToken ?? null,
     obfuscatedAccountId: data.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null,
     obfuscatedProfileId: data.externalAccountIdentifiers?.obfuscatedExternalProfileId ?? null,
     testPurchase: data.testPurchase !== undefined,
@@ -219,6 +224,7 @@ async function publisherFetch(path: string, init: RequestInit = {}): Promise<Res
         "Content-Type": "application/json",
       },
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(12000),
     }
   );
@@ -321,6 +327,15 @@ export async function recoverVerifiedPlayPurchase(
   snapshot: PlaySubscriptionSnapshot,
   expectedOrganizationId?: string
 ): Promise<boolean> {
+  if (!snapshot.obfuscatedAccountId && !snapshot.obfuscatedProfileId) {
+    const previous = snapshot.linkedPurchaseToken ?? snapshot.expiredPurchaseToken;
+    if (!isPlausiblePurchaseToken(previous) || previous === token) return false;
+    const row = await billingQuery<{ found: unknown }>(
+      "SELECT app_private.recover_related_play_purchase($1,$2,$3,$4) AS found",
+      [token, previous, snapshot.product, expectedOrganizationId ?? null]
+    );
+    return Boolean(row.found);
+  }
   if (!snapshot.obfuscatedAccountId || !/^[a-f0-9]{64}$/.test(snapshot.obfuscatedAccountId))
     return false;
   const row = await billingQuery<{ found: unknown }>(

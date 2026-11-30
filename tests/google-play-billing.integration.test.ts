@@ -171,6 +171,42 @@ describe("Google Play purchase ledger", () => {
     expect(await orderingAllowed(g)).toBe(false);
   });
 
+  it("persists exact voids immediately without revoking a later paid order", async () => {
+    const f = await fixture();
+    const token = tokenOf();
+    const oldOrder = "GPA.1111-2222-3333-44444";
+    const newOrder = "GPA.1111-2222-3333-44445";
+    const expiry = new Date(Date.now() + 30 * DAY);
+    await register(f, token);
+    await record(token, "active", expiry, { order: oldOrder });
+    await owner("select app_private.remember_play_void($1,$2)", [token, oldOrder]);
+    expect(await orderingAllowed(f)).toBe(false);
+    expect((await record(token, "active", expiry, { order: oldOrder })).entitled).toBe(false);
+    expect((await record(token, "active", expiry, { order: newOrder })).entitled).toBe(true);
+    await owner("select app_private.remember_play_void($1,$2)", [token, oldOrder]);
+    expect(await orderingAllowed(f)).toBe(true);
+  });
+
+  it("recovers a verified related token only to its original organization", async () => {
+    const f = await fixture();
+    const other = await fixture();
+    const prior = tokenOf();
+    const next = tokenOf();
+    await register(f, prior);
+    await record(prior, "expired", new Date(Date.now() - DAY));
+    const recover = (org: string | null) =>
+      owner<{ result: unknown }>(
+        "select app_private.recover_related_play_purchase($1,$2,'ordering',$3) as result",
+        [next, prior, org]
+      );
+    expect((await recover(other.outlet.organizationId))[0]?.result).toBeNull();
+    expect((await recover(null))[0]?.result).toMatchObject({
+      organizationId: f.outlet.organizationId,
+      product: "ordering",
+      state: "registered",
+    });
+  });
+
   it("supersedes an automatic trial but flags a conflict instead of double-granting a paid entitlement", async () => {
     const f = await fixture();
     await owner(
@@ -355,7 +391,7 @@ describe("Kitchen Pro through Google Play", () => {
     }
   });
 
-  it("upgrades from Play Ordering: Kitchen is allowed over it, Ordering renewal is superseded, paid days stay", async () => {
+  it("blocks new overlapping checkout but reconciles an existing verified Kitchen purchase", async () => {
     await setRelease(true);
     try {
       const f = await fixture();
@@ -363,7 +399,7 @@ describe("Kitchen Pro through Google Play", () => {
       await registerAs(f, ordering, "ordering");
       await record(ordering, "active", new Date(Date.now() + 10 * DAY));
       expect(await blockerFor(f, "ordering")).toBe("play");
-      expect(await blockerFor(f, "kitchen_pro")).toBeNull();
+      expect(await blockerFor(f, "kitchen_pro")).toBe("play");
 
       const kitchen = tokenOf();
       await registerAs(f, kitchen, "kitchen_pro");

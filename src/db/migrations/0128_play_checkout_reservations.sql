@@ -32,13 +32,12 @@ BEGIN
         OR s.current_end>clock_timestamp()))
   THEN RETURN 'razorpay'; END IF;
   IF EXISTS(SELECT 1 FROM app_private.play_purchases p WHERE p.organization_id=p_org
-      AND (p_product='ordering' OR p.product_key='kitchen_pro'
-        OR p.state IN ('registered','pending','conflict','on_hold','paused'))
       AND ((p.state IN ('registered','pending','conflict','on_hold','paused'))
         OR (p.state IN ('active','grace') AND (p.expiry_time IS NULL OR p.expiry_time>clock_timestamp()))
         OR (p.state='canceled' AND p.expiry_time>clock_timestamp())))
   THEN RETURN 'play'; END IF;
-  -- Kitchen Pro may be bought over an Ordering entitlement; only a live Kitchen entitlement blocks it.
+  -- Do not open a second full-price Play subscription over an existing one.
+  -- A genuine replacement flow requires separate verified proration support.
   IF EXISTS(SELECT 1 FROM app_private.play_checkout_reservations c WHERE c.organization_id=p_org
       AND c.status='open') THEN RETURN 'checkout_in_progress'; END IF;
   IF app_private.entitlement_blocks_checkout(p_org,cap) THEN RETURN 'entitlement'; END IF;
@@ -72,7 +71,7 @@ BEGIN
  -- Existing Razorpay reservation takes the same organization lock. Do not race
  -- its provider call or an already-created payable subscription.
  IF EXISTS(SELECT 1 FROM app_private.razorpay_checkout_intents i WHERE i.organization_id=p_org
-    AND i.status='creating' AND i.started_at>clock_timestamp()-interval '2 minutes')
+    AND i.status='creating')
  THEN RETURN jsonb_build_object('blocker','razorpay'); END IF;
  reason:=app_private.play_checkout_blocker(p_org,p_product);
  IF reason IS NOT NULL THEN RETURN jsonb_build_object('blocker',reason); END IF;
@@ -109,6 +108,7 @@ BEGIN
  PERFORM 1 FROM organizations WHERE id=p_org AND is_active FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Organization unavailable' USING ERRCODE='42501'; END IF;
  IF app_private.play_subscription_blocks_razorpay(p_org)
+ OR EXISTS(SELECT 1 FROM app_private.razorpay_checkout_intents i WHERE i.organization_id=p_org AND i.status='creating')
  THEN RETURN jsonb_build_object('state','in_progress'); END IF;
  RETURN app_private.begin_razorpay_checkout_v1(p_org,p_product);
 END $$;

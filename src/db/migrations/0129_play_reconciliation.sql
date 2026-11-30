@@ -261,14 +261,53 @@ GRANT EXECUTE ON FUNCTION app_private.register_verified_legacy_play(text,text,te
 
 -- Retain authenticated voided-order evidence, including earlier billing cycles.
 CREATE FUNCTION app_private.remember_play_void(p_token text,p_order text)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+DECLARE pur app_private.play_purchases%ROWTYPE;
 BEGIN
  IF p_order IS NULL OR length(p_order) NOT BETWEEN 1 AND 200 THEN
    RAISE EXCEPTION 'Invalid voided order' USING ERRCODE='22023';
  END IF;
+ SELECT * INTO pur FROM app_private.play_purchases WHERE purchase_token=p_token;
+ IF NOT FOUND THEN RETURN false; END IF;
+ PERFORM 1 FROM organizations WHERE id=pur.organization_id FOR UPDATE;
+ SELECT * INTO pur FROM app_private.play_purchases WHERE purchase_token=p_token FOR UPDATE;
  INSERT INTO app_private.play_voided_orders(purchase_token,order_id) VALUES(p_token,p_order)
  ON CONFLICT DO NOTHING;
- RETURN FOUND;
-END $$;
+ -- Exact authenticated void of the latest known paid order ends its grant even
+ -- if the Developer API is temporarily unavailable. Earlier cycles never do.
+ IF pur.latest_order_id=p_order AND pur.state<>'replaced' THEN
+   UPDATE entitlement_grants SET revoked_at=clock_timestamp()
+   WHERE id=pur.active_grant_id AND revoked_at IS NULL;
+   UPDATE app_private.play_purchases SET state='revoked',active_grant_id=NULL,
+     updated_at=clock_timestamp() WHERE purchase_token=p_token;
+ END IF;
+ RETURN true;
+END $;
 REVOKE ALL ON FUNCTION app_private.remember_play_void(text,text) FROM PUBLIC,menuminute_app,menuminute_worker;
 GRANT EXECUTE ON FUNCTION app_private.remember_play_void(text,text) TO menuminute_billing;
+
+-- Recover a same-product related subscription only when Google supplies its
+-- predecessor token and that token has an already verified ledger owner.
+-- No guess from email, device or caller; no unrelated checkout hold is released.
+CREATE FUNCTION app_private.recover_related_play_purchase(p_token text,p_previous text,p_product text,p_expected_org text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE prev app_private.play_purchases%ROWTYPE; found_purchase app_private.play_purchases%ROWTYPE;
+BEGIN
+ IF p_token=p_previous OR length(p_token) NOT BETWEEN 16 AND 4096
+ OR p_product NOT IN ('ordering','kitchen_pro') THEN RETURN NULL; END IF;
+ SELECT * INTO prev FROM app_private.play_purchases WHERE purchase_token=p_previous
+ AND product_key=p_product AND last_verified_at IS NOT NULL
+ AND (p_expected_org IS NULL OR organization_id=p_expected_org);
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ PERFORM 1 FROM organizations WHERE id=prev.organization_id AND is_active FOR UPDATE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ INSERT INTO app_private.play_purchases(purchase_token,organization_id,product_key,created_by)
+ VALUES(p_token,prev.organization_id,prev.product_key,prev.created_by)
+ ON CONFLICT(purchase_token) DO NOTHING;
+ SELECT * INTO found_purchase FROM app_private.play_purchases WHERE purchase_token=p_token;
+ IF found_purchase.organization_id<>prev.organization_id OR found_purchase.product_key<>p_product
+ THEN RAISE EXCEPTION 'Purchase already bound' USING ERRCODE='42501'; END IF;
+ RETURN jsonb_build_object('organizationId',found_purchase.organization_id,'product',found_purchase.product_key,'state',found_purchase.state);
+END $$;
+REVOKE ALL ON FUNCTION app_private.recover_related_play_purchase(text,text,text,text) FROM PUBLIC,menuminute_app,menuminute_worker;
+GRANT EXECUTE ON FUNCTION app_private.recover_related_play_purchase(text,text,text,text) TO menuminute_billing;

@@ -16,3 +16,9 @@ Inspect both providers, organization and exact order; check whether a legitimate
 ## Acceptance
 
 Test delayed cancelled attempt A arriving after B, app death before callback, concurrent restore/RTDN, refund followed by stale active response, later valid renewal, wrong organization, pending cancellation without expiry and cross-provider checkout race. Record license-tester evidence. Scheduled sweep must run with restricted billing credentials; verify timer health and alert on recurring failures. Never log raw tokens or credentials.
+
+## Plan replacement and legacy web checkout
+
+New Play Ordering-to-Kitchen purchases are blocked while a Play subscription is live; the old implementation opened a second full-price subscription before cancelling renewal. Do not re-enable until a real Google Play replacement/proration flow has been validated. Existing verified purchases are still reconciled. An unresolved Razorpay creation also blocks further checkout on either provider, even after the old two-minute window. Inspect the provider dashboard and reconcile the original reservation; do not create another subscription on an ambiguous network failure.
+
+Out-of-app re-subscription can recover via a known verified same-product predecessor token when the provider supplies no explicit new account/profile identifiers. A conflicting or unknown identifier is not guessed. Pull-based Voided Purchases backfill remains an operational release gate; RTDN and known-token sweep alone cannot guarantee discovery of every missed refund.

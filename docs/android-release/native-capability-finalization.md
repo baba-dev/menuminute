@@ -54,3 +54,5 @@ A unified native printer selector and serialized transfer manager now provide Cl
 - Per-token PostgreSQL session advisory locks serialize provider reads and writes; direct/session connections required, not transaction pooling. Only the restricted billing role can bind verified tokens.
 - Authenticated voided order IDs survive restore/sweep and cannot re-grant the same refunded order. Conflicting purchases require operator review.
 - Final CI and actual provider testing remain mandatory. No production changes.
+
+- Additional release safety: no overlapping full-price Play upgrades; existing verified upgrades remain recoverable. Unknown Razorpay creation outcomes do not expire into another checkout. Same-product related tokens can recover from a verified predecessor when explicit new attribution is absent. Exact latest-order void evidence revokes access even if the following provider read fails. See [commerce incident runbook](play-commerce-incident-runbook.md).
