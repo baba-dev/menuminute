@@ -834,6 +834,133 @@ describe("tiffin_book — capacity", () => {
   });
 });
 
+describe("tiffin_book — lock order and the clock under the lock", () => {
+  type Client = import("pg").PoolClient;
+  /** Two real, separate connections: one owner (helper) and one for the booking. */
+  async function withClients(
+    work: (helper: Client, booker: Client, bookerPid: number) => Promise<void>,
+    bookerUrl = process.env["DATABASE_URL"]
+  ) {
+    const hp = new Pool({ connectionString: process.env["MIGRATION_DATABASE_URL"], max: 1 });
+    const bp = new Pool({ connectionString: bookerUrl, max: 1 });
+    const helper = await hp.connect();
+    const booker = await bp.connect();
+    try {
+      const pid = (await booker.query<{ pid: number }>("select pg_backend_pid() pid")).rows[0]!.pid;
+      await work(helper, booker, pid);
+    } finally {
+      await helper.query("rollback").catch(() => undefined);
+      await booker.query("rollback").catch(() => undefined);
+      helper.release();
+      booker.release();
+      await hp.end();
+      await bp.end();
+    }
+  }
+  /** Polls pg_locks (visible to every role) until `pid` waits on an ungranted lock; bounded. */
+  async function waitUntilBlocked(observer: Client, pid: number) {
+    for (let i = 0; i < 500; i++) {
+      const r = await observer.query("select 1 from pg_locks where pid=$1 and not granted", [pid]);
+      if (r.rowCount) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error(`backend ${pid} never blocked`);
+  }
+  const settle = async (p: Promise<unknown>) => {
+    try {
+      return { ok: true as const, value: await p };
+    } catch (e) {
+      const err = e as Pg;
+      return { ok: false as const, code: err.code, message: err.message };
+    }
+  };
+
+  it("takes the order counter before the sales-tax lock, like guest orders and POS (no 40P01)", async () => {
+    // A same-day booking: choose a zone whose local hour is before 23:00 and a 23:58 slot.
+    let timezone = "Asia/Kolkata";
+    const hour = Number(
+      (
+        await sql<{ h: string }>("select extract(hour from clock_timestamp() at time zone $1) h", [
+          timezone,
+        ])
+      )[0]!.h
+    );
+    if (hour >= 23) timezone = "America/New_York";
+    const o = await seed({ timezone, slot: { start: 1438, end: 1440, cutoff: 0 } });
+    const today = await localToday(timezone);
+    await withClients(async (helper, booker, pid) => {
+      // A guest order / POS sale holds today's counter row (next_order_number) ...
+      await helper.query("begin");
+      await helper.query("select app_private.next_order_number($1,$2::date)", [o.outletId, today]);
+      // ... while the booking for today runs and must queue on that row.
+      const booking = settle(
+        booker.query("select app_private.tiffin_book($1,$2::jsonb) b", [
+          o.token,
+          payload(o, today, {
+            lines: [{ comboId: o.snack, quantity: 1 }],
+            quotedTotalMinor: "8000",
+          }),
+        ])
+      );
+      await waitUntilBlocked(helper, pid);
+      // ... and only then reaches the sales-tax commit (a missing order: the lock is what matters).
+      const guest = await settle(
+        helper.query(
+          "select app_private.commit_order_sales_tax($1,'no-such-order',NULL,NULL,NULL)",
+          [o.outletId]
+        )
+      );
+      await helper.query("rollback");
+      const booked = await booking;
+      expect(guest).toEqual({
+        ok: false,
+        code: "42501",
+        message: "Order unavailable for tax quote",
+      });
+      expect(booked).toMatchObject({ ok: true });
+    });
+    expect(await rowsFor(o.outletId)).toEqual({ orders: 1, bookings: 1, outbox: 1 });
+  });
+
+  it("evaluates the cutoff after waiting for the slot-day lock", async () => {
+    const o = await seed({ slot: { start: 720, end: 840, cutoff: 120 } });
+    const date = addDays(await localToday(o.timezone), 5);
+    const cutoff = (
+      await sql<{ c: string }>(
+        "select to_char(((($1::date)::timestamp+interval '10 hours') at time zone $2) at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') c",
+        [date, o.timezone]
+      )
+    )[0]!.c;
+    // The injected clock starts 2 seconds before the cutoff; real time passes while it waits.
+    const now = new Date(new Date(cutoff).getTime() - 2000).toISOString();
+    await withClients(async (helper, booker, pid) => {
+      await helper.query("begin");
+      await helper.query(
+        "select pg_advisory_xact_lock(hashtextextended('tiffin-slot:'||$1||':'||$2,0))",
+        [o.lunch, date]
+      );
+      const started = Date.now();
+      const booking = settle(
+        booker.query("select app_private.tiffin_book_at($1,$2::jsonb,$3::timestamptz) b", [
+          o.token,
+          payload(o, date),
+          now,
+        ])
+      );
+      await waitUntilBlocked(helper, pid);
+      // Bounded wait for the cutoff to pass in real time (relative to the injected start).
+      while (Date.now() - started < 2300) await new Promise((r) => setTimeout(r, 50));
+      await helper.query("commit");
+      expect(await booking).toEqual({
+        ok: false,
+        code: "22023",
+        message: "Booking for this meal has closed",
+      });
+    }, process.env["MIGRATION_DATABASE_URL"]);
+    expect(await rowsFor(o.outletId)).toEqual({ orders: 0, bookings: 0, outbox: 0 });
+  });
+});
+
 describe("tiffin_book — sales tax and entitlements fail closed", () => {
   it("refuses an outlet with live sales tax and creates nothing", async () => {
     const o = await seed();
@@ -1068,11 +1195,15 @@ describe("tiffin_bookings privileges and function security", () => {
       acl: string[];
     }>(
       `select p.oid::regprocedure::text sig,pg_get_userbyid(p.proowner) owner,p.prosecdef,p.proconfig,
-         (select array_agg(a::text order by a::text) from unnest(p.proacl) a) acl
+         (select array_agg(a::text) from unnest(p.proacl) a) acl
        from pg_proc p where p.oid in ('app_private.tiffin_book(text,jsonb)'::regprocedure,
          'app_private.tiffin_book_at(text,jsonb,timestamptz)'::regprocedure,
-         'app_private.orders_delivery_tiffin_booking_only()'::regprocedure) order by 1`
+         'app_private.orders_delivery_tiffin_booking_only()'::regprocedure)`
     );
+    // Collation-independent: sort rows and ACL entries in JS (code-point order), never via SQL ORDER BY.
+    const byCodePoint = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+    rows.sort((x, y) => byCodePoint(x.sig, y.sig));
+    for (const row of rows) row.acl.sort(byCodePoint);
     const owner = rows[0]!.owner;
     const path = ["search_path=pg_catalog, public, pg_temp"];
     expect(rows).toEqual([
@@ -1088,7 +1219,7 @@ describe("tiffin_bookings privileges and function security", () => {
         owner,
         prosecdef: true,
         proconfig: path,
-        acl: [`${owner}=X/${owner}`, `menuminute_app=X/${owner}`].sort(),
+        acl: [`${owner}=X/${owner}`, `menuminute_app=X/${owner}`].sort(byCodePoint),
       },
       {
         sig: "app_private.tiffin_book_at(text,jsonb,timestamp with time zone)",
@@ -1102,6 +1233,7 @@ describe("tiffin_bookings privileges and function security", () => {
     expect(src).not.toMatch(/\bEXECUTE\s+(format|'|\$|[a-z_]+\s*;)/i);
     expect(src).toMatch(/-- Rollback:/);
     expect(src).toMatch(/-- Lock order/);
+    expect(src).toMatch(/^SET LOCAL lock_timeout = '3s';$/m);
   });
 
   it("is applied once: a second migrateDatabase leaves the ledger equal to the journal", async () => {

@@ -37,7 +37,7 @@
 --   limit reached', otherwise 42501 'Online ordering is not enabled for this outlet'). Bookings carry a
 --   tracking token, so orders_trusted_intake_source classifies them 'guest_menu' and they count toward
 --   the free allowance like guest orders.
--- * Sales tax: under the 0107 'outlet-sales-tax:'||outlet lock, a policy with apply_to_orders AND
+-- * Sales tax: just before the orders INSERT, under the 0107 'outlet-sales-tax:'||outlet lock, a policy with apply_to_orders AND
 --   status='configured' refuses with 22023 'Online booking is unavailable while sales tax is enabled for
 --   this outlet' (fail closed). Otherwise the zero-tax snapshot is committed through
 --   app_private.commit_order_sales_tax exactly as guest orders do.
@@ -56,15 +56,26 @@
 --   quotedTotalMinor: mismatch => 40001 'The menu changed; please review your booking'.
 -- Lock order (consistent with manage_organization and tiffin_combo_save, never the reverse):
 --   organizations FOR KEY SHARE -> restaurants FOR SHARE -> advisory outlet:key (idempotency) ->
---   advisory free-intake:outlet (Free outlets only) -> advisory outlet-sales-tax:outlet ->
---   advisory tiffin-slot:slot:date -> tiffin_slots FOR SHARE -> tiffin_combos FOR SHARE (ascending id)
---   -> orders/order_items/outbox/tiffin_bookings inserts (commit_order_sales_tax re-takes the held
---   sales-tax lock and the new order row only).
+--   advisory free-intake:outlet (Free outlets only) -> advisory tiffin-slot:slot:date ->
+--   tiffin_slots FOR SHARE -> tiffin_combos FOR SHARE (ascending id) -> app_private.order_counters row
+--   (next_order_number) -> advisory outlet-sales-tax:outlet -> orders/order_items/outbox/tiffin_bookings
+--   inserts (commit_order_sales_tax re-takes the held sales-tax lock and the new order row only).
+--   The counter row is taken BEFORE the sales-tax lock, exactly as submit_guest_order and the POS do
+--   (next_order_number, then commit_order_sales_tax), so a same-day booking cannot deadlock with them;
+--   the outlet-wide sales-tax lock is held only from just before the orders INSERT until commit.
+-- Clock: the cutoff and the booking window use the clock as of after the slot-day lock wait
+--   (p_now + time spent waiting), and the cutoff is checked again right before the orders INSERT, so a
+--   booking that queued before the cutoff cannot commit after it. Clock injection (p_now) still works.
+-- lock_timeout: the FK to orders and the trigger on orders take SHARE ROW EXCLUSIVE on the hot orders
+--   table; SET LOCAL lock_timeout='3s' (transaction-scoped, the runner applies one transaction per file)
+--   makes the migration fail cleanly and retryably instead of queueing every order write behind it.
 -- Rollback: DROP TRIGGER orders_delivery_tiffin_booking_only ON orders; DROP FUNCTION
 -- app_private.tiffin_book(text,jsonb), app_private.tiffin_book_at(text,jsonb,timestamptz),
 -- app_private.orders_delivery_tiffin_booking_only(); DROP TABLE tiffin_bookings; ALTER TABLE tiffin_areas
 -- DROP CONSTRAINT tiffin_areas_org_outlet_id_key. Booking orders stay ordinary orders; no data needs
 -- restoring (dropping tiffin_bookings discards only the slot link and delivery address).
+
+SET LOCAL lock_timeout = '3s';
 
 ALTER TABLE tiffin_areas ADD CONSTRAINT tiffin_areas_org_outlet_id_key UNIQUE (organization_id,outlet_id,id);
 
@@ -131,6 +142,7 @@ DECLARE
  v_line jsonb; v_addons text[]; v_qty bigint; v_unit bigint; v_line_total bigint; v_sum bigint:=0;
  v_meals bigint:=0; v_used bigint; v_options jsonb; v_addon_sum bigint; v_found integer; v_summary text;
  v_id text; v_tracking text; v_number integer; v_booking text; v_lines jsonb:='[]'::jsonb; v_cid text;
+ v_entry timestamptz:=clock_timestamp(); v_now timestamptz;
 BEGIN
  -- ── 1. Input (no table access) ──
  IF p_now IS NULL OR p_token IS NULL OR length(p_token) NOT BETWEEN 1 AND 128 THEN
@@ -238,30 +250,23 @@ BEGIN
  IF NOT (v_mode=ANY(r.fulfillment_modes)) THEN
   RAISE EXCEPTION 'Unsupported fulfillment mode' USING ERRCODE='22023'; END IF;
 
- -- ── 5. Live sales tax: fail closed (0107 lock namespace) ──
- PERFORM pg_advisory_xact_lock(hashtextextended('outlet-sales-tax:'||r.id,0));
- SELECT * INTO pol FROM app_private.outlet_sales_tax_policies
- WHERE outlet_id=r.id AND organization_id=r.organization_id;
- IF FOUND AND pol.apply_to_orders AND pol.status='configured' THEN
-  RAISE EXCEPTION 'Online booking is unavailable while sales tax is enabled for this outlet' USING ERRCODE='22023';
- END IF;
-
- -- ── 6. Slot, window, cutoff (outlet-local, DST-correct instants) ──
- v_today:=(p_now AT TIME ZONE r.timezone)::date;
- IF v_date<v_today OR v_date>v_today+366 THEN
-  RAISE EXCEPTION 'Booking date is outside the booking window' USING ERRCODE='22023'; END IF;
+ -- ── 5. Slot, window, cutoff (outlet-local, DST-correct instants; clock read after the lock wait) ──
  SELECT * INTO s FROM tiffin_slots WHERE organization_id=r.organization_id AND outlet_id=r.id AND kind=v_kind;
  IF NOT FOUND THEN RAISE EXCEPTION 'This meal is not available' USING ERRCODE='22023'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('tiffin-slot:'||s.id||':'||v_date::text,0));
+ v_now:=p_now+(clock_timestamp()-v_entry);
+ v_today:=(v_now AT TIME ZONE r.timezone)::date;
+ IF v_date<v_today OR v_date>v_today+366 THEN
+  RAISE EXCEPTION 'Booking date is outside the booking window' USING ERRCODE='22023'; END IF;
  SELECT * INTO s FROM tiffin_slots WHERE organization_id=r.organization_id AND outlet_id=r.id AND id=s.id
   AND enabled FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'This meal is not available' USING ERRCODE='22023'; END IF;
  v_start:=(v_date::timestamp+make_interval(mins=>s.start_minute)) AT TIME ZONE r.timezone;
  v_end:=(v_date::timestamp+make_interval(mins=>s.end_minute)) AT TIME ZONE r.timezone;
  v_cutoff:=v_start-make_interval(mins=>s.cutoff_minutes_before);
- IF p_now>=v_cutoff THEN RAISE EXCEPTION 'Booking for this meal has closed' USING ERRCODE='22023'; END IF;
+ IF v_now>=v_cutoff THEN RAISE EXCEPTION 'Booking for this meal has closed' USING ERRCODE='22023'; END IF;
 
- -- ── 7. Offer (0117 rule) and live combos, locked in ascending id order ──
+ -- ── 6. Offer (0117 rule) and live combos, locked in ascending id order ──
  v_offered:=ARRAY(SELECT jsonb_array_elements_text(
   app_private.tiffin_public_slot_day(r.organization_id,r.id,s.id,v_date)->'comboIds'));
  v_combo_ids:=ARRAY(SELECT DISTINCT x->>'comboId' FROM jsonb_array_elements(p_payload->'lines') x ORDER BY 1);
@@ -273,7 +278,7 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'A selected meal is not offered for this date' USING ERRCODE='22023'; END IF;
  END LOOP;
 
- -- ── 8. Re-price with checked arithmetic ──
+ -- ── 7. Re-price with checked arithmetic ──
  FOR v_line IN SELECT x FROM jsonb_array_elements(p_payload->'lines') WITH ORDINALITY t(x,o) ORDER BY o LOOP
   SELECT * INTO cb FROM tiffin_combos
   WHERE organization_id=r.organization_id AND outlet_id=r.id AND id=v_line->>'comboId';
@@ -302,7 +307,7 @@ BEGIN
  IF v_sum<>v_quoted THEN
   RAISE EXCEPTION 'The menu changed; please review your booking' USING ERRCODE='40001'; END IF;
 
- -- ── 9. Capacity (meals, live orders only) under the slot-day lock ──
+ -- ── 8. Capacity (meals, live orders only) under the slot-day lock ──
  IF s.capacity IS NOT NULL THEN
   SELECT COALESCE(sum(bk.meals),0) INTO v_used
   FROM tiffin_bookings bk JOIN orders o ON o.restaurant_id=bk.outlet_id AND o.id=bk.order_id
@@ -311,15 +316,26 @@ BEGIN
   IF v_used+v_meals>s.capacity THEN RAISE EXCEPTION 'This meal is sold out' USING ERRCODE='22023'; END IF;
  END IF;
 
- -- ── 10. Delivery area: same organization and outlet ──
+ -- ── 9. Delivery area: same organization and outlet ──
  IF v_mode='delivery' THEN
   PERFORM 1 FROM tiffin_areas WHERE organization_id=r.organization_id AND outlet_id=r.id AND id=v_area;
   IF NOT FOUND THEN RAISE EXCEPTION 'Delivery area unavailable' USING ERRCODE='22023'; END IF;
  END IF;
 
- -- ── 11. Write the order, items, event, outbox, booking and zero-tax snapshot atomically ──
+ -- ── 10. Write the order, items, event, outbox, booking and zero-tax snapshot atomically ──
  v_id:='ord-'||gen_random_uuid()::text; v_tracking:='trk-'||gen_random_uuid()::text;
+ -- Counter row first, then the outlet-wide sales-tax lock: the same order as guest orders and the POS.
  v_number:=app_private.next_order_number(r.id,v_date);
+ -- Live sales tax: fail closed (0107 lock namespace). Raising rolls back the counter increment too.
+ PERFORM pg_advisory_xact_lock(hashtextextended('outlet-sales-tax:'||r.id,0));
+ SELECT * INTO pol FROM app_private.outlet_sales_tax_policies
+ WHERE outlet_id=r.id AND organization_id=r.organization_id;
+ IF FOUND AND pol.apply_to_orders AND pol.status='configured' THEN
+  RAISE EXCEPTION 'Online booking is unavailable while sales tax is enabled for this outlet' USING ERRCODE='22023';
+ END IF;
+ -- Re-check the cutoff after the last lock wait.
+ IF p_now+(clock_timestamp()-v_entry)>=v_cutoff THEN
+  RAISE EXCEPTION 'Booking for this meal has closed' USING ERRCODE='22023'; END IF;
  PERFORM set_config('app.tiffin_booking','on:'||v_id,true);
  INSERT INTO orders(id,restaurant_id,table_id,customer_name,customer_phone,fulfillment_mode,requested_fulfillment_at,
   status,payment_status,currency,subtotal_minor,tax_minor,total_minor,subtotal_paise,tax_paise,total_paise,
