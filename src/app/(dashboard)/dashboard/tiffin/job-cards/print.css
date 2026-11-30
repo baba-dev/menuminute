@@ -1,0 +1,44 @@
+/* Job card print sheet: black on white, no workspace chrome (same visibility technique as the QR studio). */
+.tiffin-print-btn {
+  cursor: pointer;
+}
+@media print {
+  body:has(.tiffin-sheet) * {
+    visibility: hidden !important;
+  }
+  body:has(.tiffin-sheet) .tiffin-sheet,
+  body:has(.tiffin-sheet) .tiffin-sheet * {
+    visibility: visible !important;
+  }
+  .tiffin-sheet {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    margin: 0;
+    padding: 12mm;
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 11pt;
+  }
+  .tiffin-sheet * {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #000 !important;
+  }
+  .tiffin-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .tiffin-sheet th,
+  .tiffin-sheet td {
+    border: 1px solid #000;
+    padding: 4pt 6pt;
+    text-align: left;
+  }
+  .tiffin-sheet tr {
+    break-inside: avoid;
+  }
+  .tiffin-noprint {
+    display: none !important;
+  }
+}

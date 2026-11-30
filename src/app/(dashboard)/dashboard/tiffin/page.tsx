@@ -34,6 +34,14 @@ export default async function TiffinPage() {
           <h2>Weekly menu</h2>
           <p>Choose the combos for each weekday and close or change specific dates.</p>
         </Link>
+        <Link href="/dashboard/tiffin/job-cards" className="tiffin-card">
+          <h2>Job cards</h2>
+          <p>See what to prepare, pack and deliver for each day and meal.</p>
+        </Link>
+        <Link href="/dashboard/tiffin/areas" className="tiffin-card">
+          <h2>Delivery areas</h2>
+          <p>Set the areas you deliver to so guests can book delivery.</p>
+        </Link>
       </div>
     </main>
   );

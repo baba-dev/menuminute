@@ -161,6 +161,10 @@ const SAFE_22023 = new Set([
   "Invalid week menu",
   "Slot not configured",
   "Invalid override",
+  "Invalid area",
+  "Area not allowed",
+  "Area already exists",
+  "Area limit reached",
 ]);
 
 /**
@@ -317,6 +321,49 @@ export async function clearOverride(
 ): Promise<TiffinOverrideCleared> {
   requireFlag();
   return command(actor, outletId, "override", parseAuthoring(overrideClearSchema, raw));
+}
+
+// ── Delivery areas ────────────────────────────────────────────────────────────────────────────────
+
+export type TiffinArea = { id: string; name: string };
+
+const areaSaveSchema = z
+  .object({ id: z.string().min(1).max(64).optional(), name: z.string().trim().min(1).max(60) })
+  .strict();
+const areaDeleteSchema = z.object({ id: z.string().min(1).max(64) }).strict();
+
+export async function listAreas(actor: Actor, outletId: string): Promise<TiffinArea[]> {
+  requireFlag();
+  return run<TiffinArea[]>(
+    actor,
+    outletId,
+    "menu.read",
+    sql`select app_private.tiffin_area_list(${outletId}) as r`
+  );
+}
+
+/** Adds (no id) or renames (id) a delivery area; names are unique per outlet, at most 50 areas. */
+export async function saveArea(actor: Actor, outletId: string, raw: unknown): Promise<TiffinArea> {
+  requireFlag();
+  const body = JSON.stringify(parseAuthoring(areaSaveSchema, raw));
+  return run<TiffinArea>(
+    actor,
+    outletId,
+    "menu.write",
+    sql`select app_private.tiffin_area_save(${outletId},${body}::jsonb) as r`
+  );
+}
+
+/** Removes an area; existing bookings keep their address and show under "No area". */
+export async function deleteArea(actor: Actor, outletId: string, raw: unknown) {
+  requireFlag();
+  const { id } = parseAuthoring(areaDeleteSchema, raw);
+  return run<{ id: string; deleted: true }>(
+    actor,
+    outletId,
+    "menu.write",
+    sql`select app_private.tiffin_area_delete(${outletId},${id}) as r`
+  );
 }
 
 // ── Public ────────────────────────────────────────────────────────────────────────────────────────
