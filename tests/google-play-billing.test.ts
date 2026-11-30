@@ -360,7 +360,9 @@ describe("Google Play RTDN webhook route", () => {
       .mockResolvedValueOnce({ found: { organizationId: "org", product: "ordering" } })
       .mockResolvedValue({ result: { state: "active", entitled: true } });
     expect((await POST(request(subNote()))).status).toBe(200);
-    const recover = m.query.mock.calls.find((call) => String(call[0]).includes("recover_play_purchase"));
+    const recover = m.query.mock.calls.find((call) =>
+      String(call[0]).includes("recover_play_purchase")
+    );
     expect(recover?.[1]).toEqual([
       PT,
       recoveryBinding,

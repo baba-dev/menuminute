@@ -99,6 +99,8 @@ const envSchema = z
     // Explicit global mode (all outlets). Needs the master switch; never implied by it.
     PWA_OPERATIONAL_ALL_OUTLETS: strictBoolean.default(false),
     // H: opt-in push is independent of the guest offline and POS/Kitchen flags.
+    ANDROID_PUSH_ENABLED: strictBoolean.default(false),
+    ANDROID_PUSH_OUTLET_IDS: rolloutOutletIds,
     PWA_PUSH_ENABLED: strictBoolean.default(false),
     PWA_PUSH_OUTLET_IDS: rolloutOutletIds,
     PWA_PUSH_ALL_OUTLETS: strictBoolean.default(false),

@@ -1,0 +1,56 @@
+import type { Pool } from "pg";
+import { createFcmSender, parseFcmSettings } from "./fcm";
+
+type Lease = {
+  id: string;
+  installationId: string;
+  registrationToken: string;
+  lease: string;
+  kind: "order.created" | "kitchen.changed";
+};
+
+/** Optional lane; never blocks canonical order processing or the existing VAPID worker. */
+export function startAndroidPushDispatcher(pool: Pool) {
+  const settings = parseFcmSettings(process.env);
+  if (!settings) return { close: async () => {} };
+  const send = createFcmSender(settings);
+  let stopping = false;
+  let pending: Promise<void> | undefined;
+  let nextPrune = 0;
+  const tick = () => {
+    if (stopping || pending) return;
+    pending = (async () => {
+      for (let i = 0; i < 3 && !stopping; i++) {
+        const claimed = await pool.query<{ data: Lease | null }>(
+          "select app_private.android_push_claim($1::text[]) as data",
+          [settings.outletIds]
+        );
+        const job = claimed.rows[0]?.data;
+        if (!job) break;
+        const outcome = await send(job.registrationToken, job.installationId, job.kind, job.id);
+        await pool.query("select app_private.android_push_finish($1,$2,$3)", [
+          job.id,
+          job.lease,
+          outcome,
+        ]);
+      }
+      if (Date.now() >= nextPrune) {
+        await pool.query("select app_private.android_push_prune()");
+        nextPrune = Date.now() + 6 * 60 * 60 * 1000;
+      }
+    })()
+      .catch(() => console.error("[android-push] Delivery lane unavailable; retrying safely"))
+      .finally(() => {
+        pending = undefined;
+      });
+  };
+  const timer = setInterval(tick, 4000);
+  tick();
+  return {
+    async close() {
+      stopping = true;
+      clearInterval(timer);
+      await pending;
+    },
+  };
+}

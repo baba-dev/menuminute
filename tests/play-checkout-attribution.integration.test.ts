@@ -36,7 +36,9 @@ describe("durable Play checkout attribution", () => {
     expect(await recover(null)).toMatchObject({ organizationId: a.outlet.organizationId });
     await expect(
       withActor(a.actor, (tx) =>
-        tx.execute(sql`SELECT app_private.recover_play_purchase(${token},${binding},'ordering','menuminute_ordering','monthly',null)`)
+        tx.execute(
+          sql`SELECT app_private.recover_play_purchase(${token},${binding},'ordering','menuminute_ordering','monthly',null)`
+        )
       )
     ).rejects.toThrow();
   });

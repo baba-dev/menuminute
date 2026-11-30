@@ -53,7 +53,9 @@ describe("Android native push database foundation", () => {
       await pool.query("delete from sessions where id=$1", [sessionId]);
       expect(
         (
-          await pool.query("select id from app_private.android_installations where id=$1", [install])
+          await pool.query("select id from app_private.android_installations where id=$1", [
+            install,
+          ])
         ).rowCount
       ).toBe(0);
     });

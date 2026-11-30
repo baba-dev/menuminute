@@ -124,7 +124,7 @@ BEGIN
  RAISE EXCEPTION 'Invalid push rollout' USING ERRCODE='22023'; END IF;
  UPDATE app_private.android_push_deliveries SET status='expired',processed_at=now(),lease_token=null,lease_until=null
  WHERE status='pending' AND created_at<now()-interval '10 minutes';
- SELECT d.id,i.registration_token,d.kind INTO chosen
+ SELECT d.id,i.registration_token,i.id AS installation_id,d.kind INTO chosen
  FROM app_private.android_push_deliveries d
  JOIN app_private.android_push_subscriptions s ON s.id=d.subscription_id AND s.enabled AND s.outlet_id=d.outlet_id
  JOIN app_private.android_installations i ON i.id=s.installation_id
@@ -159,7 +159,7 @@ BEGIN
  IF NOT FOUND THEN RETURN NULL; END IF;
  UPDATE app_private.android_push_deliveries SET attempts=attempts+1,lease_token=lease,
  lease_until=now()+interval '30 seconds' WHERE id=chosen.id;
- RETURN jsonb_build_object('id',chosen.id,'registrationToken',chosen.registration_token,'lease',lease,'kind',chosen.kind);
+ RETURN jsonb_build_object('id',chosen.id,'registrationToken',chosen.registration_token,'installationId',chosen.installation_id,'lease',lease,'kind',chosen.kind);
 END $$;
 REVOKE ALL ON FUNCTION app_private.android_push_claim(text[]) FROM PUBLIC,menuminute_app,menuminute_billing;
 GRANT EXECUTE ON FUNCTION app_private.android_push_claim(text[]) TO menuminute_worker;
@@ -198,3 +198,36 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION app_private.android_push_prune() FROM PUBLIC,menuminute_app,menuminute_billing;
 GRANT EXECUTE ON FUNCTION app_private.android_push_prune() TO menuminute_worker;
+
+-- Owner/session-scoped preference inspection; never returns the provider token.
+CREATE FUNCTION app_private.android_push_status(p_outlet text,p_install text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF p_outlet IS DISTINCT FROM current_setting('app.outlet_id',true)
+ OR NOT app_private.can_outlet(p_outlet,'orders.read') THEN
+ RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
+ RETURN COALESCE((SELECT jsonb_build_object('newOrders',s.new_orders,
+ 'kitchenUpdates',s.kitchen_updates,'updatedAt',s.updated_at)
+ FROM app_private.android_push_subscriptions s
+ JOIN app_private.android_installations i ON i.id=s.installation_id
+ WHERE s.outlet_id=p_outlet AND s.enabled AND i.id=p_install
+ AND i.user_id=nullif(current_setting('app.actor_id',true),'')
+ AND i.session_id=nullif(current_setting('app.session_id',true),'')
+ ),'null'::jsonb);
+END $$;
+REVOKE ALL ON FUNCTION app_private.android_push_status(text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
+GRANT EXECUTE ON FUNCTION app_private.android_push_status(text,text) TO menuminute_app;
+
+CREATE FUNCTION app_private.android_push_unsubscribe(p_outlet text,p_install text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF p_outlet IS DISTINCT FROM current_setting('app.outlet_id',true)
+ OR NOT app_private.can_outlet(p_outlet,'orders.read') THEN
+ RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
+ DELETE FROM app_private.android_push_subscriptions s USING app_private.android_installations i
+ WHERE s.installation_id=i.id AND s.outlet_id=p_outlet AND i.id=p_install
+ AND i.user_id=nullif(current_setting('app.actor_id',true),'')
+ AND i.session_id=nullif(current_setting('app.session_id',true),'');
+END $$;
+REVOKE ALL ON FUNCTION app_private.android_push_unsubscribe(text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
+GRANT EXECUTE ON FUNCTION app_private.android_push_unsubscribe(text,text) TO menuminute_app;
