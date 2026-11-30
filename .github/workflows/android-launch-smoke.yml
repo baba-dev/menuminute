@@ -1,6 +1,13 @@
 name: Android WebView startup smoke (emulator)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - android/**
+      - scripts/android/**
+      - .github/workflows/android-release.yml
+      - .github/workflows/android-launch-smoke.yml
   pull_request:
     paths:
       - android/**
@@ -15,6 +22,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: android-webview-smoke-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   startup:

@@ -31,7 +31,7 @@ describe("Google Play upload bundle verification", () => {
     expect(releaseWorkflow).toContain('rm -f "$RUNNER_TEMP/upload.jks"');
     const artifacts = releaseWorkflow
       .split("      - name: Retain signed candidate")[1]!
-      .split("      - name: Remove temporary upload keystore")[0]!;
+      .split("      - name: Verify clean-install APK signature")[0]!;
     expect(artifacts).toContain("app-release.aab.sha256");
     expect(artifacts).not.toContain("upload.jks");
   });

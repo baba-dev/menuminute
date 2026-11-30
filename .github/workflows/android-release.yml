@@ -27,7 +27,7 @@ jobs:
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 25
     outputs:
       should_sign: ${{ steps.plan.outputs.should_sign }}
       source_sha: ${{ steps.plan.outputs.source_sha }}
@@ -89,10 +89,45 @@ jobs:
           fi
           RELEASE_CHANGED_PATHS="$RUNNER_TEMP/native-changes.txt" python3 scripts/android/release-plan.py
 
+      - name: Require both Android emulator lanes on this exact main SHA
+        if: steps.plan.outputs.should_sign == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.source.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Native changes start CI and smoke concurrently. Do not access signing secrets
+          # unless the same reviewed main SHA passed API 35 and API 36.
+          for attempt in $(seq 1 30); do
+            current_sha="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
+            test "$current_sha" = "$RELEASE_SHA" || { echo "::error::Superseded main SHA"; exit 1; }
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android-launch-smoke.yml/runs?head_sha=$RELEASE_SHA&branch=main&per_page=30")"
+            if jq -e --arg sha "$RELEASE_SHA" '
+              any(.workflow_runs[]; .head_sha == $sha and .head_branch == "main" and
+                  (.event == "push" or .event == "workflow_dispatch") and
+                  .status == "completed" and .conclusion == "success")
+            ' <<< "$runs" >/dev/null; then
+              echo "Both Android emulator lanes passed for $RELEASE_SHA"
+              exit 0
+            fi
+            if ! jq -e 'any(.workflow_runs[]; .event == "push" or .event == "workflow_dispatch")' <<< "$runs" >/dev/null; then
+              echo "::error::No main smoke run for this SHA; dispatch Android WebView startup smoke on main first"
+              exit 1
+            fi
+            if ! jq -e 'any(.workflow_runs[]; (.event == "push" or .event == "workflow_dispatch") and .status != "completed")' <<< "$runs" >/dev/null; then
+              echo "::error::No successful Android emulator run for this SHA"
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::Android smoke did not complete successfully within the release gate"
+          exit 1
+
   signed_aab:
     name: Sign and verify Play upload candidate
     needs: preflight
-    if: needs.preflight.outputs.should_sign == 'true'
+    if: needs.preflight.outputs.should_sign == 'true' && needs.preflight.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: android-play-internal
@@ -138,7 +173,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/upload.jks"
           test -s "$RUNNER_TEMP/upload.jks"
           keytool -list -keystore "$RUNNER_TEMP/upload.jks" -alias "$KEY_ALIAS" -storepass:env STORE_PASS > /dev/null
-      - name: Build signed versioned Android App Bundle
+      - name: Build signed versioned Android App Bundle and test APK
         working-directory: android
         env:
           MM_ANDROID_UPLOAD_STORE: ${{ runner.temp }}/upload.jks
@@ -147,7 +182,7 @@ jobs:
           MM_ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
           MM_ANDROID_VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
           MM_ANDROID_VERSION_NAME: ${{ needs.preflight.outputs.version_name }}
-        run: gradle --no-daemon --stacktrace :app:bundleRelease
+        run: gradle --no-daemon --stacktrace :app:bundleRelease :app:assembleRelease
       - name: Verify Java archive signature
         env:
           VERIFY_STORE_PASS: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
@@ -183,6 +218,33 @@ jobs:
             android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/bundle/release/app-release.aab.sha256
             android/app/build/outputs/bundle/release/android-release.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify clean-install APK signature, identity and version
+        env:
+          VERIFY_STORE_PASS: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          RELEASE_CODE: ${{ needs.preflight.outputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apk-cert.txt"
+          expected="$(keytool -exportcert -keystore "$RUNNER_TEMP/upload.jks" -alias "$KEY_ALIAS" -storepass:env VERIFY_STORE_PASS | sha256sum | cut -d' ' -f1)"
+          actual="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}' "$RUNNER_TEMP/apk-cert.txt")"
+          test "$actual" = "$expected" || { echo "::error::APK certificate mismatch"; exit 1; }
+          badging="$("$tools/aapt2" dump badging "$APK")"
+          grep -F "package: name='com.bababuilds.menuminute' versionCode='$RELEASE_CODE'" <<< "$badging" >/dev/null
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Retain separate upload-key signed test APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ needs.preflight.outputs.artifact_name }}-apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/app-release.apk.sha256
           if-no-files-found: error
           retention-days: 30
       - name: Remove temporary upload keystore
