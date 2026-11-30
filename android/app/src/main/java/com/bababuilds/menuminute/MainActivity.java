@@ -246,6 +246,11 @@ public final class MainActivity extends Activity {
                         };
                         switch (action) {
                             case "capabilities.get": respond.accept(NativeCapabilities.describe(this),null); break;
+                            case "print.settings": {
+                                if (!web.getUrl().startsWith(ORIGIN + "/dashboard/settings/device")) { respond.accept(null,"Open Device & App settings first"); break; }
+                                startActivity(new Intent(this, PrintBridgeActivity.class));
+                                respond.accept(true,null); break;
+                            }
                             case "push.status": respond.accept(push.status(),null); break;
                             case "push.register": push.register(true,respond); break;
                             case "push.refresh": push.register(false,respond); break;

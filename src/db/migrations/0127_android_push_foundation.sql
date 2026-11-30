@@ -237,7 +237,7 @@ BEGIN
  THEN RETURN true; END IF;
  DELETE FROM app_private.android_installations WHERE id=p_install;
  RETURN false;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION app_private.android_push_unsubscribe(text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
 GRANT EXECUTE ON FUNCTION app_private.android_push_unsubscribe(text,text) TO menuminute_app;
 

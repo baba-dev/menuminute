@@ -1,21 +1,33 @@
 package com.bababuilds.menuminute;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.PendingIntent;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanFilter;
+import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ParcelUuid;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -26,317 +38,390 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
-/**
- * Native receipt printing for Bluetooth Classic and USB printers, which a Trusted Web Activity cannot
- * reach. Launched by the web app with {@code menuminute-print://receipt?grant=...}. The activity
- * downloads ESC/POS bytes with the signed grant, lets the user pick a printer and prints only after an
- * explicit tap. It never prints automatically, holds no business logic and keeps no receipt data after it
- * closes.
- */
+/** Foreground-only, explicit print/scan interactions. No receipt bytes persisted or replayed. */
+@SuppressLint("MissingPermission")
 public class PrintBridgeActivity extends Activity {
-    private static final String PREFS = "print_bridge";
-    private static final String PREF_LAST = "last_printer";
-    private static final String ACTION_USB_PERMISSION = "com.bababuilds.menuminute.USB_PERMISSION";
-    private static final int REQUEST_BLUETOOTH = 41;
+    private static final int CONNECT_PERMISSION = 41, SCAN_PERMISSION = 42;
     private static final Pattern GRANT = Pattern.compile("^[A-Za-z0-9_-]{20,1900}\\.[A-Za-z0-9_-]{20,200}$");
-
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<PrinterOption> printers = new ArrayList<>();
-
+    private final Map<String, PrinterOption> discovered = new LinkedHashMap<>();
     private TextView status;
     private ProgressBar progress;
     private RadioGroup list;
-    private Button printButton;
-    private Button testButton;
-    private Button refreshButton;
-    private Button pairButton;
+    private Button printButton, testButton, refreshButton, pairButton, scanButton;
+    private String grant;
+    private long grantReceived;
+    private boolean busy, scanning, destroyed, foreground, receiverRegistered;
+    private BluetoothLeScanner scanner;
+    private ScanCallback scanCallback;
+    private String usbAction;
+    private PendingIntent usbRequest;
+    private UsbDevice pendingUsb;
+    private final Runnable scanTimeout = () -> stopScan(true);
+    private final Runnable usbTimeout = () -> {
+        clearUsbRequest();
+        if (!destroyed) setBusy(false, "USB permission timed out. Tap Print to try again.");
+    };
 
-    private byte[] receipt; // ESC/POS bytes downloaded for this launch; null until ready or for test prints only
-    private boolean busy;
-    private boolean receiptLoading;
-    private boolean usbReceiverRegistered;
-    private PrinterOption pendingUsbPrinter;
-    private byte[] pendingUsbData;
-
-    private final BroadcastReceiver usbPermissionReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (!ACTION_USB_PERMISSION.equals(intent.getAction())) return;
-            PrinterOption option = pendingUsbPrinter;
-            byte[] data = pendingUsbData;
-            pendingUsbPrinter = null;
-            pendingUsbData = null;
-            boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
-            if (option == null || data == null) return;
-            if (!granted) {
-                finishJob("USB access was declined. Tap Print to try again.", false);
-                return;
-            }
-            runPrint(option, data);
+    private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (usbAction == null || !usbAction.equals(intent.getAction()) || pendingUsb == null) return;
+            UsbDevice expected = pendingUsb;
+            UsbDevice returned = Build.VERSION.SDK_INT >= 33
+                ? intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice.class)
+                : intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+            UsbManager manager = UsbPrinter.manager(PrintBridgeActivity.this);
+            boolean allowed = returned != null && expected.equals(returned)
+                && intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                && manager != null && manager.hasPermission(expected);
+            clearUsbRequest();
+            // Permission callback never sends receipt bytes. Require a fresh operator tap.
+            setBusy(false, allowed ? "USB access allowed. Tap Print or Test print to continue."
+                : "USB access was not granted. Other printers remain available.");
         }
     };
 
-    @Override
-    protected void onCreate(android.os.Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    @Override protected void onCreate(android.os.Bundle saved) {
+        super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         buildUi();
-        handleLaunch(getIntent());
+        if (saved == null) handleLaunch(getIntent());
+        else setStatus("Printer screen restarted. Return to the receipt and prepare a new print.");
+        refreshPrinters();
     }
 
-    @Override
-    protected void onNewIntent(Intent intent) {
+    @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        setIntent(intent);
+        // An exported activity can receive a new intent while a transfer is active.
+        // Never replace an in-flight job or change its receipt.
+        if (busy || scanning) return;
         handleLaunch(intent);
     }
 
-    @Override
-    protected void onResume() {
+    @Override protected void onResume() {
         super.onResume();
-        refreshPrinters(); // picks up printers paired or plugged in while we were in Settings
+        foreground = true;
+        if (!busy && !scanning) refreshPrinters();
     }
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
+    @Override protected void onPause() {
+        foreground = false;
+        stopScan(false);
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        destroyed = true;
+        grant = null;
+        stopScan(false);
+        clearUsbRequest();
+        handler.removeCallbacksAndMessages(null);
         worker.shutdownNow();
-        if (usbReceiverRegistered) {
-            try {
-                unregisterReceiver(usbPermissionReceiver);
-            } catch (IllegalArgumentException ignored) {
-                // Already unregistered.
-            }
-            usbReceiverRegistered = false;
-        }
-        receipt = null;
+        super.onDestroy();
     }
-
-    // --- launch --------------------------------------------------------------------------------
 
     private void handleLaunch(Intent intent) {
-        receipt = null;
+        grant = null;
+        grantReceived = 0;
         Uri data = intent == null ? null : intent.getData();
-        String grant = data == null ? null : data.getQueryParameter("grant");
-        if (grant == null) {
-            // Opened without a receipt: still useful to verify a printer with a test page.
-            setStatus("Choose a printer and send a test page to check the connection.");
-            updateButtons();
-            return;
+        setIntent(new Intent(this, PrintBridgeActivity.class)); // no bearer grant in retained intent
+        if (data == null) {
+            setStatus("Choose a printer and send a test page. No restaurant receipt is loaded.");
+        } else if (!"menuminute-print".equals(data.getScheme()) || !"receipt".equals(data.getHost())) {
+            setStatus("Invalid printer request.");
+        } else {
+            String candidate = data.getQueryParameter("grant");
+            if (candidate != null && GRANT.matcher(candidate).matches()) {
+                grant = candidate;
+                grantReceived = SystemClock.elapsedRealtime();
+                setStatus("Choose a printer, then tap Print. Receipt access is checked at that moment.");
+            } else setStatus("Invalid or missing receipt grant. Return to the receipt and prepare again.");
         }
-        if (!GRANT.matcher(grant).matches()) {
-            setStatus("This print link is not valid. Go back and tap Print again.");
-            updateButtons();
-            return;
-        }
-        receiptLoading = true;
-        setBusy(true, "Preparing receipt…");
-        final String endpoint = getString(R.string.print_api_url);
-        worker.execute(() -> {
-            try {
-                final byte[] bytes = ReceiptDownloader.fetch(endpoint, grant);
-                runOnUiThread(() -> {
-                    receiptLoading = false;
-                    receipt = bytes;
-                    setBusy(false, "Receipt ready. Choose a printer, then tap Print.");
-                });
-            } catch (IOException e) {
-                runOnUiThread(() -> {
-                    receiptLoading = false;
-                    setBusy(false, e.getMessage() == null ? "Could not prepare the receipt." : e.getMessage());
-                });
-            }
-        });
+        list.clearCheck();
+        updateButtons();
     }
 
-    // --- printers ------------------------------------------------------------------------------
-
     private boolean bluetoothPermitted() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+        return Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+            == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean scanPermitted() {
+        return Build.VERSION.SDK_INT >= 31
+            ? bluetoothPermitted() && checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+            : checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestBluetooth() {
+        if (Build.VERSION.SDK_INT >= 31 && !bluetoothPermitted()) {
+            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, CONNECT_PERMISSION);
+        } else {
+            try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
+            catch (RuntimeException unavailable) { setStatus("Bluetooth settings are unavailable."); }
+        }
+    }
+
+    private void startScan() {
+        if (busy || scanning || !foreground) return;
+        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) {
+            setStatus("This Android device does not support Bluetooth LE.");
+            return;
+        }
+        if (!scanPermitted()) {
+            String[] permissions = Build.VERSION.SDK_INT >= 31
+                ? new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
+                : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+            requestPermissions(permissions, SCAN_PERMISSION);
+            return;
+        }
+        try {
+            BluetoothAdapter adapter = BluetoothPrinter.adapter(this);
+            scanner = adapter != null && adapter.isEnabled() ? adapter.getBluetoothLeScanner() : null;
+            if (scanner == null) { setStatus("Turn Bluetooth on before searching."); return; }
+            discovered.clear();
+            List<ScanFilter> filters = new ArrayList<>();
+            for (java.util.UUID service : PrinterProfiles.SERVICES)
+                filters.add(new ScanFilter.Builder().setServiceUuid(new ParcelUuid(service)).build());
+            scanning = true;
+            scanCallback = new ScanCallback() {
+                @Override public void onScanResult(int type, ScanResult result) {
+                    handler.post(() -> {
+                        if (!scanning || scanCallback != this || destroyed || !foreground || result == null
+                            || result.getDevice() == null || discovered.size() >= 32) return;
+                        try {
+                            String address = result.getDevice().getAddress();
+                            if (!BluetoothAdapter.checkBluetoothAddress(address)) return;
+                            String name = result.getScanRecord() == null ? null : result.getScanRecord().getDeviceName();
+                            if (name == null || name.trim().isEmpty()) name = "Nearby BLE printer";
+                            name = name.replaceAll("[\\p{Cntrl}]", "").trim();
+                            if (name.length() > 60) name = name.substring(0, 60);
+                            discovered.put(address, new PrinterOption(PrinterOption.BLE, address,
+                                name + " · BLE " + address.substring(address.length()-5), true));
+                        } catch (RuntimeException ignored) {}
+                    });
+                }
+                @Override public void onScanFailed(int error) {
+                    handler.post(() -> {
+                        if (scanCallback != this) return;
+                        stopScan(false);
+                        setStatus("BLE search failed. Check Bluetooth, permissions and printer advertising.");
+                    });
+                }
+            };
+            scanner.startScan(filters, new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scanCallback);
+            handler.postDelayed(scanTimeout, 8000);
+            setStatus("Searching for supported BLE printer services…");
+            updateButtons();
+        } catch (RuntimeException error) {
+            stopScan(false);
+            setStatus("Could not scan. Check Bluetooth and Android permissions.");
+        }
+    }
+
+    private void stopScan(boolean showResult) {
+        handler.removeCallbacks(scanTimeout);
+        boolean wasScanning = scanning;
+        scanning = false;
+        if (scanner != null && scanCallback != null) {
+            try { scanner.stopScan(scanCallback); } catch (RuntimeException ignored) {}
+        }
+        scanner = null;
+        scanCallback = null;
+        if (wasScanning && !destroyed) {
+            refreshPrinters();
+            if (showResult) setStatus(discovered.isEmpty()
+                ? "No supported advertised BLE services found. Pair the printer in Android settings if supported, or use USB/Classic."
+                : "Search complete. Select your printer and test the connection.");
+        }
     }
 
     private void refreshPrinters() {
-        printers.clear();
-        if (bluetoothPermitted()) {
-            printers.addAll(BluetoothPrinter.bonded(this));
-        } else {
-            requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, REQUEST_BLUETOOTH);
-        }
-        printers.addAll(UsbPrinter.attached(this));
-        Collections.sort(printers, (a, b) -> {
-            if (a.likelyPrinter != b.likelyPrinter) return a.likelyPrinter ? -1 : 1;
-            return a.label.compareToIgnoreCase(b.label);
-        });
-        renderPrinters();
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != REQUEST_BLUETOOTH) return;
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            refreshPrinters();
-        } else {
-            setStatus(getString(R.string.print_bluetooth_permission) + " USB printers still work.");
-        }
-    }
-
-    private void renderPrinters() {
-        String last = getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_LAST, "");
+        if (destroyed || busy || scanning) return;
         String selected = selectedKey();
+        Map<String, PrinterOption> options = new LinkedHashMap<>();
+        try {
+            if (bluetoothPermitted())
+                for (PrinterOption option : BluetoothPrinter.bonded(this)) options.put(option.key(), option);
+        } catch (RuntimeException ignored) {}
+        if (scanPermitted()) for (PrinterOption option : discovered.values()) options.put(option.key(), option);
+        try {
+            for (PrinterOption option : UsbPrinter.attached(this)) options.put(option.key(), option);
+        } catch (RuntimeException ignored) {}
+        printers.clear();
+        printers.addAll(options.values());
+        printers.sort((a,b) -> a.likelyPrinter != b.likelyPrinter ? (a.likelyPrinter ? -1 : 1)
+            : a.label.compareToIgnoreCase(b.label));
+        list.clearCheck();
         list.removeAllViews();
-        for (int i = 0; i < printers.size(); i++) {
-            PrinterOption option = printers.get(i);
+        for (PrinterOption option : printers) {
             RadioButton radio = new RadioButton(this);
             radio.setId(View.generateViewId());
             radio.setTag(option.key());
             radio.setText(option.label);
-            radio.setTextSize(16);
             radio.setMinHeight(dp(48));
-            list.addView(radio, new RadioGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            if (option.key().equals(selected) || (selected == null && option.key().equals(last))) radio.setChecked(true);
+            radio.setTextSize(16);
+            list.addView(radio, new RadioGroup.LayoutParams(-1,-2));
+            if (option.key().equals(selected)) radio.setChecked(true);
         }
         if (printers.isEmpty()) {
             TextView empty = new TextView(this);
             empty.setText(R.string.print_no_printers);
-            empty.setPadding(0, dp(8), 0, dp(8));
             list.addView(empty);
-        } else if (list.getCheckedRadioButtonId() == -1) {
-            ((RadioButton) list.getChildAt(0)).setChecked(true);
         }
+        // Never preselect the first device or a previous account's printer.
         updateButtons();
     }
 
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == CONNECT_PERMISSION) {
+            refreshPrinters();
+            setStatus(bluetoothPermitted() ? "Bluetooth allowed. Select a printer or search for BLE."
+                : "Bluetooth access declined. USB printers still work.");
+        } else if (code == SCAN_PERMISSION) {
+            if (scanPermitted()) setStatus("Permission allowed. Tap Search BLE printers to scan.");
+            else setStatus("BLE search permission declined. Paired printers and USB may still work.");
+        }
+    }
+
     private String selectedKey() {
-        int id = list.getCheckedRadioButtonId();
-        if (id == -1) return null;
-        View checked = list.findViewById(id);
-        return checked == null ? null : (String) checked.getTag();
+        View checked = list.findViewById(list.getCheckedRadioButtonId());
+        return checked == null ? null : (String)checked.getTag();
     }
 
     private PrinterOption selectedPrinter() {
         String key = selectedKey();
-        if (key == null) return null;
         for (PrinterOption option : printers) if (option.key().equals(key)) return option;
         return null;
     }
 
-    // --- printing ------------------------------------------------------------------------------
-
     private void onPrintTapped(boolean test) {
-        if (busy || receiptLoading) return;
+        if (busy || scanning || !foreground) return;
         PrinterOption option = selectedPrinter();
-        if (option == null) {
-            setStatus(getString(R.string.print_no_printers));
+        if (option == null) return;
+        if (!test && (grant == null || SystemClock.elapsedRealtime() - grantReceived >= 120_000)) {
+            grant = null;
+            setStatus("Receipt request expired. Return to the receipt and prepare a new print.");
+            updateButtons();
             return;
         }
-        byte[] data = test ? testPage() : receipt;
-        if (data == null) {
-            setStatus("There is no receipt to print. Go back and tap Print again, or send a test page.");
+        if (!PrinterOption.USB.equals(option.kind) && !bluetoothPermitted()) {
+            setStatus("Bluetooth permission changed. Allow it and select the printer again.");
             return;
         }
         if (PrinterOption.USB.equals(option.kind)) {
             UsbDevice device = UsbPrinter.find(this, option.id);
             UsbManager manager = UsbPrinter.manager(this);
-            if (device == null || manager == null) {
-                setStatus("That USB printer was unplugged. Reconnect it and tap Refresh.");
-                refreshPrinters();
-                return;
-            }
-            if (!manager.hasPermission(device)) {
-                requestUsbPermission(manager, device, option, data);
-                return;
-            }
+            if (device == null || manager == null) { setStatus("USB printer disconnected."); refreshPrinters(); return; }
+            if (!manager.hasPermission(device)) { requestUsb(manager, device); return; }
         }
-        runPrint(option, data);
+        if (!option.likelyPrinter && test == false) {
+            new AlertDialog.Builder(this).setTitle("Confirm printer")
+                .setMessage("This device has not identified itself as a standard printer. Confirm it is your ESC/POS printer.")
+                .setNegativeButton("Cancel", null).setPositiveButton("Print", (dialog, which) -> {
+                    if (foreground && !busy && option == selectedPrinter() && grant != null) runPrint(option, false);
+                }).show();
+            return;
+        }
+        runPrint(option, test);
     }
 
-    private void requestUsbPermission(UsbManager manager, UsbDevice device, PrinterOption option, byte[] data) {
-        if (!usbReceiverRegistered) {
-            IntentFilter filter = new IntentFilter(ACTION_USB_PERMISSION);
-            if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbPermissionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-            else registerReceiver(usbPermissionReceiver, filter);
-            usbReceiverRegistered = true;
+    private void requestUsb(UsbManager manager, UsbDevice device) {
+        clearUsbRequest();
+        try {
+            usbAction = getPackageName() + ".USB_PERMISSION." + java.util.UUID.randomUUID();
+            pendingUsb = device;
+            IntentFilter filter = new IntentFilter(usbAction);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(usbReceiver, filter);
+            receiverRegistered = true;
+            // Android supplies the device and permission result. A random per-request
+            // action and device/manager verification protect older receiver APIs.
+            Intent intent = new Intent(usbAction).setPackage(getPackageName());
+            int flags = PendingIntent.FLAG_ONE_SHOT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            usbRequest = PendingIntent.getBroadcast(this, 0, intent, flags);
+            setBusy(true, "Waiting for USB permission…");
+            handler.postDelayed(usbTimeout, 45_000);
+            manager.requestPermission(device, usbRequest);
+        } catch (RuntimeException error) {
+            clearUsbRequest();
+            setBusy(false, "Could not request USB access.");
         }
-        pendingUsbPrinter = option;
-        pendingUsbData = data;
-        // Explicit and (on 12+) mutable: the system adds the permission result to this intent.
-        Intent intent = new Intent(ACTION_USB_PERMISSION).setPackage(getPackageName());
-        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
-        setBusy(true, "Waiting for USB permission…");
-        manager.requestPermission(device, PendingIntent.getBroadcast(this, 0, intent, flags));
     }
 
-    private void runPrint(PrinterOption option, byte[] data) {
-        setBusy(true, "Sending to " + option.label + "…");
+    private void clearUsbRequest() {
+        handler.removeCallbacks(usbTimeout);
+        pendingUsb = null;
+        usbAction = null;
+        if (usbRequest != null) usbRequest.cancel();
+        usbRequest = null;
+        if (receiverRegistered) {
+            try { unregisterReceiver(usbReceiver); } catch (RuntimeException ignored) {}
+            receiverRegistered = false;
+        }
+    }
+
+    private void runPrint(PrinterOption option, boolean test) {
+        if (busy || !foreground || (!test && grant == null)) return;
+        final String selectedGrant = test ? null : grant;
+        if (!test) grant = null; // this screen will never reuse a receipt grant after an attempt
+        setBusy(true, test ? "Sending test page…" : "Checking receipt access and sending…");
         worker.execute(() -> {
+            byte[] bytes = null;
+            boolean transferStarted = false;
+            String result;
             try {
-                if (PrinterOption.BLUETOOTH.equals(option.kind)) {
-                    BluetoothPrinter.print(getApplicationContext(), option.id, data);
-                } else {
-                    UsbDevice device = UsbPrinter.find(getApplicationContext(), option.id);
-                    if (device == null) throw new IOException("That USB printer was unplugged.");
-                    UsbPrinter.print(getApplicationContext(), device, data);
-                }
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(PREF_LAST, option.key()).apply();
-                runOnUiThread(() -> finishJob("Sent to the printer. Check that it printed before closing.", true));
-            } catch (SecurityException e) {
-                runOnUiThread(() -> finishJob(getString(R.string.print_bluetooth_permission), false));
-            } catch (IOException e) {
-                runOnUiThread(() -> finishJob(e.getMessage() == null ? "Printing failed." : e.getMessage(), false));
+                bytes = test ? testPage() : ReceiptDownloader.fetch(getString(R.string.print_api_url), selectedGrant);
+                if (Thread.currentThread().isInterrupted()) throw new IOException("Print cancelled.");
+                transferStarted = true;
+                PrinterManager.print(getApplicationContext(), option, bytes);
+                result = "Transfer complete. Check the paper; transport acceptance is not proof of printing.";
+            } catch (IOException | RuntimeException error) {
+                result = transferStarted
+                    ? "Transfer incomplete or uncertain. Check the paper before preparing another receipt. No automatic retry."
+                    : "Could not prepare receipt. Return to the receipt and prepare a new print.";
+            } finally {
+                if (bytes != null) Arrays.fill(bytes, (byte)0);
             }
+            final String message = result;
+            runOnUiThread(() -> { if (!destroyed) setBusy(false, message); });
         });
     }
 
-    private void finishJob(String message, boolean ok) {
-        setBusy(false, message);
-        if (ok) printButton.setText(R.string.print_action);
-    }
-
-    /** ESC @ (init), text, feed. No cut command: not every printer implements one. */
     private static byte[] testPage() {
-        byte[] init = {0x1B, 0x40};
-        byte[] text = "MenuMinute test print\nIf you can read this, the printer is connected.\n\n\n\n".getBytes(StandardCharsets.US_ASCII);
-        byte[] out = new byte[init.length + text.length];
-        System.arraycopy(init, 0, out, 0, init.length);
-        System.arraycopy(text, 0, out, init.length, text.length);
-        return out;
+        return ("\u001b@MenuMinute test print\nCheck alignment and paper width.\n\n\n").getBytes(StandardCharsets.US_ASCII);
     }
 
-    // --- UI ------------------------------------------------------------------------------------
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private void setStatus(String message) {
-        status.setText(message);
-    }
-
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private void setStatus(String message) { status.setText(message); }
     private void setBusy(boolean value, String message) {
         busy = value;
-        progress.setVisibility(value ? View.VISIBLE : View.GONE);
         setStatus(message);
         updateButtons();
     }
-
     private void updateButtons() {
-        boolean idle = !busy && !receiptLoading;
-        boolean hasPrinter = selectedPrinter() != null;
-        printButton.setEnabled(idle && hasPrinter && receipt != null);
-        testButton.setEnabled(idle && hasPrinter);
+        boolean idle = !busy && !scanning;
+        boolean selected = selectedPrinter() != null;
+        printButton.setEnabled(idle && selected && grant != null);
+        testButton.setEnabled(idle && selected);
         refreshButton.setEnabled(idle);
         pairButton.setEnabled(idle);
-        printButton.setVisibility(receipt != null || receiptLoading ? View.VISIBLE : View.GONE);
+        scanButton.setEnabled(!busy);
+        scanButton.setText(scanning ? "Stop BLE search" : "Search BLE printers");
+        progress.setVisibility(busy || scanning ? View.VISIBLE : View.GONE);
+        for (int i=0;i<list.getChildCount();i++) list.getChildAt(i).setEnabled(idle);
     }
-
-    private Button button(int label, View.OnClickListener listener) {
+    private Button button(String label, View.OnClickListener listener) {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
@@ -344,51 +429,56 @@ public class PrintBridgeActivity extends Activity {
         button.setOnClickListener(listener);
         return button;
     }
-
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(20), dp(20), dp(12));
-
+        root.setPadding(dp(20),dp(20),dp(20),dp(16));
         TextView title = new TextView(this);
         title.setText(R.string.print_title);
         title.setTextSize(22);
-        title.setPadding(0, 0, 0, dp(4));
         root.addView(title);
-
         status = new TextView(this);
         status.setTextSize(15);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        status.setPadding(0, dp(4), 0, dp(8));
+        status.setPadding(0,dp(8),0,dp(8));
         root.addView(status);
-
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
-        progress.setVisibility(View.GONE);
-        root.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
+        root.addView(progress,new LinearLayout.LayoutParams(-1,-2));
         TextView choose = new TextView(this);
         choose.setText(R.string.print_choose_printer);
-        choose.setTextSize(16);
-        choose.setPadding(0, dp(8), 0, dp(4));
         root.addView(choose);
-
         list = new RadioGroup(this);
-        list.setOnCheckedChangeListener((group, id) -> updateButtons());
         root.addView(list);
-
-        printButton = button(R.string.print_action, v -> onPrintTapped(false));
-        testButton = button(R.string.print_test_action, v -> onPrintTapped(true));
-        refreshButton = button(R.string.print_refresh, v -> refreshPrinters());
-        pairButton = button(R.string.print_pair_bluetooth, v -> startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
-        Button close = button(R.string.print_close, v -> finish());
-
-        for (Button b : new Button[] {printButton, testButton, refreshButton, pairButton, close}) {
-            root.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-
+        printButton = button("Print receipt",v -> onPrintTapped(false));
+        testButton = button("Test print",v -> onPrintTapped(true));
+        refreshButton = button("Refresh paired / USB",v -> refreshPrinters());
+        pairButton = button("Allow / pair Bluetooth",v -> requestBluetooth());
+        scanButton = button("Search BLE printers",v -> { if (scanning) stopScan(true); else startScan(); });
+        Button close = button("Close",v -> {
+            if (!busy) finish();
+            else new AlertDialog.Builder(this).setTitle("Close printer screen?")
+                .setMessage("An active transfer may be incomplete. Check the paper before printing again.")
+                .setNegativeButton("Stay",null).setPositiveButton("Close",(d,w) -> finish()).show();
+        });
+        for (Button b : new Button[]{printButton,testButton,scanButton,refreshButton,pairButton,close})
+            root.addView(b,new LinearLayout.LayoutParams(-1,-2));
+        list.setOnCheckedChangeListener((group,id) -> updateButtons());
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
+        // Handle mandatory edge-to-edge on API 36 without clipping native controls.
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            scroll.setOnApplyWindowInsetsListener((v,insets) -> {
+                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                return insets;
+            });
+            scroll.requestApplyInsets();
+        }
+        updateButtons();
     }
 }

@@ -63,6 +63,7 @@
         </provider>
         <activity android:name=".PrintBridgeActivity" android:exported="true"
             android:excludeFromRecents="true" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:taskAffinity="" android:theme="@style/Theme.MenuMinute.Print">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
