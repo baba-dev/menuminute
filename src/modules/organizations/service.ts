@@ -17,18 +17,20 @@ import { withActor, type Actor } from "@/modules/tenancy/service";
 import { verifyOutletTimezone } from "@/modules/timezones/service";
 import { invalidateOutletMenuCaches } from "@/modules/menu-product/cache";
 import {
+  assertDeliveryOnlyForTiffin,
   assertOutletTypeAllowed,
   createRestaurantSchema,
   tiffinFulfillmentModes,
 } from "@/modules/restaurants/service";
 import { TIFFIN_OUTLET_TYPE } from "@/modules/tiffin/contracts";
+import { FULFILLMENT_MODES } from "@/modules/orders/contracts";
 import { AppError, ConflictError, ForbiddenError, ValidationError } from "@/lib/errors";
 const id = z.string().min(1).max(128);
 const name = z.string().trim().min(2).max(100);
 const modes = z
-  .array(z.enum(["dine_in", "pickup"]))
+  .array(z.enum(FULFILLMENT_MODES))
   .min(1)
-  .max(2)
+  .max(3)
   .refine((v) => new Set(v).size === v.length);
 const outletFields = createRestaurantSchema
   .omit({ description: true, city: true, menuSchedule: true, fulfillmentModes: true })
@@ -123,7 +125,10 @@ export async function manageOrganization(actor: Actor, organizationId: string, r
       ? input.command.data
       : undefined;
   // Creates are fully gated. Updates are gated below, only when the stored type is not already tiffin.
-  if (input.command.action === "outlet.create") assertOutletTypeAllowed(tiffinData?.outletType);
+  if (input.command.action === "outlet.create") {
+    assertOutletTypeAllowed(tiffinData?.outletType);
+    assertDeliveryOnlyForTiffin(tiffinData ?? {});
+  }
   try {
     const mutation = await withActor(actor, async (tx) => {
       const before = await tx.execute<{ id: string }>(
@@ -144,9 +149,18 @@ export async function manageOrganization(actor: Actor, organizationId: string, r
         const storedType = stored.rows[0]?.outlet_type;
         if (tiffinData?.outletType === TIFFIN_OUTLET_TYPE && storedType !== TIFFIN_OUTLET_TYPE)
           assertOutletTypeAllowed(TIFFIN_OUTLET_TYPE);
-        // Effective type is the requested one, else the stored one: tiffin stays pickup-only.
-        if ((tiffinData?.outletType ?? storedType) === TIFFIN_OUTLET_TYPE) {
-          commandData.fulfillmentModes = tiffinFulfillmentModes(tiffinData?.fulfillmentModes);
+        // Effective type is the requested one, else the stored one: tiffin never gets dine-in.
+        const effectiveType = tiffinData?.outletType ?? storedType;
+        if (effectiveType === TIFFIN_OUTLET_TYPE) {
+          // Omitted modes keep the stored ones, except when a non-tiffin outlet becomes tiffin
+          // (default pickup), so a rename never switches owner delivery off.
+          if (tiffinData?.fulfillmentModes !== undefined || storedType !== TIFFIN_OUTLET_TYPE)
+            commandData.fulfillmentModes = tiffinFulfillmentModes(tiffinData?.fulfillmentModes);
+        } else {
+          assertDeliveryOnlyForTiffin({
+            outletType: effectiveType,
+            fulfillmentModes: tiffinData?.fulfillmentModes,
+          });
         }
       }
       if (

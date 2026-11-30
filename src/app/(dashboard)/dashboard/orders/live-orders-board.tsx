@@ -26,7 +26,8 @@ import type {
   MerchantOrder,
   ServicePulse,
 } from "@/components/orders/types";
-import { filterRail, laneFor, statusLabels } from "@/modules/orders/presentation";
+import { filterRail, laneFor, statusLabelFor } from "@/modules/orders/presentation";
+import { fulfillmentLabel } from "@/lib/hospitality-order-status";
 
 type Tab = "active" | "history";
 type Rail = "all" | "incoming" | "preparing" | "ready";
@@ -475,6 +476,11 @@ export function LiveOrdersBoard({
     }
   }
 
+  // Delivery is a tiffin-only mode: restaurants never see the extra filter option.
+  const offerDelivery =
+    mode === "delivery" ||
+    orders.some((order) => order.fulfillmentMode === "delivery") ||
+    Boolean(history?.orders.some((order) => order.fulfillmentMode === "delivery"));
   const visible = filterRail(orders, query, mode);
   const statusCounts = pulse;
   const isFiltered = Boolean(query || mode !== "all");
@@ -591,6 +597,7 @@ export function LiveOrdersBoard({
                   <option value="all">All fulfilment</option>
                   <option value="dine_in">Dine-in</option>
                   <option value="pickup">Pickup</option>
+                  {offerDelivery && <option value="delivery">Delivery</option>}
                 </select>
               </label>
               <button
@@ -866,12 +873,12 @@ export function LiveOrdersBoard({
                       <div>
                         <strong>#{order.orderNumber}</strong>
                         <small>
-                          {order.fulfillmentMode === "pickup" ? "Pickup" : "Dine-in"}
+                          {fulfillmentLabel(order.fulfillmentMode)}
                           {order.customerName ? " · " + order.customerName : ""}
                         </small>
                       </div>
                       <span className={"sc-status sc-status-" + order.status}>
-                        {statusLabels[order.status] ?? order.status}
+                        {statusLabelFor(order.status, order.fulfillmentMode)}
                       </span>
                       <span>
                         {formatPrice(order.totalMinor, order.currency)}
@@ -939,9 +946,8 @@ export function LiveOrdersBoard({
                     <span className="sc-eyebrow">ORDER DETAILS</span>
                     <Dialog.Title>Order #{currentSelected.orderNumber}</Dialog.Title>
                     <Dialog.Description id="sc-detail-description">
-                      {statusLabels[currentSelected.status] ?? currentSelected.status}
-                      {" · " +
-                        (currentSelected.fulfillmentMode === "pickup" ? "Pickup" : "Dine-in")}
+                      {statusLabelFor(currentSelected.status, currentSelected.fulfillmentMode)}
+                      {" · " + fulfillmentLabel(currentSelected.fulfillmentMode)}
                     </Dialog.Description>
                   </div>
                   <Dialog.Close className="sc-close" aria-label="Close order details">
@@ -955,7 +961,7 @@ export function LiveOrdersBoard({
                       {currentSelected.servicePoint ||
                         (currentSelected.fulfillmentMode === "pickup"
                           ? "Counter pickup"
-                          : "Dine-in")}
+                          : fulfillmentLabel(currentSelected.fulfillmentMode))}
                       {currentSelected.customerName ? " · " + currentSelected.customerName : ""}
                     </p>
                     {currentSelected.customerPhone && <p>{currentSelected.customerPhone}</p>}
@@ -1032,7 +1038,9 @@ export function LiveOrdersBoard({
                       <ol className="sc-activity">
                         {activity.map((event) => (
                           <li key={event.id}>
-                            <strong>{statusLabels[event.toStatus] ?? event.toStatus}</strong>
+                            <strong>
+                              {statusLabelFor(event.toStatus, currentSelected.fulfillmentMode)}
+                            </strong>
                             <small>
                               {new Date(event.createdAt).toLocaleString([], { timeZone: timezone })}{" "}
                               · {event.actorType}

@@ -228,9 +228,14 @@ function OutletOperationsForm({
               setDraft({
                 ...draft,
                 outletType,
-                fulfillmentModes: ["takeout", "cloud_kitchen", "tiffin"].includes(outletType)
-                  ? ["pickup"]
-                  : draft.fulfillmentModes,
+                fulfillmentModes:
+                  outletType === "tiffin"
+                    ? draft.fulfillmentModes.includes("delivery")
+                      ? ["pickup", "delivery"]
+                      : ["pickup"]
+                    : ["takeout", "cloud_kitchen"].includes(outletType)
+                      ? ["pickup"]
+                      : draft.fulfillmentModes.filter((mode) => mode !== "delivery"),
               });
             }}
           >
@@ -257,7 +262,9 @@ function OutletOperationsForm({
             {(
               [
                 ["dine_in", "Dine-in"],
-                ["pickup", "Pickup / takeout"],
+                ["pickup", draft.outletType === "tiffin" ? "Pickup" : "Pickup / takeout"],
+                // Owner delivery exists for tiffin outlets only.
+                ...(draft.outletType === "tiffin" ? [["delivery", "Owner delivery"]] : []),
               ] as const
             ).map(([value, label]) => (
               <label key={value} className="os-check">

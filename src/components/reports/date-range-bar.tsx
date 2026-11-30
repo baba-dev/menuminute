@@ -6,10 +6,13 @@ import type { ReportQuery, ReportRange } from "@/modules/reports/contracts";
 export function DateRangeBar({
   query,
   dateLabel,
+  showDelivery = false,
   onChange,
 }: {
   query: ReportQuery;
   dateLabel: string;
+  /** Offer the Delivery channel (tiffin outlets only; restaurants never see it). */
+  showDelivery?: boolean;
   onChange: (updates: Partial<ReportQuery>) => void;
 }) {
   const [from, setFrom] = useState(query.from ?? "");
@@ -72,7 +75,7 @@ export function DateRangeBar({
           value={query.fulfillmentMode}
           disabled={query.tab === "till" || query.tab === "z-report"}
           onChange={(e) =>
-            onChange({ fulfillmentMode: e.target.value as "all" | "dine_in" | "pickup" })
+            onChange({ fulfillmentMode: e.target.value as ReportQuery["fulfillmentMode"] })
           }
           className="reports-mode-select"
           aria-label="Filter fulfillment channel"
@@ -80,6 +83,9 @@ export function DateRangeBar({
           <option value="all">All Channels</option>
           <option value="dine_in">Dine-in Only</option>
           <option value="pickup">Pickup Only</option>
+          {(showDelivery || query.fulfillmentMode === "delivery") && (
+            <option value="delivery">Delivery Only</option>
+          )}
         </select>
       </div>
     </div>

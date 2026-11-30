@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { playKitchenBell } from "@/lib/sound-effects";
 import { useSoundPreference } from "@/lib/use-sound-preference";
+import { fulfillmentLabel } from "@/lib/hospitality-order-status";
 
 type PendingOrder = {
   id: string;
@@ -217,7 +218,7 @@ export function KitchenIntake({
         </span>
       </div>
       <p className="kk-live-order-meta">
-        {order.fulfillmentMode === "pickup" ? "Pickup" : "Dine-in"}
+        {fulfillmentLabel(order.fulfillmentMode)}
         {order.customerName ? " · " + order.customerName : " · Guest"}
       </p>
       <ul className="kk-live-order-items">

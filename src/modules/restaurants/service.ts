@@ -6,6 +6,7 @@ import { nanoid } from "nanoid";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ValidationError } from "@/lib/errors";
+import { FULFILLMENT_MODES } from "@/modules/orders/contracts";
 import { restaurantTables, restaurants, qrCodes } from "@/db/schema";
 import { getPool } from "@/db";
 import { withActor, withOutlet, type Actor } from "@/modules/tenancy/service";
@@ -16,11 +17,8 @@ import { regions } from "@/modules/onboarding/locales";
 import { verifyOutletTimezone } from "@/modules/timezones/service";
 import { TIFFIN_OUTLET_TYPE, tiffinEnabled } from "@/modules/tiffin/contracts";
 export const createRestaurantSchema = z.object({
-  fulfillmentModes: z
-    .array(z.enum(["dine_in", "pickup"]))
-    .min(1)
-    .max(2)
-    .optional(),
+  // `delivery` parses here but is only valid for tiffin outlets: see assertFulfillmentModesForOutletType.
+  fulfillmentModes: z.array(z.enum(FULFILLMENT_MODES)).min(1).max(3).optional(),
   menuSchedule: scheduleSchema.nullable().optional(),
   // Business and service hours are separate from menu visibility.
   operatingHours: scheduleSchema.nullable().optional(),
@@ -85,6 +83,20 @@ export const createRestaurantSchema = z.object({
   pickupAdvanceDays: z.number().int().min(1).max(30).optional(),
   tableCount: z.number().int().min(0).max(50).optional().nullable(),
 });
+/**
+ * Mirrors the `delivery_only_tiffin` database CHECK: owner delivery exists only for tiffin outlets,
+ * so any other type (or an omitted type, which defaults to a restaurant) is a validation error.
+ */
+export function assertDeliveryOnlyForTiffin(input: {
+  outletType?: string | undefined;
+  fulfillmentModes?: readonly string[] | undefined;
+}) {
+  if (input.outletType === TIFFIN_OUTLET_TYPE || !input.fulfillmentModes?.includes("delivery"))
+    return;
+  throw new ValidationError("Delivery is only available for tiffin outlets.", {
+    fulfillmentModes: ["Delivery is only available for tiffin outlets."],
+  });
+}
 const PICKUP_ONLY_OUTLET_TYPES = new Set(["takeout", "cloud_kitchen"]);
 /**
  * Mirrors the `pickup_only_types` database CHECK so an impossible combination is rejected as a
@@ -94,6 +106,7 @@ export function assertFulfillmentModesForOutletType(input: {
   outletType?: string | undefined;
   fulfillmentModes?: readonly string[] | undefined;
 }) {
+  assertDeliveryOnlyForTiffin(input);
   if (!input.outletType || !PICKUP_ONLY_OUTLET_TYPES.has(input.outletType)) return;
   const modes = input.fulfillmentModes;
   if (modes && !(modes.length === 1 && modes[0] === "pickup"))
@@ -120,12 +133,19 @@ export function tiffinTypeOffered(): boolean {
     return false;
   }
 }
-/** Tiffin is pickup-only until delivery lands; absent modes default to pickup, never dine_in. */
-export function tiffinFulfillmentModes(modes: readonly string[] | undefined): ["pickup"] {
-  if (modes !== undefined && !(modes.length === 1 && modes[0] === "pickup")) {
-    throw new ValidationError("Tiffin outlets support pickup only for now");
+/**
+ * A tiffin outlet offers a non-empty subset of pickup and owner delivery, never dine_in. Absent
+ * modes default to pickup. The result is canonical (pickup before delivery, no duplicates).
+ */
+export function tiffinFulfillmentModes(
+  modes: readonly string[] | undefined
+): ("pickup" | "delivery")[] {
+  if (modes === undefined) return ["pickup"];
+  const wanted = new Set(modes);
+  if (modes.length === 0 || [...wanted].some((mode) => mode !== "pickup" && mode !== "delivery")) {
+    throw new ValidationError("Tiffin outlets support pickup and delivery only.");
   }
-  return ["pickup"];
+  return (["pickup", "delivery"] as const).filter((mode) => wanted.has(mode));
 }
 export const getRestaurantsByUserId = cache(async function getRestaurantsByUserId(userId: string) {
   return withActor({ userId }, (tx) =>
@@ -168,6 +188,7 @@ export async function createRestaurant(
 ) {
   const parsed = createRestaurantSchema.parse(raw);
   assertOutletTypeAllowed(parsed.outletType);
+  assertDeliveryOnlyForTiffin(parsed);
   const input =
     parsed.outletType === TIFFIN_OUTLET_TYPE
       ? { ...parsed, fulfillmentModes: tiffinFulfillmentModes(parsed.fulfillmentModes) }

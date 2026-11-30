@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { MAX_CART_LINES, MAX_ITEM_QUANTITY } from "./guest-checkout";
 
+/**
+ * Every fulfillment mode staff surfaces understand. Guest checkout and the POS keep their own
+ * narrower dine_in/pickup lists: `delivery` tickets are only created by the tiffin booking path.
+ */
+export const FULFILLMENT_MODES = ["dine_in", "pickup", "delivery"] as const;
+export type FulfillmentMode = (typeof FULFILLMENT_MODES)[number];
+
 export const orderItemSubmissionSchema = z.object({
   dishId: z.string().min(1).max(128),
   variantId: z.string().min(1).max(128).nullable().optional(),
