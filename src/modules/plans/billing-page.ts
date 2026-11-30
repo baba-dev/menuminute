@@ -337,9 +337,7 @@ export function buildBillingPageView(input: {
     }
     // Kitchen Pro includes ordering, so buying it ends an Ordering subscription's renewals. Say so first.
     const switchNote =
-      offer.key === "kitchen_pro" &&
-      action?.kind === "checkout" &&
-      ordersOnSubscription
+      offer.key === "kitchen_pro" && action?.kind === "checkout" && ordersOnSubscription
         ? "Kitchen Pro includes Ordering. Your Ordering subscription stops renewing once Kitchen Pro starts, and the days you have already paid for stay active."
         : null;
     return { ...offer, state, action, note, switchNote };

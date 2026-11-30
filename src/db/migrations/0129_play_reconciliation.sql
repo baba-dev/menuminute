@@ -261,7 +261,7 @@ GRANT EXECUTE ON FUNCTION app_private.register_verified_legacy_play(text,text,te
 
 -- Retain authenticated voided-order evidence, including earlier billing cycles.
 CREATE FUNCTION app_private.remember_play_void(p_token text,p_order text)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE pur app_private.play_purchases%ROWTYPE;
 BEGIN
  IF p_order IS NULL OR length(p_order) NOT BETWEEN 1 AND 200 THEN
@@ -282,7 +282,7 @@ BEGIN
      updated_at=clock_timestamp() WHERE purchase_token=p_token;
  END IF;
  RETURN true;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION app_private.remember_play_void(text,text) FROM PUBLIC,menuminute_app,menuminute_worker;
 GRANT EXECUTE ON FUNCTION app_private.remember_play_void(text,text) TO menuminute_billing;
 
