@@ -231,3 +231,27 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION app_private.android_push_unsubscribe(text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
 GRANT EXECUTE ON FUNCTION app_private.android_push_unsubscribe(text,text) TO menuminute_app;
+
+-- A foreground token refresh may update every authorized subscription for this exact session.
+CREATE FUNCTION app_private.android_push_rotate(p_install text,p_token text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE old_token text;
+BEGIN
+ IF p_install IS NULL OR p_install !~ '^[a-f0-9]{32}$'
+ OR p_token IS NULL OR length(p_token) NOT BETWEEN 32 AND 4096 OR p_token !~ '^[A-Za-z0-9_:.~-]+$'
+ THEN RAISE EXCEPTION 'Invalid native registration' USING ERRCODE='22023'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('android-install:'||p_install,0));
+ SELECT i.registration_token INTO old_token FROM app_private.android_installations i
+ JOIN sessions a ON a.id=i.session_id AND a.user_id=i.user_id AND a.expires_at>now()
+ WHERE i.id=p_install AND i.user_id=nullif(current_setting('app.actor_id',true),'')
+ AND i.session_id=nullif(current_setting('app.session_id',true),'') FOR UPDATE OF i;
+ IF NOT FOUND THEN RETURN false; END IF;
+ IF old_token<>p_token THEN
+ DELETE FROM app_private.android_push_deliveries d USING app_private.android_push_subscriptions s
+ WHERE d.subscription_id=s.id AND s.installation_id=p_install;
+ END IF;
+ UPDATE app_private.android_installations SET registration_token=p_token,updated_at=now() WHERE id=p_install;
+ RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION app_private.android_push_rotate(text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
+GRANT EXECUTE ON FUNCTION app_private.android_push_rotate(text,text) TO menuminute_app;

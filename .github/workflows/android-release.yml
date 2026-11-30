@@ -182,6 +182,10 @@ jobs:
           MM_ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
           MM_ANDROID_VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
           MM_ANDROID_VERSION_NAME: ${{ needs.preflight.outputs.version_name }}
+          MM_FCM_APP_ID: ${{ vars.MM_FCM_APP_ID }}
+          MM_FCM_SENDER_ID: ${{ vars.MM_FCM_SENDER_ID }}
+          MM_FCM_API_KEY: ${{ vars.MM_FCM_API_KEY }}
+          MM_FCM_PROJECT_ID: ${{ vars.MM_FCM_PROJECT_ID }}
         run: gradle --no-daemon --stacktrace :app:bundleRelease :app:assembleRelease
       - name: Verify Java archive signature
         env:

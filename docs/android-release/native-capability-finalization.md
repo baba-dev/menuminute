@@ -24,3 +24,12 @@ This is an implementation draft, not production evidence.
 - Migration 0126: persistent Play checkout attribution, exact catalog matching and RTDN-first registration through the restricted billing role. Unmapped older purchases retain explicit owner restore only. A deleted original initiator without a subsequent checkout requires operator review. This mapping is not a full checkout reservation or duplicate-payment prevention system.
 - Migration 0127: Android installation/session binding, subscription preferences, canonical outbox trigger, worker-only delivery leases with live role/station checks and cleanup. No FCM sender, client registration API, SDK configuration or notification UI yet. No production feature is enabled.
 - Automated tests have been added, but not yet verified. Physical-device acceptance remains mandatory.
+
+## FCM pilot setup
+
+- In Firebase add the existing Android package `com.bababuilds.menuminute`; enable Cloud Messaging HTTP v1.
+- Configure public Android values in the protected `android-play-internal` GitHub environment variables: `MM_FCM_APP_ID`, `MM_FCM_SENDER_ID`, `MM_FCM_API_KEY`, `MM_FCM_PROJECT_ID`. All four or none. Without them, the native capability reports unavailable.
+- Use a dedicated messaging service account in the worker only; grant only the permission needed to send FCM messages. Set `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` in the worker environment.
+- Leave `ANDROID_PUSH_ENABLED=false` until the signed build, registration API, delivery and logout tests pass. Web and worker must use the same explicit `ANDROID_PUSH_OUTLET_IDS` allowlist.
+- FCM auto-init is disabled; the client requests Android permission and retrieves a registration token only on opt-in or authorized foreground refresh. No analytics SDK is added.
+- Initial native alerts open the authenticated dashboard, not the exact outlet/order. Exact authorized notification routing and physical notification tests remain release gates. Generic data-only alerts are not order acknowledgements; Firebase delivery is best effort.

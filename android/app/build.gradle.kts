@@ -26,6 +26,22 @@ android {
         targetSdk = 36
         versionCode = playVersionCode
         versionName = playVersionName
+        // Public Firebase Android configuration, not the worker service account.
+        val config = mapOf(
+            "google_app_id" to System.getenv("MM_FCM_APP_ID"),
+            "gcm_defaultSenderId" to System.getenv("MM_FCM_SENDER_ID"),
+            "google_api_key" to System.getenv("MM_FCM_API_KEY"),
+            "project_id" to System.getenv("MM_FCM_PROJECT_ID")
+        )
+        require(config.values.all { it.isNullOrBlank() } || config.values.all { !it.isNullOrBlank() }) {
+            "Supply all four Firebase Android configuration values, or none"
+        }
+        config.forEach { (name, value) ->
+            if (!value.isNullOrBlank()) {
+                require(value.matches(Regex("[A-Za-z0-9:_-]{1,200}"))) { "Invalid Firebase Android config" }
+                resValue("string", name, value)
+            }
+        }
     }
 
     // CI creates unsigned bundles. Only a manual, credentialed release can sign.
@@ -67,4 +83,6 @@ dependencies {
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("com.android.billingclient:billing:8.3.0")
+    // Token-based messaging API; isolate it behind NativePush for the FID transition.
+    implementation("com.google.firebase:firebase-messaging:25.1.3")
 }

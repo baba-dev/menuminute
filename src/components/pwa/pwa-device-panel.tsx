@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import styles from "./pwa-device-panel.module.css";
 import { isAndroidWebView } from "@/lib/android-native";
+import { AndroidAlertPreferences } from "./android-alert-preferences";
 import { isInstalledAppClient } from "@/lib/pwa/installed";
 
 type ServerState = {
@@ -84,6 +85,12 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    if (isAndroidWebView()) {
+      setWebView(true);
+      setInstalled(true);
+      setStatus("Manage Android alerts below.");
+      return;
+    }
     if (!online) {
       setStatus("You're offline. Reconnect to check account and device settings.");
       return;
@@ -256,10 +263,7 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
           </button>
         </div>
         {webView ? (
-          <p>
-            Background alerts are not available in this Android release. Live orders and kitchen
-            queues still update while open.
-          </p>
+          <AndroidAlertPreferences online={online} />
         ) : (
           <>
             <div className={styles.preferences}>
@@ -331,9 +335,9 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
           <p className={styles.footnote}>Last saved {new Date(lastUpdated).toLocaleString()}</p>
         )}
         <p className={styles.footnote}>
-          On iPhone or iPad, first install using Safari → Share → Add to Home Screen (iOS/iPadOS
-          16.4 or later). Permission is requested only after your tap. Push delivery is best effort;
-          always check the live order and kitchen queues.
+          {webView
+            ? "Android alerts are optional. Permission is requested only after your tap."
+            : "On iPhone or iPad, first install using Safari → Share → Add to Home Screen (iOS/iPadOS 16.4 or later). Permission is requested only after your tap. Push delivery is best effort; always check the live order and kitchen queues."}
         </p>
       </section>
       <section className={styles.panel} aria-labelledby="device-storage">

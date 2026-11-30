@@ -41,6 +41,7 @@ public final class MainActivity extends Activity {
     private boolean darkTheme;
     private long lastAuthAt;
     private NativeBilling billing;
+    private NativePush push;
     private NativeDownloads downloads;
     private String pendingLink;
     private String authChallenge;
@@ -85,6 +86,7 @@ public final class MainActivity extends Activity {
         configureInsets();
         splash();
         billing = new NativeBilling(this);
+        push = new NativePush(this);
         downloads = new NativeDownloads(this);
         configureWeb();
         if (Build.VERSION.SDK_INT >= 33) backCallback = () -> {
@@ -244,6 +246,11 @@ public final class MainActivity extends Activity {
                         };
                         switch (action) {
                             case "capabilities.get": respond.accept(NativeCapabilities.describe(this),null); break;
+                            case "push.status": respond.accept(push.status(),null); break;
+                            case "push.register": push.register(true,respond); break;
+                            case "push.refresh": push.register(false,respond); break;
+                            case "push.activate": respond.accept(push.activate(req.optString("installationId")),null); break;
+                            case "push.reset": push.reset(); respond.accept(true,null); break;
                             case "billing.purchase": billing.purchase(req.optString("sku"), req.optString("basePlanId"), req.optString("obfuscatedAccountId"), respond); break;
                             case "billing.restore": billing.restore(req.optString("sku"), respond); break;
                             case "auth.open": {
@@ -481,6 +488,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == NativePush.PERMISSION) { push.permissionResult(); return; }
         if (code == FILE_CAMERA_PERMISSION && pendingChooser != null) {
             WebChromeClient.FileChooserParams params = pendingChooser;
             pendingChooser = null;
@@ -543,6 +551,7 @@ public final class MainActivity extends Activity {
         if (authReply != null) { authReply.accept(null,"Sign-in interrupted"); authReply = null; }
         if (chooser != null) chooser.onReceiveValue(null);
         if (cameraRequest != null) cameraRequest.deny();
+        if (push != null) push.close();
         if (billing != null) billing.close();
         if (downloads != null) downloads.close();
         if (web != null) { root.removeView(web); web.destroy(); }

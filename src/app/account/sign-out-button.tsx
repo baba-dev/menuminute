@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { resetAndroidPush } from "@/lib/android-push-client";
 
 /** Sign-out remains discoverable after removing the redundant workspace sidebar footer. */
 export function AccountSignOutButton() {
@@ -18,6 +19,7 @@ export function AccountSignOutButton() {
     try {
       const result = await authClient.signOut();
       if (result.error) throw new Error("Sign out was not confirmed. Please retry.");
+      await resetAndroidPush();
       router.replace("/login");
       router.refresh();
     } catch {

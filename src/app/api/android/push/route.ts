@@ -5,7 +5,7 @@ import { boundedBytes } from "@/lib/bounded-input";
 import { env } from "@/lib/config/env";
 import { observedRoute } from "@/lib/observed-route";
 import { requestContext, errorResponse } from "@/lib/request-context";
-import { withOutlet, withOutletRead } from "@/modules/tenancy/service";
+import { withActor, withOutlet, withOutletRead } from "@/modules/tenancy/service";
 import { reservePushMutation } from "@/modules/pwa/push-rate-limit";
 
 const noStore = { "cache-control": "private, no-store", vary: "Cookie" };
@@ -25,6 +25,11 @@ const input = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("unsubscribe"), installationId: installation }).strict(),
+  z.object({
+    action: z.literal("rotate"),
+    installationId: installation,
+    registrationToken: z.string().min(32).max(4096).regex(/^[A-Za-z0-9_:.~-]+$/),
+  }).strict(),
 ]);
 const enabled = (outlet: string) =>
   env.ANDROID_PUSH_ENABLED && env.ANDROID_PUSH_OUTLET_IDS.includes(outlet);
@@ -60,6 +65,13 @@ async function post(req: Request) {
     const { actor, restaurant } = await requestContext(req, true);
     await reservePushMutation(actor, restaurant.id);
     const body = input.parse(JSON.parse((await boundedBytes(req, 5000)).toString("utf8")));
+    if (body.action === "rotate") {
+      if (!env.ANDROID_PUSH_ENABLED) return NextResponse.json({ active: false }, { headers: noStore });
+      const row = await withActor(actor, (tx) =>
+        tx.execute<{ active: boolean }>(sql`select app_private.android_push_rotate(${body.installationId},${body.registrationToken}) as active`)
+      );
+      return NextResponse.json({ active: row.rows[0]?.active === true }, { headers: noStore });
+    }
     if (body.action === "subscribe" && !enabled(restaurant.id))
       return NextResponse.json({ message: "Native alerts are not enabled." }, { status: 403, headers: noStore });
     await withOutlet(actor, restaurant.id, "orders.read", async (tx) => {
