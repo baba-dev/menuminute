@@ -15,7 +15,7 @@ final class NativeCapabilities {
             .put("nativeBilling", true)
             .put("nativePush", NativePush.configured(context))
             .put("bluetoothClassic", pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH))
-            .put("bluetoothLE", false)
+            .put("bluetoothLE", pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE))
             .put("usbPrinting", pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST))
             .put("systemPrinting", true)
             .put("camera", pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))

@@ -3,6 +3,7 @@ package com.bababuilds.menuminute;
 /** One selectable printer: a bonded Bluetooth Classic device or an attached USB device. */
 final class PrinterOption {
     static final String BLUETOOTH = "bt";
+    static final String BLE = "ble";
     static final String USB = "usb";
 
     final String kind;
