@@ -38,7 +38,8 @@ export function androidHandoffPlugin() {
             .innerJoin(users, eq(sessions.userId, users.id))
             .where(eq(sessions.id, sessionId))
             .limit(1);
-          const source = row && !row.mfa ? await ctx.context.internalAdapter.findSession(row.token) : null;
+          const source =
+            row && !row.mfa ? await ctx.context.internalAdapter.findSession(row.token) : null;
           // A revoked source or an MFA-protected account must never mint a new session here.
           if (
             !source ||

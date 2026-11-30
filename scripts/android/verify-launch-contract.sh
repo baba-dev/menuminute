@@ -10,7 +10,7 @@ failed=0
 fail() { echo "::error::$*"; failed=1; }
 ok() { echo "ok: $*"; }
 
-headers() { curl -sS -m 25 -o /dev/null -D - "$@" | tr -d '\r'; }
+headers() { curl -sS --connect-timeout 12 --max-time 40 --retry 2 --retry-delay 2 --retry-max-time 100 -o /dev/null -D - "$@" | tr -d '\r'; }
 status_of() { awk 'toupper($1) ~ /^HTTP/ {code=$2} END {print code}' <<<"$1"; }
 header_of() { awk -v k="$2" 'BEGIN{IGNORECASE=1} tolower($0) ~ "^"tolower(k)":" {sub(/^[^:]*: */,""); v=$0} END {print v}' <<<"$1"; }
 
@@ -32,15 +32,15 @@ if [[ "$app_loc" == *"/login?next=%2Fapp"* ]]; then ok "/app -> $app_loc"; else 
 if grep -Eqi 'localhost|127\.0\.0\.1' <<<"$app_loc"; then fail "/app redirect leaks an internal address"; fi
 
 # 3. The page the user lands on renders over HTTPS.
-login="$(curl -sS -m 25 -o /tmp/mm-login.html -w '%{http_code} %{url_effective}' "$origin/login")" || login=""
+login="$(curl -sS --connect-timeout 12 --max-time 40 --retry 2 --retry-delay 2 --retry-max-time 100 -o /tmp/mm-login.html -w '%{http_code} %{url_effective}' "$origin/login")" || login=""
 [[ "${login%% *}" == "200" ]] && ok "login page 200" || fail "login page returned '$login'"
 if grep -qi 'localhost:[0-9]' /tmp/mm-login.html 2>/dev/null; then fail "login HTML references localhost"; fi
 
-# 4. Digital Asset Links: required for a fullscreen (no browser bar) TWA.
-al_body="$(curl -sS -m 25 -w '\n%{http_code}' "$origin/.well-known/assetlinks.json")" || al_body=""
+# 4. Digital Asset Links: required for verified App Links and browser authentication return.
+al_body="$(curl -sS --connect-timeout 12 --max-time 40 --retry 2 --retry-delay 2 --retry-max-time 100 -w '\n%{http_code}' "$origin/.well-known/assetlinks.json")" || al_body=""
 al_code="${al_body##*$'\n'}"; al_json="${al_body%$'\n'*}"
 if [[ "$al_code" != "200" ]]; then
-  fail "assetlinks.json returned $al_code (TWA will show a browser bar until it is 200)"
+  fail "assetlinks.json returned $al_code (verified App Links require HTTP 200)"
 else
   fp="$(python3 -I - "$al_json" <<'PY'
 import json, re, sys

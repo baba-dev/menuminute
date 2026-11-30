@@ -60,6 +60,9 @@ android {
 }
 
 dependencies {
+    // Align the stdlib and legacy JDK variants brought by AndroidX/Billing.
+    // Kotlin 1.8 merged these classes into stdlib; older variants cause duplicate dex classes.
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.webkit:webkit:1.14.0")

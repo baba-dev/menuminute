@@ -17,7 +17,9 @@ export default async function AndroidAuthorizePage({
 }) {
   const parsed = handoffValue.safeParse((await searchParams).challenge);
   if (!parsed.success)
-    return <main className="panel stack">Invalid sign-in request. Return to the app and retry.</main>;
+    return (
+      <main className="panel stack">Invalid sign-in request. Return to the app and retry.</main>
+    );
   const challenge = parsed.data;
   const session = await auth();
   if (!session)
@@ -33,14 +35,18 @@ export default async function AndroidAuthorizePage({
       <h1>Continue in MenuMinute</h1>
       <p>You are signed in as {session.user.email}.</p>
       <p>Only approve if you just started this sign-in from the MenuMinute Android app.</p>
-      <p>Check the code shown in the app: <strong>{challenge.slice(0, 8).toUpperCase()}</strong></p>
+      <p>
+        Check the code shown in the app: <strong>{challenge.slice(0, 8).toUpperCase()}</strong>
+      </p>
       <form action="/api/app/android/authorize" method="post">
         <input type="hidden" name="challenge" value={challenge} />
         <button type="submit" className="button">
           Connect this Android app
         </button>
       </form>
-      <Link href={"/login?switch=1&next=" + encodeURIComponent("/android/authorize?challenge=" + challenge)}>
+      <Link
+        href={"/login?switch=1&next=" + encodeURIComponent("/android/authorize?challenge=" + challenge)}
+      >
         Use another account
       </Link>
     </main>

@@ -12,6 +12,7 @@ const gradle = readFileSync("android/app/build.gradle.kts", "utf8");
 describe("Android WebView launch and trust boundary", () => {
   it("keeps the package and launches its own Activity", () => {
     expect(gradle).toContain('applicationId = "com.bababuilds.menuminute"');
+    expect(gradle).toContain("org.jetbrains.kotlin:kotlin-bom:1.8.22");
     expect(manifest).toContain('android:name=".MainActivity"');
     expect(manifest).not.toContain("androidbrowserhelper");
     expect(launcher).toContain("new WebView(this)");
