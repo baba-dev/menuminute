@@ -28,24 +28,22 @@
 -- routeRestricted (role) set. Prep and packing stay available on the Free plan.
 -- Payment: orders already carry payment_status (unpaid|paid|voided) and total_minor. amountDueMinor is the
 -- order total as a decimal string, or '0' when payment_status='paid'; paymentStatus is passed through.
--- Rollback: DROP FUNCTION app_private.tiffin_job_card(text,date,text),
+-- Rollback: DROP FUNCTION app_private.tiffin_job_card(text,date,text), app_private.tiffin_job_card_core(text,text,date,text,timestamptz,boolean),
 -- app_private.tiffin_job_card_at(text,date,text,timestamptz). Nothing else is changed.
 
-CREATE FUNCTION app_private.tiffin_job_card_at(p_outlet text,p_date date,p_slot text,p_now timestamptz)
+-- Authorization-free builder shared with the 0123 share-link reader (owner only: no runtime role can call it).
+CREATE FUNCTION app_private.tiffin_job_card_core(p_org text,p_outlet text,p_date date,p_slot text,p_now timestamptz,p_route boolean)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE
  c_live constant text[]:=ARRAY['pending','accepted','preparing','ready','collected'];
  c_cap constant integer:=500;
- v_org text; v_tz text; s tiffin_slots%ROWTYPE; v_cutoff timestamptz;
+ v_org text:=p_org; v_tz text; s tiffin_slots%ROWTYPE; v_cutoff timestamptz;
  v_ids text[]; v_cap_ids text[]; v_total bigint; v_pending bigint; v_meals bigint;
  v_combos jsonb; v_dishes jsonb; v_addons jsonb; v_packing jsonb; v_route jsonb; v_stale boolean;
- v_entitled boolean; v_can_orders boolean;
+
 BEGIN
- IF NOT app_private.tiffin_can(p_outlet,'read') THEN RAISE EXCEPTION 'Not allowed' USING ERRCODE='42501'; END IF;
- IF p_date IS NULL OR p_now IS NULL OR p_slot IS NULL OR p_slot NOT IN ('lunch','dinner') THEN
-  RAISE EXCEPTION 'Invalid job card' USING ERRCODE='22023'; END IF;
- SELECT organization_id,timezone INTO v_org,v_tz FROM restaurants WHERE id=p_outlet;
+ SELECT timezone INTO v_tz FROM restaurants WHERE id=p_outlet AND organization_id=p_org;
  SELECT * INTO s FROM tiffin_slots WHERE organization_id=v_org AND outlet_id=p_outlet AND kind=p_slot;
  IF NOT FOUND THEN RAISE EXCEPTION 'Slot not configured' USING ERRCODE='22023'; END IF;
  -- Same expression as tiffin_book_at (0119) and tiffin_public_week_at (0120).
@@ -96,9 +94,7 @@ BEGIN
    JOIN tiffin_combos c ON c.organization_id=v_org AND c.outlet_id=p_outlet AND c.id=oi.dish_id
    WHERE oi.restaurant_id=p_outlet AND oi.order_id=ANY(v_ids) AND c.updated_at>o.created_at) INTO v_stale;
 
- v_entitled:=app_private.entitlement_allowed(v_org,'ordering.new') OR app_private.is_community_edition();
- v_can_orders:=app_private.can_outlet(p_outlet,'orders.read');
- IF v_entitled AND v_can_orders THEN
+ IF p_route THEN
   SELECT COALESCE(jsonb_agg(jsonb_build_object('areaName',g.area_name,'stops',g.stops)
     ORDER BY g.area_name IS NULL,lower(g.area_name),g.area_id),'[]'::jsonb)
   INTO v_route
@@ -119,8 +115,22 @@ BEGIN
   'cutoffAt',to_char(v_cutoff AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
   'pendingCount',v_pending,'meals',v_meals,'bookingCount',v_total,'truncated',v_total>c_cap,'prepStale',v_stale,
   'prep',jsonb_build_object('combos',v_combos,'dishes',v_dishes,'addons',v_addons),
-  'packing',v_packing,'route',v_route,'routeLocked',NOT v_entitled,
-  'routeRestricted',v_entitled AND NOT v_can_orders);
+  'packing',v_packing,'route',v_route);
+END $$;
+
+CREATE FUNCTION app_private.tiffin_job_card_at(p_outlet text,p_date date,p_slot text,p_now timestamptz)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_org text; v_entitled boolean; v_can_orders boolean;
+BEGIN
+ IF NOT app_private.tiffin_can(p_outlet,'read') THEN RAISE EXCEPTION 'Not allowed' USING ERRCODE='42501'; END IF;
+ IF p_date IS NULL OR p_now IS NULL OR p_slot IS NULL OR p_slot NOT IN ('lunch','dinner') THEN
+  RAISE EXCEPTION 'Invalid job card' USING ERRCODE='22023'; END IF;
+ SELECT organization_id INTO v_org FROM restaurants WHERE id=p_outlet;
+ v_entitled:=app_private.entitlement_allowed(v_org,'ordering.new') OR app_private.is_community_edition();
+ v_can_orders:=app_private.can_outlet(p_outlet,'orders.read');
+ RETURN app_private.tiffin_job_card_core(v_org,p_outlet,p_date,p_slot,p_now,v_entitled AND v_can_orders)
+  || jsonb_build_object('routeLocked',NOT v_entitled,'routeRestricted',v_entitled AND NOT v_can_orders);
 END $$;
 
 CREATE FUNCTION app_private.tiffin_job_card(p_outlet text,p_date date,p_slot text) RETURNS jsonb
@@ -129,6 +139,7 @@ BEGIN
  RETURN app_private.tiffin_job_card_at(p_outlet,p_date,p_slot,clock_timestamp());
 END $$;
 
-REVOKE ALL ON FUNCTION app_private.tiffin_job_card_at(text,date,text,timestamptz),
+REVOKE ALL ON FUNCTION app_private.tiffin_job_card_core(text,text,date,text,timestamptz,boolean),
+ app_private.tiffin_job_card_at(text,date,text,timestamptz),
  app_private.tiffin_job_card(text,date,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app_private.tiffin_job_card(text,date,text) TO menuminute_app;

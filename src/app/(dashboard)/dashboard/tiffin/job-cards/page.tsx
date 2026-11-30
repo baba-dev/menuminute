@@ -7,8 +7,10 @@ import { getDefaultOrActiveRestaurant } from "@/modules/restaurants/service";
 import { tiffinNavEnabled } from "@/modules/tiffin/dashboard-access";
 import { readJobCard, type JobCard } from "@/modules/tiffin/job-cards";
 import { readTiffinMenu } from "@/modules/tiffin/service";
+import { listShareLinks } from "@/modules/tiffin/share-links";
 import { JOB_CARD_VIEWS, JobCardView } from "./job-card";
 import { PrintButton } from "./print-button";
+import { ShareLinks } from "./share-links";
 import "../tiffin.css";
 import "./print.css";
 
@@ -56,6 +58,9 @@ export default async function JobCardsPage({ searchParams }: { searchParams: Pro
     else throw error;
   }
 
+  // Share links need the Ordering entitlement; a failed list just hides existing links.
+  const links =
+    card && !card.routeLocked ? await listShareLinks(actor, outlet.id).catch(() => []) : [];
   const href = (next: Partial<Search>) => {
     const params = new URLSearchParams({ date, slot, view, ...next });
     return `/dashboard/tiffin/job-cards?${params.toString()}`;
@@ -126,6 +131,16 @@ export default async function JobCardsPage({ searchParams }: { searchParams: Pro
             currency={menu.outlet.currency}
             title={`${VIEW_LABEL[view]} · ${slot === "lunch" ? "Lunch" : "Dinner"} · ${date}`}
           />
+          {!card.routeLocked ? (
+            <ShareLinks
+              key={`${date}-${slot}-${view}`}
+              outletId={outlet.id}
+              date={date}
+              slot={slot}
+              view={view}
+              initialLinks={links}
+            />
+          ) : null}
         </>
       ) : null}
     </main>

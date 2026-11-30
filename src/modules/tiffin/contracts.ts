@@ -147,3 +147,6 @@ export const publicWeekSlotHintsSchema = z
     soldOut: z.boolean(),
   })
   .strict();
+
+/** Days after a booking's meal date that its delivery address, delivery notes and guest phone are erased. */
+export const TIFFIN_ADDRESS_RETENTION_DAYS = 90;

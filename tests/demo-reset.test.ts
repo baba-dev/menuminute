@@ -88,6 +88,8 @@ const PRESERVED: Record<string, string> = {
   tiffin_areas: "tiffin planning table; never written for the demo outlet",
   // 0119: only app_private.tiffin_book writes it, and only for outlet_type='tiffin' outlets.
   tiffin_bookings: "tiffin booking link; never written for the demo outlet (a restaurant)",
+  tiffin_share_links:
+    "tiffin job-card share link; never written for the demo outlet (a restaurant)",
   tiffin_combo_addons: "tiffin planning table; never written for the demo outlet",
   tiffin_combo_items: "tiffin planning table; never written for the demo outlet",
   tiffin_combos: "tiffin planning table; never written for the demo outlet",

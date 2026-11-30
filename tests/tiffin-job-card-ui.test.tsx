@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { JobCardView } from "../src/app/(dashboard)/dashboard/tiffin/job-cards/job-card";
+import { ShareLinks } from "../src/app/(dashboard)/dashboard/tiffin/job-cards/share-links";
 import { AreasEditor } from "../src/app/(dashboard)/dashboard/tiffin/areas/areas-editor";
 import type { JobCard } from "../src/modules/tiffin/job-cards";
 
@@ -228,5 +229,77 @@ describe("areas editor", () => {
     render(<AreasEditor outletId="o1" initialAreas={many} />);
     expect((screen.getByLabelText("New area name") as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(/limit of 50/)).toBeTruthy();
+  });
+});
+
+describe("share links controls", () => {
+  const link = {
+    id: "l1",
+    date: "2030-01-02",
+    slot: "lunch",
+    view: "route",
+    expiresAt: "2030-01-02T14:30:00Z",
+    revoked: false,
+    expired: false,
+  };
+
+  it("creates a link, shows the full URL once with a warning and the exact request", async () => {
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...link, id: "l2", token: "f".repeat(64) }), { status: 201 })
+      );
+    vi.stubGlobal("fetch", fn);
+    render(
+      <ShareLinks outletId="o1" date="2030-01-02" slot="lunch" view="route" initialLinks={[]} />
+    );
+    expect(screen.getByText(/phone numbers and addresses/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create share link" }));
+    const input = (await screen.findByLabelText("Share link")) as HTMLInputElement;
+    expect(input.value).toMatch(new RegExp(`/j/${"f".repeat(64)}$`));
+    expect(screen.getByText(/not shown again/)).toBeTruthy();
+    expect(fn).toHaveBeenCalledWith(
+      "/api/tiffin/o1/share-links",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ date: "2030-01-02", slot: "lunch", view: "route" }),
+      })
+    );
+  });
+
+  it("revokes a link and removes it from the active list", async () => {
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "l1", revoked: true }), { status: 200 })
+      );
+    vi.stubGlobal("fetch", fn);
+    render(
+      <ShareLinks outletId="o1" date="2030-01-02" slot="lunch" view="route" initialLinks={[link]} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Revoke route link/ }));
+    await waitFor(() => expect(screen.getByText(/No active share links/)).toBeTruthy());
+    expect(fn.mock.calls[0]![1]).toMatchObject({
+      method: "DELETE",
+      body: JSON.stringify({ id: "l1" }),
+    });
+  });
+
+  it("shows server errors in an alert", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "Share links need the Ordering plan" }), {
+          status: 422,
+        })
+      )
+    );
+    render(
+      <ShareLinks outletId="o1" date="2030-01-02" slot="lunch" view="prep" initialLinks={[]} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Create share link" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Share links need the Ordering plan"
+    );
   });
 });

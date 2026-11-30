@@ -165,6 +165,10 @@ const SAFE_22023 = new Set([
   "Area not allowed",
   "Area already exists",
   "Area limit reached",
+  "Share links need the Ordering plan",
+  "Invalid share link",
+  "Share link not allowed",
+  "Share link limit reached",
 ]);
 
 /**
