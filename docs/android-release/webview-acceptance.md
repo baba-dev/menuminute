@@ -1,0 +1,34 @@
+# WebView migration — closed-testing acceptance
+
+This document supersedes TWA-specific launcher and browser capability statements in earlier Android release documents. Web and older TWA clients remain supported by the server.
+
+## Release sequence
+
+1. Review the PR, including authentication, billing and origin-boundary code. Require green quality, tests, typecheck, build and emulator smoke.
+2. Deploy the corresponding web release before distributing the new Android binary. Verify the relative launch redirect, Play cookie and verified App Links on the real HTTPS origin.
+3. Generate the existing protected signed AAB candidate from reviewed main, using the current upload key and a higher version code.
+4. Install from Play Internal testing. Confirm the installed package remains `com.bababuilds.menuminute`. Record app, WebView, Android and web release versions.
+5. Exercise the following on physical devices before uploading the closed-track release.
+
+| Area | Required evidence |
+| --- | --- |
+| Launch | Native WebView activity foreground; splash then real login; signed-in restart; no Chrome handoff for normal UI |
+| UI | Light/dark, 320–430 px phones, tablet, keyboard, rotation, cutout, navigation and offline retry |
+| Authentication | Email login, registration, verification, TOTP and logout; Google in external browser; explicit approval, wrong verifier, replay, expiration, revoked source, cancellation and return link |
+| Billing | Both allowed SKUs, monthly base plan, cancellation, pending purchase, restore, server-verified entitlement and acknowledgement; no external SaaS checkout |
+| Uploads | Gallery, camera capture, camera denial, QR camera, malformed URI; import wizard and upload progress |
+| Downloads | PDF, CSV, images, blob links, Android share/save, authenticated download without redirecting cookies |
+| POS/KDS | Order lifecycle, payment attestation, native receipt intent, paired SPP and USB printer, PDF, reconnect without duplicate sale |
+| Limits | BLE controls hidden, background push disabled with a notice, Google account linking on website only |
+
+## Security and maintenance
+
+- Only the exact HTTPS first-party origin can send main-frame native messages. No unrestricted JavaScript interface, cleartext, file URL access, mixed content or TLS override.
+- Browser handoff codes expire after 90 seconds and are consumed atomically only with the initiating verifier. No session token crosses the bridge. Browser approval shows the account and a comparison code. Existing auth hooks and MFA gates remain authoritative.
+- Android does not grant subscription entitlements or acknowledge purchases. The server re-queries Play and binds ownership.
+- Native file downloads never follow redirects with authenticated cookies. Native print intents reconstruct an explicit in-app intent and retain server-grant validation.
+- Android versioning/signing automation remains unchanged. Native BLE and FCM are follow-up work. Never advertise hardware compatibility before testing.
+
+## Current evidence
+
+Source implementation and review only. CI, Android compilation, on-device verification, Play purchase testing and physical printing are release blockers until results are recorded. Do not treat the 14-day testing requirement as a substitute for these checks.

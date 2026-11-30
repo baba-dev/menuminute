@@ -22,6 +22,8 @@ export async function POST(request: Request) {
     if (!androidHandoffSameOrigin(request.headers)) return new Response("Invalid origin", { status: 403, headers });
     if (!(await allowAndroidHandoff(request.headers, "issue")))
       return new Response("Try again later", { status: 429, headers });
+    if (!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))
+      return new Response("Invalid form", { status: 415, headers });
     const raw = await boundedBytes(request, 1024);
     const challenge = new URLSearchParams(raw.toString("utf8")).get("challenge");
     if (!challenge || !handoffValue.safeParse(challenge).success)

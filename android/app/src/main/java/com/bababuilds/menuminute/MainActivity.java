@@ -28,12 +28,14 @@ import java.util.Collections;
 
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://food.bababuilds.com";
-    private static final int PICK_FILE = 101, CAMERA_PERMISSION = 102;
+    private static final int PICK_FILE = 101, CAMERA_PERMISSION = 102, FILE_CAMERA_PERMISSION = 103;
     private WebView web;
     private FrameLayout root, overlay;
     private ValueCallback<Uri[]> chooser;
     private Uri cameraUri;
     private PermissionRequest cameraRequest;
+    private WebChromeClient.FileChooserParams pendingChooser;
+    private long lastPrintAt;
     private NativeBilling billing;
     private NativeDownloads downloads;
     private String pendingLink;
@@ -81,13 +83,8 @@ public final class MainActivity extends Activity {
     }
 
     private void configureInsets() {
-        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-            == Configuration.UI_MODE_NIGHT_YES;
-        int status = getColor(dark ? R.color.mm_status_bar_dark : R.color.mm_status_bar);
-        int nav = getColor(dark ? R.color.mm_navigation_bar_dark : R.color.mm_navigation_bar);
-        root.setBackgroundColor(nav);
-        getWindow().setStatusBarColor(status);
-        getWindow().setNavigationBarColor(nav);
+        applyTheme((getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -96,11 +93,21 @@ public final class MainActivity extends Activity {
                 v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
                 return WindowInsets.CONSUMED;
             });
+            root.requestApplyInsets();
+        }
+    }
+
+    private void applyTheme(boolean dark) {
+        int status = getColor(dark ? R.color.mm_status_bar_dark : R.color.mm_status_bar);
+        int nav = getColor(dark ? R.color.mm_navigation_bar_dark : R.color.mm_navigation_bar);
+        root.setBackgroundColor(nav);
+        getWindow().setStatusBarColor(status);
+        getWindow().setNavigationBarColor(nav);
+        if (Build.VERSION.SDK_INT >= 30) {
             if (getWindow().getInsetsController() != null) {
                 int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                 getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : light, light);
             }
-            root.requestApplyInsets();
         } else {
             getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
@@ -186,18 +193,45 @@ public final class MainActivity extends Activity {
                                 if (authReply != null) authReply.accept(null,"Previous sign-in cancelled");
                                 authChallenge = challenge;
                                 authReply = respond;
-                                try { new CustomTabsIntent.Builder().build().launchUrl(this, url); }
-                                catch (Exception e) {
-                                    authChallenge = null; authReply = null;
-                                    respond.accept(null,"No browser available");
-                                }
+                                new AlertDialog.Builder(this).setTitle("Continue in browser")
+                                    .setMessage("Confirm this code on the browser's approval screen: " + challenge.substring(0, 8).toUpperCase(java.util.Locale.ROOT))
+                                    .setPositiveButton("Continue", (dialog, which) -> {
+                                        try { new CustomTabsIntent.Builder().build().launchUrl(this, url); }
+                                        catch (Exception e) {
+                                            authChallenge = null; authReply = null;
+                                            respond.accept(null,"No browser available");
+                                        }
+                                    })
+                                    .setNegativeButton("Cancel", (dialog, which) -> {
+                                        authChallenge = null; authReply = null; respond.accept(null,"Sign-in cancelled");
+                                    })
+                                    .setOnCancelListener(dialog -> {
+                                        authChallenge = null; authReply = null; respond.accept(null,"Sign-in cancelled");
+                                    }).show();
                                 break;
+                            }
+                            case "theme.set": applyTheme("dark".equals(req.optString("mode"))); respond.accept(true,null); break;
+                            case "print.document": {
+                                long now = android.os.SystemClock.elapsedRealtime();
+                                if (now - lastPrintAt < 2000) { respond.accept(null,"Print already requested"); break; }
+                                lastPrintAt = now;
+                                android.print.PrintManager manager = (android.print.PrintManager)getSystemService(PRINT_SERVICE);
+                                if (manager == null) { respond.accept(null,"Printing unavailable"); break; }
+                                manager.print("MenuMinute", web.createPrintDocumentAdapter("MenuMinute"),
+                                    new android.print.PrintAttributes.Builder().build());
+                                respond.accept(true,null); break;
                             }
                             case "download.blob": downloads.saveBlob(req, respond); break;
                             default: respond.accept(null,"Unsupported native action");
                         }
                     } catch (Exception ignored) { }
                 });
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+            && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addDocumentStartJavaScript(web,
+                "(()=>{if(window!==top)return;window.print=()=>{try{MenuMinuteNative.postMessage(JSON.stringify({id:'printDocument',action:'print.document'}))}catch(e){alert('Printing unavailable')}}})()",
+                Collections.singleton(ORIGIN));
         }
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -230,9 +264,13 @@ public final class MainActivity extends Activity {
             }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {
                 handler.cancel();
+                if (web.getUrl() == null || error.getUrl().equals(web.getUrl())) showError();
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // A crashed renderer cannot be reused. Do not replay a financial form.
+                root.removeView(view);
+                view.destroy();
+                web = null;
                 recreate();
                 return true;
             }
@@ -243,24 +281,11 @@ public final class MainActivity extends Activity {
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = callback;
                 cameraUri = null;
-                try {
-                    Intent pick = params.createIntent();
-                    Intent select = Intent.createChooser(pick, "Choose a file");
-                    boolean image = false;
-                    for (String type : params.getAcceptTypes()) if (type.startsWith("image/")) image = true;
-                    if (image && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                        File dir = new File(getCacheDir(), "camera");
-                        if (!dir.exists()) dir.mkdirs();
-                        File file = File.createTempFile("menu-", ".jpg", dir);
-                        cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName()+".fileprovider", file);
-                        Intent capture = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
-                        capture.setClipData(ClipData.newRawUri("photo", cameraUri));
-                        capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                        if (params.isCaptureEnabled()) select = capture;
-                        else select.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{capture});
-                    }
-                    startActivityForResult(select, PICK_FILE);
-                } catch (Exception error) { chooser.onReceiveValue(null); chooser = null; }
+                boolean image = isImageChooser(params);
+                if (image && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    pendingChooser = params;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, FILE_CAMERA_PERMISSION);
+                } else launchFileChooser(params);
                 return true;
             }
             @Override public void onPermissionRequest(PermissionRequest request) {
@@ -287,6 +312,31 @@ public final class MainActivity extends Activity {
                 web.evaluateJavascript(script, null);
             }
         });
+    }
+
+    private boolean isImageChooser(WebChromeClient.FileChooserParams params) {
+        for (String type : params.getAcceptTypes()) if (type.startsWith("image/")) return true;
+        return false;
+    }
+
+    private void launchFileChooser(WebChromeClient.FileChooserParams params) {
+        if (chooser == null) return;
+        try {
+            Intent pick = params.createIntent();
+            Intent select = Intent.createChooser(pick, "Choose a file");
+            if (isImageChooser(params) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                File dir = new File(getCacheDir(), "camera");
+                if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Camera storage unavailable");
+                File file = File.createTempFile("menu-", ".jpg", dir);
+                cameraUri = FileProvider.getUriForFile(this, getPackageName()+".fileprovider", file);
+                Intent capture = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                capture.setClipData(ClipData.newRawUri("photo", cameraUri));
+                capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                if (params.isCaptureEnabled()) select = capture;
+                else select.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{capture});
+            }
+            startActivityForResult(select, PICK_FILE);
+        } catch (Exception error) { chooser.onReceiveValue(null); chooser = null; }
     }
 
     private void openExternal(Uri uri) {
@@ -333,6 +383,12 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == FILE_CAMERA_PERMISSION && pendingChooser != null) {
+            WebChromeClient.FileChooserParams params = pendingChooser;
+            pendingChooser = null;
+            launchFileChooser(params); // gallery remains available after denial
+            return;
+        }
         if (code == CAMERA_PERMISSION && cameraRequest != null) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED
                 && trusted(cameraRequest.getOrigin()) && trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl())))
@@ -347,14 +403,19 @@ public final class MainActivity extends Activity {
         if (request != PICK_FILE || chooser == null) return;
         Uri[] values = result == RESULT_OK ? WebChromeClient.FileChooserParams.parseResult(result, data) : null;
         if (result == RESULT_OK && values == null && cameraUri != null) values = new Uri[]{cameraUri};
-        if (values != null) for (Uri value : values) if (!"content".equals(value.getScheme())) { values = null; break; }
+        if (values != null) for (Uri value : values) {
+            if (!"content".equals(value.getScheme()) ||
+                ((getPackageName()+".fileprovider").equals(value.getAuthority()) && !value.equals(cameraUri))) {
+                values = null; break;
+            }
+        }
         chooser.onReceiveValue(values);
         chooser = null;
         cameraUri = null;
     }
 
     @Override public void onBackPressed() {
-        if (web.canGoBack() && !failed) web.goBack();
+        if (web != null && web.canGoBack() && !failed) web.goBack();
         else super.onBackPressed();
     }
     @Override protected void onPause() {
@@ -362,6 +423,7 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        if (authReply != null) { authReply.accept(null,"Sign-in interrupted"); authReply = null; }
         if (chooser != null) chooser.onReceiveValue(null);
         if (cameraRequest != null) cameraRequest.deny();
         if (billing != null) billing.close();

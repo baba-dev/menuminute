@@ -137,10 +137,10 @@ export function RegistrationForm({ googleEnabled = false }: { googleEnabled?: bo
                 setError("");
                 try {
                   if (isAndroidWebView()) {
-  await signInThroughAndroidBrowser(next);
-  return;
-}
-const result = await authClient.signIn.social({
+                    await signInThroughAndroidBrowser(next);
+                    return;
+                  }
+                  const result = await authClient.signIn.social({
                     provider: "google",
                     requestSignUp: true,
                     callbackURL: "/login" + (next ? "?next=" + encodeURIComponent(next) : ""),

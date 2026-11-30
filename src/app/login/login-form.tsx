@@ -68,10 +68,10 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
               setError("");
               try {
                 if (isAndroidWebView()) {
-  await signInThroughAndroidBrowser(next);
-  return;
-}
-const result = await authClient.signIn.social({
+                  await signInThroughAndroidBrowser(next);
+                  return;
+                }
+                const result = await authClient.signIn.social({
                   provider: "google",
                   // One seamless flow: unknown Google accounts are registered, with the
                   // disclosed current terms recorded server-side, then routed via /login

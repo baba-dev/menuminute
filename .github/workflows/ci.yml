@@ -585,7 +585,7 @@ jobs:
         uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4
 
   android_twa:
-    name: Android API 36 WebView build
+    name: Android API 36 TWA build
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

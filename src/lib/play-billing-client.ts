@@ -1,5 +1,5 @@
 /**
- * Browser-side Google Play Billing via the Digital Goods API (Chrome in a Trusted Web Activity).
+ * Google Play Billing via the native WebView bridge or the existing TWA Digital Goods API.
  * Nothing here grants an entitlement: it only collects a purchase token and hands it to the server,
  * which re-queries Google Play before anything is unlocked.
  */
@@ -33,7 +33,10 @@ function browserWindow(): PlayBillingWindow {
 
 /** The purchase sheet exists only when Chrome exposes both APIs, i.e. inside the Play app. */
 export function playBillingSupported(w: PlayBillingWindow = browserWindow()): boolean {
-  return Boolean(nativePort(w)) || (typeof w.getDigitalGoodsService === "function" && typeof w.PaymentRequest === "function");
+  return (
+    Boolean(nativePort(w)) ||
+    (typeof w.getDigitalGoodsService === "function" && typeof w.PaymentRequest === "function")
+  );
 }
 
 export class PlayPurchaseCancelled extends Error {
@@ -93,7 +96,10 @@ export async function listPlayPurchaseTokens(
   const port = nativePort(w);
   if (port) {
     const tokens = await nativeRequest(port, "billing.restore", { sku });
-    if (!Array.isArray(tokens) || !tokens.every((token) => typeof token === "string" && token.length >= 16))
+    if (
+      !Array.isArray(tokens) ||
+      !tokens.every((token) => typeof token === "string" && token.length >= 16)
+    )
       throw new Error("Google Play restore returned an invalid response.");
     return tokens as string[];
   }
