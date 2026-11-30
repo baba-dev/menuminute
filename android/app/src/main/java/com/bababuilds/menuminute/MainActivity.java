@@ -68,7 +68,7 @@ public final class MainActivity extends Activity {
         String p = uri.getPath();
         if (p == null) return false;
         for (String prefix : new String[]{"/app", "/login", "/dashboard", "/kitchen",
-                "/invite", "/verify-email", "/reset-password", "/api/app/launch"}) {
+                "/invite", "/verify-email", "/reset-password", "/api/app/launch", "/android/notification"}) {
             if (p.equals(prefix) || p.startsWith(prefix + "/")) return true;
         }
         return false;

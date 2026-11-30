@@ -18,6 +18,7 @@ import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
 import { isAndroidWebView } from "@/lib/android-native";
 import { signInThroughAndroidBrowser } from "@/lib/android-handoff-client";
+import { androidPushStatus, resetAndroidPush } from "@/lib/android-push-client";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { authNextKey, safeReturnPath } from "@/lib/auth-return";
 import { TERMS_VERSION } from "@/content/legal";
@@ -47,6 +48,13 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
     formState: { errors },
   } = useForm<Values>({ resolver: zodResolver(schema), shouldFocusError: true });
   const next = safeReturnPath(params.get("next"), "");
+  useEffect(() => {
+    // This form is rendered only when the server found no authenticated session.
+    if (isAndroidWebView())
+      void androidPushStatus().then((status) => {
+        if (status?.active) return resetAndroidPush();
+      });
+  }, []);
   useEffect(() => {
     if (rememberedEmail && !getValues("email")) setValue("email", rememberedEmail);
   }, [rememberedEmail, getValues, setValue]);

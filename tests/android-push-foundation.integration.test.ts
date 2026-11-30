@@ -40,6 +40,20 @@ describe("Android native push database foundation", () => {
         [[f.outlet.id]]
       );
       expect(claim.rows[0]?.result?.registrationToken).toBe(token);
+      const deliveryId = claim.rows[0]?.result?.id as string;
+      const destination = await withOutlet(actor, f.outlet.id, "orders.read", (tx) =>
+        tx.execute<{ destination: unknown }>(
+          sql`select app_private.android_push_destination(${deliveryId}) as destination`
+        )
+      );
+      expect(destination.rows[0]?.destination).toEqual({ outletId: f.outlet.id, kind: "order.created" });
+      const other = await fixture();
+      const denied = await withOutlet(other.actor, other.outlet.id, "orders.read", (tx) =>
+        tx.execute<{ destination: unknown }>(
+          sql`select app_private.android_push_destination(${deliveryId}) as destination`
+        )
+      );
+      expect(denied.rows[0]?.destination).toBeNull();
     });
     await register("rotated_" + crypto.randomUUID());
     await admin(async (_, pool) => {

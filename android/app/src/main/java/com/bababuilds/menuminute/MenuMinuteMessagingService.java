@@ -27,11 +27,11 @@ public final class MenuMinuteMessagingService extends FirebaseMessagingService {
         manager.createNotificationChannel(new NotificationChannel(channel,
             order ? "New orders" : "Kitchen activity",
             order ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT));
-        // No arbitrary URL or customer information from the payload. The authenticated
-        // dashboard resolves the user's current workspace; an alert is not an acknowledgement.
+        // No arbitrary URL or customer information from the payload. The server
+        // reauthorizes the opaque delivery before switching to its live workspace.
         Intent intent = new Intent(this, MainActivity.class)
             .setAction(Intent.ACTION_VIEW)
-            .setData(Uri.parse("https://food.bababuilds.com/dashboard"))
+            .setData(Uri.parse("https://food.bababuilds.com/android/notification?delivery=" + delivery))
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open = PendingIntent.getActivity(this, 0, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

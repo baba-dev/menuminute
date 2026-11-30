@@ -11,7 +11,13 @@ type Lease = {
 
 /** Optional lane; never blocks canonical order processing or the existing VAPID worker. */
 export function startAndroidPushDispatcher(pool: Pool) {
-  const settings = parseFcmSettings(process.env);
+  let settings: ReturnType<typeof parseFcmSettings>;
+  try {
+    settings = parseFcmSettings(process.env);
+  } catch {
+    console.error("[android-push] Invalid configuration; native alerts disabled");
+    return { close: async () => {} };
+  }
   if (!settings) return { close: async () => {} };
   const send = createFcmSender(settings);
   let stopping = false;

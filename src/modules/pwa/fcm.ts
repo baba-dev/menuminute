@@ -86,11 +86,12 @@ export function createFcmSender(settings: FcmSettings) {
   return async (registrationToken: string, installationId: string, kind: "order.created" | "kitchen.changed", deliveryId: string): Promise<FcmOutcome> => {
     try {
       if (!/^[a-f0-9]{32}$/.test(installationId) || !/^[a-zA-Z0-9_-]{1,128}$/.test(deliveryId)) return "failed";
+      const bearer = await accessToken();
       const response = await fetch(`https://fcm.googleapis.com/v1/projects/${settings.projectId}/messages:send`, {
         method: "POST",
         redirect: "error",
         signal: AbortSignal.timeout(8000),
-        headers: { authorization: "Bearer " + await accessToken(), "content-type": "application/json" },
+        headers: { authorization: "Bearer " + bearer, "content-type": "application/json" },
         body: JSON.stringify({
           message: {
             token: registrationToken,

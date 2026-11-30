@@ -255,3 +255,34 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION app_private.android_push_rotate(text,text) FROM PUBLIC,menuminute_worker,menuminute_billing;
 GRANT EXECUTE ON FUNCTION app_private.android_push_rotate(text,text) TO menuminute_app;
+
+-- Resolve a notification only for its original live session and current outlet/station rights.
+-- An opaque delivery ID is not a capability grant and cannot select an arbitrary URL.
+CREATE FUNCTION app_private.android_push_destination(p_delivery text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT jsonb_build_object('outletId',d.outlet_id,'kind',d.kind)
+ FROM app_private.android_push_deliveries d
+ JOIN app_private.android_push_subscriptions s ON s.id=d.subscription_id AND s.enabled AND s.outlet_id=d.outlet_id
+ JOIN app_private.android_installations i ON i.id=s.installation_id
+ JOIN sessions a ON a.id=i.session_id AND a.user_id=i.user_id AND a.expires_at>now()
+ JOIN restaurants r ON r.id=s.outlet_id AND r.organization_id=s.organization_id AND r.is_active
+ JOIN organizations o ON o.id=s.organization_id AND o.is_active
+ JOIN organization_members m ON m.organization_id=o.id AND m.user_id=i.user_id AND m.is_active
+ LEFT JOIN outlet_grants g ON g.organization_id=o.id AND g.member_id=m.id AND g.outlet_id=r.id
+ WHERE d.id=p_delivery AND d.created_at>now()-interval '24 hours'
+ AND d.status IN ('pending','accepted')
+ AND i.user_id=nullif(current_setting('app.actor_id',true),'')
+ AND i.session_id=nullif(current_setting('app.session_id',true),'')
+ AND (m.role IN ('owner','admin') OR g.roles && ARRAY['manager','service','kitchen']::text[])
+ AND ((d.kind='order.created' AND s.new_orders) OR (d.kind='kitchen.changed' AND s.kitchen_updates))
+ AND (d.kind<>'kitchen.changed' OR m.role IN ('owner','admin') OR g.roles && ARRAY['manager']::text[]
+ OR EXISTS(
+   SELECT 1 FROM outbox_events oe
+   JOIN kitchen_events ke ON ke.outlet_id=d.outlet_id AND ke.seq=(oe.payload->>'seq')::bigint
+   JOIN kitchen_work kw ON kw.id=ke.work_id AND kw.outlet_id=d.outlet_id
+   JOIN kitchen_station_members sm ON sm.outlet_id=d.outlet_id AND sm.station_id=kw.station_id AND sm.member_id=m.id
+   WHERE oe.id=d.event_id
+ ))
+$$;
+REVOKE ALL ON FUNCTION app_private.android_push_destination(text) FROM PUBLIC,menuminute_worker,menuminute_billing;
+GRANT EXECUTE ON FUNCTION app_private.android_push_destination(text) TO menuminute_app;
