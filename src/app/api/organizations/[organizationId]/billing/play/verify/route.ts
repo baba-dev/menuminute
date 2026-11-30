@@ -12,10 +12,10 @@ import {
   isPlausiblePurchaseToken,
   fetchPlaySubscription,
   lookupPlayPurchase,
-  playOrganizationBinding,
   playProductForSku,
   reconcilePlayPurchase,
   recoverVerifiedPlayPurchase,
+  registerVerifiedLegacyPlay,
 } from "@/modules/billing/play";
 import { reservePlayPurchaseCall } from "@/modules/billing/play-rate-limit";
 
@@ -70,20 +70,10 @@ async function observed_POST(
       const recovered = await recoverVerifiedPlayPurchase(purchaseToken, verified, organizationId);
       // PR A purchases opened before the durable mapping shipped can still be
       // explicitly restored by the owner when the original binding matches.
-      if (
-        !recovered &&
-        (verified.obfuscatedProfileId ||
-          verified.obfuscatedAccountId !== playOrganizationBinding(organizationId))
-      )
-        throw new ForbiddenError("Purchase could not be associated with this organization.");
+      if (!recovered)
+        await registerVerifiedLegacyPlay(purchaseToken, verified, organizationId, actor.userId);
     }
 
-    // Owner-only binding of the verified token (database-enforced, never re-bindable).
-    await withActor(actor, async (tx) => {
-      await tx.execute(
-        sql`SELECT app_private.register_play_purchase(${purchaseToken},${organizationId},${product})`
-      );
-    });
     const result = await reconcilePlayPurchase({
       eventId: `verify:${crypto.randomUUID()}`,
       token: purchaseToken,

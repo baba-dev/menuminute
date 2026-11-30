@@ -10,11 +10,11 @@ const DAY = 86_400_000;
 const tokenOf = () => "tok_" + crypto.randomUUID().replace(/-/g, "") + "0123456789";
 
 async function register(f: F, token: string) {
-  await withActor(f.actor, (tx) =>
-    tx.execute(
-      sql`SELECT app_private.register_play_purchase(${token},${f.outlet.organizationId},'ordering')`
-    )
-  );
+  await owner("SELECT app_private.register_verified_legacy_play($1,$2,'ordering',$3)", [
+    token,
+    f.outlet.organizationId,
+    f.actor.userId,
+  ]);
 }
 async function record(
   token: string,
@@ -72,7 +72,7 @@ describe("Google Play purchase ledger", () => {
               has_function_privilege('menuminute_billing','app_private.record_play_state(text,text,text,text,text,text,timestamptz,boolean,text,text,boolean,boolean,text)','EXECUTE') billing,
               has_function_privilege('menuminute_app','app_private.register_play_purchase(text,text,text)','EXECUTE') reg`
     );
-    expect(priv[0]).toEqual({ app: false, billing: true, reg: true });
+    expect(priv[0]).toEqual({ app: false, billing: true, reg: false });
     const tablePriv = await owner<{ c: boolean }>(
       "select has_table_privilege('menuminute_app','app_private.play_purchases','SELECT') c"
     );
@@ -154,6 +154,12 @@ describe("Google Play purchase ledger", () => {
     await record(token, "active", new Date(Date.now() + 20 * DAY));
     expect(await orderingAllowed(f)).toBe(true);
     expect((await record(token, "revoked", new Date(Date.now() + 20 * DAY))).entitled).toBe(false);
+    expect(await orderingAllowed(f)).toBe(false);
+    // Later restore/RTDN/sweep reporting the same refunded order cannot revive it.
+    expect(await record(token, "active", new Date(Date.now() + 20 * DAY))).toMatchObject({
+      state: "revoked",
+      entitled: false,
+    });
     expect(await orderingAllowed(f)).toBe(false);
 
     const g = await fixture();
@@ -267,11 +273,12 @@ describe("Kitchen Pro through Google Play", () => {
       enabled,
     ]);
   const registerAs = (f: F, token: string, product: string) =>
-    withActor(f.actor, (tx) =>
-      tx.execute(
-        sql`SELECT app_private.register_play_purchase(${token},${f.outlet.organizationId},${product})`
-      )
-    );
+    owner("SELECT app_private.register_verified_legacy_play($1,$2,$3,$4)", [
+      token,
+      f.outlet.organizationId,
+      product,
+      f.actor.userId,
+    ]);
   async function recordKitchen(token: string, state: string, expiry: Date) {
     const rows = await owner<{ r: { state: string; entitled: boolean } }>(
       "select app_private.record_play_state($1,$2,'kitchen_pro','menuminute_kitchen_pro','monthly',$3,$4,true,'GPA.9999-8888-7777-66666',null,false,true,'INR') r",

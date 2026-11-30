@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { z } from "zod";
 import { env } from "@/lib/config/env";
 import { ValidationError } from "@/lib/errors";
-import { billingQuery } from "@/modules/billing/razorpay";
+import { billingQuery, withPlayReconciliationLock } from "@/modules/billing/razorpay";
 
 /**
  * Google Play Billing server integration.
@@ -297,6 +297,25 @@ export async function lookupPlayPurchase(
 }
 
 /** Recover only from a Developer API snapshot, never from the RTDN/client payload. */
+export async function registerVerifiedLegacyPlay(
+  token: string,
+  snapshot: PlaySubscriptionSnapshot,
+  organizationId: string,
+  actorId: string
+): Promise<void> {
+  if (
+    snapshot.obfuscatedProfileId ||
+    snapshot.obfuscatedAccountId !== playOrganizationBinding(organizationId)
+  )
+    throw new ValidationError("Purchase could not be associated with this organization");
+  await billingQuery("SELECT app_private.register_verified_legacy_play($1,$2,$3,$4) AS state", [
+    token,
+    organizationId,
+    snapshot.product,
+    actorId,
+  ]);
+}
+
 export async function recoverVerifiedPlayPurchase(
   token: string,
   snapshot: PlaySubscriptionSnapshot,
@@ -356,6 +375,14 @@ async function writePlayState(
  * later paid cycle.
  */
 export async function reconcilePlayPurchase(params: {
+  eventId: string;
+  token: string;
+  revokeIfOrder?: string;
+}): Promise<PlayReconcileResult> {
+  return withPlayReconciliationLock(params.token, () => reconcileLocked(params));
+}
+
+async function reconcileLocked(params: {
   eventId: string;
   token: string;
   revokeIfOrder?: string;

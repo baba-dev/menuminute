@@ -1,3 +1,12 @@
+-- The provider-verified order ID is the refund fence, not a transient RTDN flag.
+CREATE TABLE app_private.play_voided_orders (
+ purchase_token text NOT NULL REFERENCES app_private.play_purchases(purchase_token),
+ order_id text NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(purchase_token,order_id)
+);
+REVOKE ALL ON app_private.play_voided_orders FROM PUBLIC,menuminute_app,menuminute_worker,menuminute_billing;
+
 -- Known-token reconciliation: no provider credentials or tokens exposed to app/worker roles.
 -- Pending cancellation can legitimately have no expiry. Do not invent a paid period.
 CREATE OR REPLACE FUNCTION app_private.record_play_state(
@@ -32,11 +41,40 @@ BEGIN
   INSERT INTO app_private.play_events(event_id,purchase_token,kind,resulting_state)
     VALUES(p_event,p_token,'state',p_state) ON CONFLICT (event_id) DO NOTHING;
 
+  IF p_state='revoked' AND p_order IS NOT NULL THEN
+    INSERT INTO app_private.play_voided_orders(purchase_token,order_id) VALUES(p_token,p_order)
+    ON CONFLICT DO NOTHING;
+  END IF;
+  -- A later restore/sweep cannot resurrect a refunded order. A genuine new
+  -- order may restore access; absence of an order is not evidence of renewal.
+  IF p_state IN ('active','canceled','grace') AND (
+    EXISTS(SELECT 1 FROM app_private.play_voided_orders v WHERE v.purchase_token=p_token
+      AND v.order_id=COALESCE(p_order,pur.latest_order_id))
+    OR (pur.state='revoked' AND (p_order IS NULL OR p_order IS NOT DISTINCT FROM pur.latest_order_id))
+  ) THEN p_state:='revoked'; END IF;
+  IF p_linked_token IS NOT NULL AND EXISTS(
+    SELECT 1 FROM app_private.play_purchases old WHERE old.purchase_token=p_linked_token
+     AND old.organization_id<>pur.organization_id
+  ) THEN RAISE EXCEPTION 'Linked purchase belongs to another organization' USING ERRCODE='42501'; END IF;
   entitled:=p_state IN ('active','canceled','grace') AND p_expiry>clock_timestamp();
   new_state:=CASE WHEN p_state IN ('active','canceled','grace') AND NOT entitled THEN 'expired' ELSE p_state END;
 
   SELECT * INTO cur FROM entitlement_grants WHERE id=pur.active_grant_id;
 
+  IF entitled AND (pur.state='conflict' OR EXISTS(
+    SELECT 1 FROM app_private.razorpay_subscriptions r WHERE r.organization_id=pur.organization_id
+    AND (r.status IN ('authenticated','active','pending') AND r.cancel_requested_at IS NULL
+      OR r.current_end>clock_timestamp())
+  )) THEN
+    UPDATE entitlement_grants SET revoked_at=clock_timestamp()
+      WHERE id=pur.active_grant_id AND revoked_at IS NULL;
+    UPDATE app_private.play_purchases SET state='conflict',expiry_time=p_expiry,
+      auto_renewing=p_auto_renewing,latest_order_id=COALESCE(p_order,latest_order_id),
+      play_product_id=p_play_product,base_plan_id=p_base_plan,test_purchase=p_test,
+      last_verified_at=clock_timestamp(),updated_at=clock_timestamp(),active_grant_id=NULL
+      WHERE purchase_token=p_token;
+    RETURN jsonb_build_object('state','conflict','entitled',false);
+  END IF;
   IF entitled THEN
     -- Only an operator-approved global Kitchen release allows provider-paid Kitchen grants.
     IF cap='kitchen.new' AND NOT app_private.kitchen_commerce_enabled()
@@ -191,3 +229,26 @@ BEGIN
   FROM app_private.play_purchases WHERE organization_id=p_org AND state<>'replaced'
  ),'[]'::jsonb);
 END $$;
+
+-- The ordinary app role must not pre-bind a bearer token. Only the billing
+-- identity can register a legacy token after Developer API and owner checks.
+REVOKE ALL ON FUNCTION app_private.register_play_purchase(text,text,text) FROM PUBLIC,menuminute_app,menuminute_worker,menuminute_billing;
+CREATE FUNCTION app_private.register_verified_legacy_play(p_token text,p_org text,p_product text,p_actor text)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v app_private.play_purchases%ROWTYPE;
+BEGIN
+ IF p_product NOT IN ('ordering','kitchen_pro') OR length(p_token) NOT BETWEEN 16 AND 4096
+ THEN RAISE EXCEPTION 'Invalid purchase' USING ERRCODE='22023'; END IF;
+ PERFORM 1 FROM organizations WHERE id=p_org AND is_active FOR UPDATE;
+ IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM organization_members m WHERE m.organization_id=p_org
+   AND m.user_id=p_actor AND m.is_active AND m.role='owner')
+ THEN RAISE EXCEPTION 'Owner authorization required' USING ERRCODE='42501'; END IF;
+ INSERT INTO app_private.play_purchases(purchase_token,organization_id,product_key,created_by)
+ VALUES(p_token,p_org,p_product,p_actor) ON CONFLICT(purchase_token) DO NOTHING;
+ SELECT * INTO v FROM app_private.play_purchases WHERE purchase_token=p_token;
+ IF v.organization_id<>p_org OR v.product_key<>p_product
+ THEN RAISE EXCEPTION 'Purchase already bound' USING ERRCODE='42501'; END IF;
+ RETURN v.state;
+END $$;
+REVOKE ALL ON FUNCTION app_private.register_verified_legacy_play(text,text,text,text) FROM PUBLIC,menuminute_app,menuminute_worker;
+GRANT EXECUTE ON FUNCTION app_private.register_verified_legacy_play(text,text,text,text) TO menuminute_billing;

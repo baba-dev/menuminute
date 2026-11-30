@@ -18,7 +18,10 @@ const m = vi.hoisted(() => ({
   },
 }));
 vi.mock("@/lib/config/env", () => ({ env: m.env }));
-vi.mock("@/modules/billing/razorpay", () => ({ billingQuery: m.query }));
+vi.mock("@/modules/billing/razorpay", () => ({
+  billingQuery: m.query,
+  withPlayReconciliationLock: (_token: string, work: () => Promise<unknown>) => work(),
+}));
 
 import {
   isPlausiblePurchaseToken,
