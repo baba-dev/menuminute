@@ -8,7 +8,7 @@ Nothing in this document is deployed. Merging is not deployment; production foll
 
 ## Implemented
 
-Phases 1 to 3 exist in the codebase behind `TIFFIN_ENABLED` (default false). Nothing is deployed and the feature is not
+Phases 1 to 4 exist in the codebase behind `TIFFIN_ENABLED` (default false). Nothing is deployed and the feature is not
 generally available. Merging is not deployment.
 
 ### Phase 1: foundations
@@ -113,7 +113,45 @@ generally available. Merging is not deployment.
   route. The entitlement helper is `ordering.new` (the CRM also accepts `kitchen.new`; parity is an open owner decision).
 - Server prices are authoritative; there is no hidden quantity cap.
 
-No customer list, ledger or subscription exists (phase 4).
+### Phase 4: customers, ledger, subscriptions
+
+- **Customers and ledger (migration 0124):** `tiffin_customers` (name, E.164 phone, optional area and address, status
+  active|archived|erased, hashed private-link token) and the append-only `tiffin_ledger_entries`. A database trigger
+  rejects UPDATE, DELETE and TRUNCATE for every role; an entry is reversed at most once; the balance is always the sum
+  of entries. Entries carry a fixed reason code and no free text, so a row can never hold personal data. Erasing a
+  customer clears name, phone, address, notes and the link hash in place and keeps ledger amounts. The ledger is a
+  record the owner keeps, not an invoice, a tax document or a payment, and a low balance never stops a meal.
+- **Subscriptions (migration 0125):** a weekday pattern per slot for one combo with add-ons and a quantity, pickup or
+  delivery (delivery uses the customer's area and address), start and optional end date, pause and end. Skips are per
+  date. Editing, pausing or ending releases upcoming booked meals before their cutoff.
+- **Materializer:** `app_private.tiffin_materialize` (worker only) books each due meal up to 7 days ahead, every 15
+  minutes, in its own sub-transaction: an ACCEPTED order, the booking (linked to the customer and subscription) and the
+  meal deduction commit together or not at all; one row per subscription and date makes it idempotent across overlap,
+  restarts and concurrent runs. Price is the live combo price at booking time. It books nothing (and only counts the
+  reason) for a closed, sold-out or not-offered day, a missing delivery address, live sales tax, an inactive outlet or
+  a missing Ordering plan. A skip or pause before the cutoff cancels the order and writes one reversal of the
+  deduction; a skip after the cutoff is refused.
+- **Subscriber private link:** `/s/<token>` (noindex, no-store, referrer-less, rate limited, identical not-found for
+  every non-match) with `GET/POST /api/public-tiffin/subscriber/<token>`. It shows the subscriber's own plans, upcoming
+  meals and balance as recorded by the outlet, and lets them skip, restore, pause and resume until each cutoff. No
+  phone, address, ledger entries or other customers are exposed.
+- **Owner pages:** `/dashboard/tiffin/customers` (list, add/edit, archive, erase, private link shown once, ledger with
+  payment recording and reversal, a banner for subscribers who owe) and `/dashboard/tiffin/subscriptions`.
+
+### Rules decided in phase 4
+
+- Ordering entitlement is required to create customers, ledger entries and subscriptions and for any meal to be
+  booked; reading stays possible after a lapse. Materialization stops (fail closed) without it.
+- Subscription orders are created `accepted` (the owner agreed to the plan) so they are not left to expire; they do
+  not trigger Kitchen Pro routing, which fires on a status change, so tiffin outlets use job cards for subscription
+  meals.
+- Subscription bookings are not capped by the Free monthly order limit because subscriptions need the Ordering plan.
+- A skipped meal before the cutoff credits the balance (one reversal per skip); the balance may go negative.
+- `tiffin_book`/`tiffin_book_at` were deliberately not refactored: the materializer repeats the order-write segment so
+  guest booking stays byte-for-byte unchanged. The two must be kept in step when order creation changes.
+- Not built in this phase (recorded, not hidden): the "Balance owed" flag on job-card packing and route rows, and a
+  separate dues page (dues are a banner on the subscribers page and `GET .../customers?dues`). Account deletion is a
+  manual support-desk process, so erasing a customer is an owner action; ledger amounts stay for statutory retention.
 
 ## Before enabling TIFFIN_ENABLED
 
@@ -136,7 +174,12 @@ Every item must be done, or explicitly accepted by the owner, before the flag is
 - [ ] The 90-day address and phone retention is accepted by the owner; the first worker scrub run is observed in the
       logs after enabling.
 - [ ] A real-device print test of the job card sheets (phone and desktop browsers) is done.
-- [ ] Share-link pages (`/j/<token>`) rely on the proxy's `x-real-ip` for their rate limit; confirm the live Nginx sets it
+- [ ] Migrations 0124 and 0125 shipped through the helper v7 path after a fresh verified backup; the worker image
+      running `tiffin_materialize` is the same release as the web (the first tick is logged as `tiffin.materialize`).
+- [ ] The owner has accepted that subscription meals are priced when booked (a combo price change changes future
+      deductions) and that subscription orders skip Kitchen Pro auto-routing.
+- [ ] A real-device test of `/s/<token>` (skip, restore, pause) and of a materialization run on a staging outlet.
+- [ ] Share-link and subscriber pages (`/j/<token>`, `/s/<token>`) rely on the proxy's `x-real-ip` for their rate limit; confirm the live Nginx sets it
       for that location.
 
 ## Operator notes
@@ -174,6 +217,8 @@ Every item must be done, or explicitly accepted by the owner, before the flag is
 - Migration 0114's CHECK swap takes an ACCESS EXCLUSIVE lock on `restaurants` and validates the whole table
   (harmless at current size). Ship it through the helper v7 path after a fresh verified backup. The rollback
   order is in the migration 0114 header.
+- Migrations 0124 and 0125 (phase 4) add tables and functions only; rollback order is in each header, and ledger rows
+  cannot be removed while the table exists by design.
 - Migrations 0118 to 0123 (phase 3): 0118 replaces the `fulfillment_valid` CHECK and redefines two mode lists, 0119 adds
   `tiffin_bookings` and the booking function, 0120 and 0121 redefine/add read functions, 0122 adds area commands and
   0123 adds the share-link table and the retention function (granted to `menuminute_worker` only). Rollback order is in
@@ -201,7 +246,7 @@ Every item must be done, or explicitly accepted by the owner, before the flag is
 1. **Contracts and foundations (implemented):** ADR, outlet type `tiffin` behind `TIFFIN_ENABLED`, schema for plans, combos and slots, with executable rollback. `TIFFIN_ENABLED` defaults to false, so tiffin outlets are unreachable in production until it is enabled.
 2. **Weekly menu and combos (implemented, behind the flag):** authoring, quotes, public view, date overrides.
 3. **Day booking and job cards (implemented, behind the flag):** booking with cutoff and cap, orders integration (delivery mode and order-to-slot link), the three job-card views, print, share links and address retention.
-4. **Customers, ledger and subscriptions:** owner-managed list, private link, ledger, materialization job, skips, pauses and dues.
+4. **Customers, ledger and subscriptions (implemented, behind the flag):** owner-managed list, private link, append-only ledger, materialization job, skips, pauses and dues.
 
 ### Why delivery mode and the slot link are in phase 3
 

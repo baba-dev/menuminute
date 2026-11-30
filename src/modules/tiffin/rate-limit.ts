@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { redisClient } from "@/lib/redis";
 import { tiffinFlagEnabled } from "./contracts";
 
-type Operation = "week" | "quote" | "book" | "job";
+type Operation = "week" | "quote" | "book" | "job" | "sub";
 const WINDOW_SECONDS = 60;
 
 /** Per verified source, per minute. The week response is large, unauthenticated and uncached. */
@@ -11,6 +11,7 @@ export const TIFFIN_SOURCE_LIMIT: Record<Operation, number> = {
   quote: 30,
   book: 10,
   job: 30,
+  sub: 30,
 };
 /** Per verified source and token, per minute. */
 export const TIFFIN_SOURCE_TOKEN_LIMIT: Record<Operation, number> = {
@@ -18,6 +19,7 @@ export const TIFFIN_SOURCE_TOKEN_LIMIT: Record<Operation, number> = {
   quote: 20,
   book: 6,
   job: 20,
+  sub: 20,
 };
 /**
  * Per token across all sources, per minute. Deliberately high: QR tokens are public, so a low
@@ -39,6 +41,7 @@ export const TIFFIN_GLOBAL_LIMIT: Record<Operation, number> = {
   quote: 1500,
   book: 600,
   job: 300,
+  sub: 300,
 };
 
 /** Counters are incremented in one Redis operation; the most specific quota is charged first. */

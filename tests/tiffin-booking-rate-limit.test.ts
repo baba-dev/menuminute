@@ -23,9 +23,9 @@ afterAll(async () => {
 
 describe("tiffin booking rate limits (real Redis)", () => {
   it("are conservative and leave the week and quote limits untouched", () => {
-    expect(TIFFIN_SOURCE_LIMIT).toEqual({ week: 60, quote: 30, book: 10, job: 30 });
-    expect(TIFFIN_SOURCE_TOKEN_LIMIT).toEqual({ week: 40, quote: 20, book: 6, job: 20 });
-    expect(TIFFIN_GLOBAL_LIMIT).toEqual({ week: 3000, quote: 1500, book: 600, job: 300 });
+    expect(TIFFIN_SOURCE_LIMIT).toEqual({ week: 60, quote: 30, book: 10, job: 30, sub: 30 });
+    expect(TIFFIN_SOURCE_TOKEN_LIMIT).toEqual({ week: 40, quote: 20, book: 6, job: 20, sub: 20 });
+    expect(TIFFIN_GLOBAL_LIMIT).toEqual({ week: 3000, quote: 1500, book: 600, job: 300, sub: 300 });
     expect(TIFFIN_TOKEN_LIMIT).toBe(2000);
     expect(TIFFIN_BOOK_TOKEN_LIMIT).toBe(300);
   });
