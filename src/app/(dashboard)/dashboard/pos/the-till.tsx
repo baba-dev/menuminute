@@ -203,6 +203,12 @@ export function TheTill({
   );
   const [taxRegistration, setTaxRegistration] = useState(seller?.taxRegistration ?? "");
   const commandRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  // Volatile only: never persist customer data or purchase state in web storage.
+  // An uncertain result must be reconciled, not transformed into a new sale.
+  const [uncertainSale, setUncertainSale] = useState<{
+    input: Record<string, unknown>;
+    key: string;
+  } | null>(null);
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       const settings = readTerminalReceiptSettings(outletId);
@@ -278,7 +284,7 @@ export function TheTill({
     }
   }
   const canCheckout = Boolean(
-    online && workspace.context.enabled && menu?.open && cart.length > 0 && !busy && taxQuote
+    online && !uncertainSale && workspace.context.enabled && menu?.open && cart.length > 0 && !busy && taxQuote
   );
 
   useEffect(() => {
@@ -565,8 +571,53 @@ export function TheTill({
     );
     commandRef.current = null;
   }
+  async function recoverUncertainSale() {
+    if (!uncertainSale || busy || !navigator.onLine) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const outcome = await json<
+        { state: "confirmed"; sale: PosSaleResult } | { state: "unconfirmed" }
+      >(
+        await fetch(endpoint, {
+          method: "POST",
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            action: "recover",
+            input: { ...uncertainSale.input, key: uncertainSale.key },
+          }),
+        })
+      );
+      if (outcome.state === "confirmed") {
+        setSuccess(outcome.sale);
+        setCart([]);
+        setMobileTicketOpen(false);
+        setUncertainSale(null);
+        commandRef.current = null;
+        setMessage(
+          "Original order verified in the register. No new sale was submitted and no receipt was automatically printed."
+        );
+        await refresh().catch(() => {
+          setMessage("Original sale confirmed. Register refresh unavailable; check the receipt directly.");
+        });
+      } else {
+        setMessage(
+          "No confirmed sale was found yet. The original request may still be processing. Do not place another sale; check the register and reconcile this attempt before starting over."
+        );
+      }
+    } catch {
+      setMessage(
+        "Could not verify the original sale. Do not submit a new order until the register and payment evidence have been checked."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit() {
-    if (!navigator.onLine || !menu || !canCheckout || !taxQuote || !taxPolicy) return;
+    if (!navigator.onLine || uncertainSale || !menu || !canCheckout || !taxQuote || !taxPolicy) return;
     const reservedWindow = printInvoice ? reserveReceiptWindow() : null;
     setBusy(true);
     setSubmitFeedback("idle");
@@ -598,6 +649,7 @@ export function TheTill({
     const fingerprint = JSON.stringify(payload);
     if (!commandRef.current || commandRef.current.fingerprint !== fingerprint)
       commandRef.current = { fingerprint, key: crypto.randomUUID() };
+    const attemptKey = commandRef.current.key;
     try {
       const result = await json<PosSaleResult>(
         await fetch(endpoint, {
@@ -642,11 +694,16 @@ export function TheTill({
       }
     } catch (e) {
       discardReservedWindow(reservedWindow);
-      if (e instanceof TypeError) {
+      if (
+        e instanceof TypeError ||
+        (e instanceof Error && e.name === "AbortError") ||
+        (e instanceof Error && "statusCode" in e && typeof e.statusCode === "number" && e.statusCode >= 500)
+      ) {
         // A lost fetch response may be a successfully committed order.
         setSubmitFeedback("idle");
+        setUncertainSale({ input: payload, key: attemptKey });
         setMessage(
-          "Connection interrupted. The order may have been recorded. Retry the unchanged cart to recover the same sale without duplicating it."
+          "The original sale outcome is unknown. Use Check original sale below before changing the ticket. No automatic retry will occur."
         );
       } else {
         feedback("error");
@@ -806,6 +863,25 @@ export function TheTill({
           <div role="alert" className="till-notice">
             {message}
           </div>
+        )}
+        {uncertainSale && (
+          <section role="alert" className="till-notice" aria-label="Unconfirmed POS submission">
+            <strong>Original sale needs verification</strong>
+            <p>
+              Checkout is locked to prevent a new operation while the previous result is unknown.
+              Check the existing sale before editing or abandoning this ticket. An absent result
+              does not prove the sale failed.
+            </p>
+            <button
+              type="button"
+              className="till-primary"
+              disabled={busy || !online}
+              onClick={() => void recoverUncertainSale()}
+            >
+              {busy ? "Checking original sale…" : "Check original sale (read-only)"}
+            </button>
+            <Link href="/dashboard/pos/ledger">Review POS ledger</Link>
+          </section>
         )}
         {success && (
           <div role="status" className="till-success">
@@ -1314,7 +1390,7 @@ export function TheTill({
               <button
                 type="button"
                 className="till-clear"
-                disabled={busy || !cart.length}
+                disabled={busy || !cart.length || !!uncertainSale}
                 onClick={() => {
                   setCart([]);
                   commandRef.current = null;
