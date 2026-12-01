@@ -23,7 +23,9 @@ describe("B6 Android source contracts", () => {
 
   it("keeps TLS failures closed and synchronizes only known appearance states", () => {
     expect(activity).toContain("handler.cancel();");
-    expect(activity).toContain('if (!"dark".equals(mode) && !"light".equals(mode))');
+    expect(activity).toContain('if (!"dark".equals(mode) && !"light".equals(mode)');
+    expect(activity).toContain('&& !"system".equals(mode)');
+    expect(activity).toContain('"system".equals(appearanceMode)');
     expect(activity).toContain("appearanceMode = mode;");
     expect(activity).toContain("onConfigurationChanged(Configuration next)");
   });

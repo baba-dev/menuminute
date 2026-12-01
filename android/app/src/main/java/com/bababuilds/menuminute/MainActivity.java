@@ -397,11 +397,16 @@ public final class MainActivity extends Activity {
                             }
                             case "theme.set": {
                                 String mode = req.optString("mode");
-                                if (!"dark".equals(mode) && !"light".equals(mode)) {
+                                if (!"dark".equals(mode) && !"light".equals(mode)
+                                    && !"system".equals(mode)) {
                                     respond.accept(null,"Invalid appearance mode"); break;
                                 }
                                 appearanceMode = mode;
-                                applyTheme("dark".equals(mode));
+                                boolean dark = "system".equals(mode)
+                                    ? (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                                        == Configuration.UI_MODE_NIGHT_YES
+                                    : "dark".equals(mode);
+                                applyTheme(dark);
                                 respond.accept(true,null); break;
                             }
                             case "print.document": {
