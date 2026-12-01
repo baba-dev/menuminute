@@ -14,7 +14,9 @@
 \`\`\`bash
 python3 scripts/android/b8-release-gate.py source
 python3 -m unittest discover -s tests/android -p 'test_*.py' -v
+
 # On an owner-controlled signing runner, after release APK assembly:
+
 aapt2 dump permissions app-release.apk > merged-permissions.txt
 python3 scripts/android/b8-release-gate.py apk-permissions merged-permissions.txt
 \`\`\`
@@ -45,8 +47,11 @@ Use the immutable **private** operator evidence record template:
 
 \`\`\`bash
 cp docs/android-release/b8-acceptance.template.json /secure/qa/b8-acceptance.json
+
 # Owner fills actual source/web SHAs, signed run ID, bundle digest, version code,
+
 # every gate status and its independently preserved evidence SHA256.
+
 python3 scripts/android/b8-evidence.py validate /secure/qa/b8-acceptance.json
 \`\`\`
 
@@ -56,7 +61,7 @@ The 8h telemetry sampler provides resource/process samples only; it does not cer
 
 ## Play declarations that need human review
 
-- The Android app is now **WebView**, not TWA. Google says the Data Safety form also covers data collected by first-party code in a WebView. Disclose account identifiers, guest/contact fields, orders and purchase history, uploaded images, diagnostics and appropriate service-provider sharing/retention, based on the *live* deployed app. See [Data Safety working matrix](data-safety.md). Do not claim that Android only requests INTERNET.
+- The Android app is now **WebView**, not TWA. Google says the Data Safety form also covers data collected by first-party code in a WebView. Disclose account identifiers, guest/contact fields, orders and purchase history, uploaded images, diagnostics and appropriate service-provider sharing/retention, based on the _live_ deployed app. See [Data Safety working matrix](data-safety.md). Do not claim that Android only requests INTERNET.
 - Current explicit manifest permissions include CAMERA, POST_NOTIFICATIONS, BLUETOOTH, BLUETOOTH_ADMIN, BLUETOOTH_CONNECT, BLUETOOTH_SCAN, older Android ACCESS_FINE_LOCATION/ACCESS_COARSE_LOCATION (both maxSdk 30), plus INTERNET. Dependency manifests may add Billing, FCM/wake and network permissions; inspect the **merged signed APK**.
 - For accounts created inside the app, Play requires in-app deletion initiation and a public web deletion option. The owner must test \`https://food.bababuilds.com/delete-account\` and verify actual retention. Review public \`/privacy\`, app-name/legal-entity consistency and marketing communications choices.
 - Digital software subscriptions sold inside the Play app must use compliant Play Billing unless a reviewed regional exception applies. Never display web Razorpay checkout or steering links. Keep \`PLAY_BILLING_ENABLED=false\` until B4 license tests, RTDN and financial reconciliation pass.
@@ -70,6 +75,6 @@ The 8h telemetry sampler provides resource/process samples only; it does not cer
 - **Do not downgrade** versionCode, substitute another signing identity, disable SQL/tenant checks, revoke receipt print safeguards, or auto-replay uncertain financial mutations.
 - A withdrawn Play release does not reverse a financial transaction. Reconcile duplicate charges, RTDN and subscriptions against Google Play and the restricted billing ledger before changing grants.
 - Maintain a safe recovery path for the last known-good web release. An app shell and the live web application form one release compatibility boundary. Preserve API compatibility for already-installed native clients.
-- Owner signs off the real AAB's data collection, permission prompts, review-account accessibility, App Signing certificate, B4 financial behavior and B7 endurance evidence *before* promoting beyond internal test.
+- Owner signs off the real AAB's data collection, permission prompts, review-account accessibility, App Signing certificate, B4 financial behavior and B7 endurance evidence _before_ promoting beyond internal test.
 
 **Current disposition: B8 source implementation/test work may be complete after exact-head CI, but signed hardware testing, Play access, policy and financial review remain open unless new independently verified evidence is attached.** No account, review credential or signing key has been handled by this PR.
