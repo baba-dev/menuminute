@@ -21,6 +21,7 @@ export function SessionContinuity() {
     let lastAttempt = 0;
     let inFlight = false;
     let disposed = false;
+    let activeRequest: AbortController | null = null;
     async function refresh() {
       if (
         disposed ||
@@ -32,21 +33,28 @@ export function SessionContinuity() {
         return;
       lastAttempt = Date.now();
       inFlight = true;
+      const controller = new AbortController();
+      activeRequest = controller;
+      const timeout = window.setTimeout(() => controller.abort(), 12_000);
       try {
         const response = await fetch("/api/auth/get-session", {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
+          signal: controller.signal,
           headers: { accept: "application/json" },
         });
         // Only an explicit successful null response proves loss of session.
         if (android && response.ok) {
           const current: unknown = await response.json();
-          if (!disposed && current === null) await finishAndroidSignOut();
+          if (!disposed && !controller.signal.aborted && current === null)
+            await finishAndroidSignOut();
         }
       } catch {
         // A network error never proves that the session expired.
       } finally {
+        window.clearTimeout(timeout);
+        activeRequest = null;
         inFlight = false;
       }
     }
@@ -61,6 +69,7 @@ export function SessionContinuity() {
     document.addEventListener("visibilitychange", onFocus);
     return () => {
       disposed = true;
+      activeRequest?.abort();
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);

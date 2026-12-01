@@ -58,6 +58,10 @@ public final class MainActivity extends Activity {
     private final android.os.Handler startupHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable startupRetry;
     private int startupRetries;
+    private Runnable startupDeadline;
+    private long startupStartedAt;
+    private boolean startupAbandoned;
+    private static final long STARTUP_TIMEOUT_MS = 40_000;
 
     static boolean trusted(Uri uri) {
         if (uri == null) return false;
@@ -107,7 +111,34 @@ public final class MainActivity extends Activity {
         if (merchantLink(data) && !"/api/app/launch".equals(data.getPath())) pendingLink = data.toString();
         // Start through the server's Play cookie boundary on every new Activity.
         // Never restore a stale page that might expose web-only checkout.
-        web.loadUrl(getString(R.string.launch_url));
+        launchInitialPage();
+    }
+
+    private void cancelStartupDeadline() {
+        if (startupDeadline != null) startupHandler.removeCallbacks(startupDeadline);
+        startupDeadline = null;
+    }
+
+    private void launchInitialPage() {
+        if (web == null || resetting || isFinishing() || isDestroyed()) return;
+        cancelStartupRetry();
+        cancelStartupDeadline();
+        startupAbandoned = false;
+        firstPage = true;
+        failed = false;
+        final WebView launching = web;
+        startupStartedAt = android.os.SystemClock.elapsedRealtime();
+        startupDeadline = () -> {
+            startupDeadline = null;
+            if (web != launching || resetting || !firstPage || isFinishing() || isDestroyed()) return;
+            startupAbandoned = true;
+            launching.stopLoading();
+            android.util.Log.w(WEBVIEW_LOG, "Initial launch deadline exceeded");
+            showError();
+        };
+        startupHandler.postDelayed(startupDeadline, STARTUP_TIMEOUT_MS);
+        splash();
+        launching.loadUrl(getString(R.string.launch_url));
     }
 
     private void configureInsets() {
@@ -186,9 +217,7 @@ public final class MainActivity extends Activity {
         startupRetry = () -> {
             startupRetry = null;
             if (web == null || !firstPage || isFinishing() || isDestroyed()) return;
-            failed = false;
-            splash();
-            web.loadUrl(getString(R.string.launch_url));
+            launchInitialPage();
         };
         startupHandler.postDelayed(startupRetry, delay);
         return true;
@@ -196,6 +225,7 @@ public final class MainActivity extends Activity {
 
     private void showError() {
         cancelStartupRetry();
+        cancelStartupDeadline();
         failed = true;
         updateBackCallback();
         overlay.removeAllViews();
@@ -211,7 +241,7 @@ public final class MainActivity extends Activity {
         message.setTextSize(18);
         Button retry = new Button(this);
         retry.setText("Try again");
-        retry.setOnClickListener(v -> { startupRetries = 0; failed = false; splash(); web.loadUrl(getString(R.string.launch_url)); });
+        retry.setOnClickListener(v -> { startupRetries = 0; launchInitialPage(); });
         content.addView(message);
         content.addView(retry);
         overlay.addView(content, new FrameLayout.LayoutParams(-1, -1));
@@ -354,7 +384,7 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                if (view != web || resetting) return;
+                if (view != web || resetting || startupAbandoned) return;
                 finishAuth(null,"Sign-in interrupted by navigation");
                 documentGeneration++;
                 localLoginCleared = false;
@@ -374,17 +404,22 @@ public final class MainActivity extends Activity {
                 updateBackCallback();
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (view != web || resetting || failed || !trusted(Uri.parse(url))) return;
+                if (view != web || resetting || failed || startupAbandoned || !trusted(Uri.parse(url))) return;
+                if (startupRetry != null) return;
                 CookieManager.getInstance().flush();
-                if (firstPage && !url.endsWith("/api/app/launch")) {
-                    firstPage = false;
+                if (firstPage) {
+                    if ("/api/app/launch".equals(Uri.parse(url).getPath())) return;
                     if (pendingLink != null) { String link = pendingLink; pendingLink = null; web.loadUrl(link); return; }
+                    firstPage = false;
+                    cancelStartupDeadline();
+                    android.util.Log.i(WEBVIEW_LOG, "Initial document loaded; elapsedMs="
+                        + (android.os.SystemClock.elapsedRealtime() - startupStartedAt));
                 }
                 overlay.setVisibility(View.GONE);
                 updateBackCallback();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (view != web || resetting || !request.isForMainFrame()) return;
+                if (view != web || resetting || startupAbandoned || !request.isForMainFrame()) return;
                 int code = error.getErrorCode();
                 android.util.Log.w(WEBVIEW_LOG, "Main-frame network failure; code=" + code + " startup=" + firstPage);
                 if (!retryStartup(request, code)) showError();
@@ -546,6 +581,8 @@ public final class MainActivity extends Activity {
     private void resetSession() {
         if (resetting) return;
         resetting = true;
+        cancelStartupDeadline();
+        cancelStartupRetry();
         pendingLink = null;
         clearLocalIdentity();
         documentGeneration++;
@@ -669,6 +706,7 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        cancelStartupDeadline();
         cancelStartupRetry();
         if (Build.VERSION.SDK_INT >= 33 && backRegistered) getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
         finishAuth(null,"Sign-in interrupted");

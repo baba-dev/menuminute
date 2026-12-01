@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { shouldReconcileKitchen } from "@/modules/kitchen/reconciliation-policy";
+import { SnapshotReadLane } from "@/lib/pwa/read-lane";
 import Link from "next/link";
 import {
   ChefHat,
@@ -222,11 +223,18 @@ export function KitchenBoard({
   const inflight = useRef(new Set<string>());
   const revoked = useRef(false);
   const stream = useRef<EventSource | null>(null);
+  const readLane = useRef(new SnapshotReadLane());
+  const announcementTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const soundTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const base = `/api/organizations/${encodeURIComponent(organizationId)}/outlets/${encodeURIComponent(outletId)}/kitchen`;
   /** Polite screen-reader announcement; cleared so an identical message can repeat. */
   const say = useCallback((message: string) => {
     setAnnouncement(message);
-    setTimeout(() => setAnnouncement((current) => (current === message ? "" : current)), 6000);
+    if (announcementTimer.current) clearTimeout(announcementTimer.current);
+    announcementTimer.current = setTimeout(() => {
+      setAnnouncement((current) => (current === message ? "" : current));
+      announcementTimer.current = null;
+    }, 6000);
   }, []);
   const apply = useCallback(
     (data: KitchenSnapshot) => {
@@ -261,7 +269,11 @@ export function KitchenBoard({
             /* Browser audio may require a gesture. */
           }
           // The bell can be silently refused until the first tap: tell staff instead of failing quietly.
-          setTimeout(() => setSoundBlocked(isAudioSuspended()), 400);
+          if (soundTimer.current) clearTimeout(soundTimer.current);
+          soundTimer.current = setTimeout(() => {
+            setSoundBlocked(isAudioSuspended());
+            soundTimer.current = null;
+          }, 400);
         } else {
           // Sound is off: a short buzz (where the device supports it) is the non-audio cue.
           try {
@@ -274,19 +286,29 @@ export function KitchenBoard({
     },
     [say]
   );
-  const refresh = useCallback(async () => {
-    if (revoked.current) return;
-    const res = await fetch(base, { cache: "no-store" });
-    if (res.status === 401 || res.status === 403) {
-      revoked.current = true;
-      stream.current?.close();
-      setSnapshot((s) => ({ ...s, work: [], stations: [], routes: [], members: [] }));
-      setConnection("revoked");
-      throw new Error("Kitchen access expired");
-    }
-    if (!res.ok) throw new Error("Unable to reconcile kitchen tickets");
-    apply((await res.json()) as KitchenSnapshot);
-  }, [base, apply]);
+  const refresh = useCallback(
+    async (afterCurrent = false) => {
+      if (revoked.current || !navigator.onLine) return;
+      await readLane.current.read(
+        async (signal) => {
+          const res = await fetch(base, { cache: "no-store", signal });
+          if (signal.aborted || revoked.current) return;
+          if (res.status === 401 || res.status === 403) {
+            revoked.current = true;
+            stream.current?.close();
+            setSnapshot((s) => ({ ...s, work: [], stations: [], routes: [], members: [] }));
+            setConnection("revoked");
+            throw new Error("Kitchen access expired");
+          }
+          if (!res.ok) throw new Error("Unable to reconcile kitchen tickets");
+          const data = (await res.json()) as KitchenSnapshot;
+          if (!signal.aborted && !revoked.current) apply(data);
+        },
+        afterCurrent
+      );
+    },
+    [base, apply]
+  );
   useEffect(() => {
     const initial = requestAnimationFrame(() => {
       setNow(Date.now());
@@ -299,6 +321,7 @@ export function KitchenBoard({
   }, []);
   useEffect(() => {
     let alive = true;
+    const lane = readLane.current;
     if (revoked.current) return;
     let lastStreamContact = 0;
     let lastFullReconciliation = Date.now();
@@ -338,18 +361,44 @@ export function KitchenBoard({
     source.onerror = () => {
       if (alive) setConnection((c) => (c === "revoked" ? c : "recovering"));
     };
+    const recover = () => {
+      if (
+        !alive ||
+        revoked.current ||
+        !navigator.onLine ||
+        document.visibilityState !== "visible"
+      )
+        return;
+      lastFullReconciliation = Date.now();
+      void refresh().catch(() => {
+        if (alive) setConnection((c) => (c === "revoked" ? c : "recovering"));
+      });
+    };
+    const onOffline = () => {
+      lane.cancel();
+      if (alive && !revoked.current) setConnection("recovering");
+    };
+    window.addEventListener("online", recover);
+    window.addEventListener("offline", onOffline);
+    document.addEventListener("visibilitychange", recover);
     const timer = setInterval(() => {
-      if (!alive || revoked.current) return;
+      if (!alive || revoked.current || !navigator.onLine || document.visibilityState !== "visible")
+        return;
       const now = Date.now();
       const healthy = source.readyState === EventSource.OPEN && now - lastStreamContact < 10_000;
       // SSE still owns immediate updates. Keep a full GET at least every 30s
       // even with heartbeats, and every 15s when the stream is unhealthy.
       if (!shouldReconcileKitchen(healthy, now - lastFullReconciliation)) return;
-      lastFullReconciliation = now;
-      void refresh().catch(() => setConnection((c) => (c === "revoked" ? c : "recovering")));
+      recover();
     }, 15000);
     return () => {
       alive = false;
+      lane.cancel();
+      if (announcementTimer.current) clearTimeout(announcementTimer.current);
+      if (soundTimer.current) clearTimeout(soundTimer.current);
+      window.removeEventListener("online", recover);
+      window.removeEventListener("offline", onOffline);
+      document.removeEventListener("visibilitychange", recover);
       source.close();
       if (stream.current === source) stream.current = null;
       clearInterval(timer);
@@ -403,6 +452,7 @@ export function KitchenBoard({
   }
 
   async function command(url: string, body: unknown) {
+    if (!navigator.onLine) throw new Error("Kitchen is offline. No command was sent.");
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -414,7 +464,7 @@ export function KitchenBoard({
       };
       throw new Error(e.message ?? "Request failed");
     }
-    await refresh();
+    await refresh(true);
   }
   async function action(work: KitchenWorkView, op: "start" | "complete") {
     if (revoked.current || inflight.current.has(work.id)) return;

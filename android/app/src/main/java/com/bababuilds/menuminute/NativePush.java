@@ -20,6 +20,8 @@ final class NativePush {
     private BiConsumer<Object,String> pending;
     private int generation;
     private static boolean deletingToken;
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable timeout;
 
     NativePush(MainActivity activity) { this.activity = activity; }
 
@@ -62,6 +64,13 @@ final class NativePush {
             done.accept(null,"Alerts are not enabled on this device"); return;
         }
         pending = done;
+        final int current = ++generation;
+        timeout = () -> {
+            if (generation != current || pending == null) return;
+            generation++;
+            finish(null,"Alert registration timed out. Try again.");
+        };
+        handler.postDelayed(timeout, 55_000);
         if (!permitted(activity)) {
             if (interactive && Build.VERSION.SDK_INT >= 33 &&
                 activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -122,6 +131,8 @@ final class NativePush {
     }
 
     private void finish(Object value, String error) {
+        if (timeout != null) handler.removeCallbacks(timeout);
+        timeout = null;
         BiConsumer<Object,String> callback = pending;
         pending = null;
         if (callback != null) callback.accept(value,error);

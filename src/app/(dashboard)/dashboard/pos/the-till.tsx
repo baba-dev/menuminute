@@ -24,6 +24,11 @@ import type {
   PosRepeatSelection,
 } from "@/modules/pos/service";
 import { prepareRepeatCart } from "@/lib/pos/repeat-selection";
+import {
+  getOnlineStatus,
+  getServerOnlineStatus,
+  subscribeOnlineStatus,
+} from "@/lib/pwa/connectivity";
 import type { QuoteInput } from "@/modules/orders/quote";
 import { previewMerchantSalesTax } from "@/modules/tax/sales-tax";
 import type { CheckoutTaxPolicy } from "@/modules/tax/checkout";
@@ -98,6 +103,11 @@ export function TheTill({
     "/outlets/" +
     encodeURIComponent(outletId) +
     "/pos";
+  const online = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOnlineStatus,
+    getServerOnlineStatus
+  );
   const [workspace, setWorkspace] = useState(initial);
   const [selectedMenu, setSelectedMenu] = useState(initial.menus[0]?.id ?? "");
   const [category, setCategory] = useState("");
@@ -248,18 +258,37 @@ export function TheTill({
     }
   }
   const canCheckout = Boolean(
-    workspace.context.enabled && menu?.open && cart.length > 0 && !busy && taxQuote
+    online && workspace.context.enabled && menu?.open && cart.length > 0 && !busy && taxQuote
   );
 
   useEffect(() => {
-    if (!workspace.context.enabled) return;
+    const invalidateQuote = () => {
+      setTaxPolicyState(null);
+      setTaxQuoteRefresh((revision) => revision + 1);
+    };
+    window.addEventListener("online", invalidateQuote);
+    window.addEventListener("offline", invalidateQuote);
+    return () => {
+      window.removeEventListener("online", invalidateQuote);
+      window.removeEventListener("offline", invalidateQuote);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!workspace.context.enabled || !online) return;
     const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setTaxPolicyState(null);
+      setTaxQuoteError("Tax quote timed out. Reconnect or refresh before checkout.");
+    }, 12_000);
     void fetch(endpoint + "/tax-quote", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Unable to retrieve the current POS tax settings.");
         return response.json() as Promise<CheckoutTaxPolicy>;
       })
       .then((policy) => {
+        if (controller.signal.aborted) return;
         if (policy.currency !== currency) throw new Error("Outlet currency changed. Refresh POS.");
         setTaxPolicyState({ fingerprint: taxFingerprint, policy });
         setTaxQuoteError("");
@@ -267,9 +296,13 @@ export function TheTill({
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setTaxQuoteError(error instanceof Error ? error.message : "Tax quote unavailable.");
-      });
-    return () => controller.abort();
-  }, [endpoint, workspace.context.enabled, currency, taxFingerprint, taxQuoteRefresh]);
+      })
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [endpoint, workspace.context.enabled, currency, taxFingerprint, taxQuoteRefresh, online]);
 
   async function refresh() {
     const fresh = await json<PosWorkspace>(await fetch(endpoint, { cache: "no-store" }));
@@ -513,7 +546,7 @@ export function TheTill({
     commandRef.current = null;
   }
   async function submit() {
-    if (!menu || !canCheckout || !taxQuote || !taxPolicy) return;
+    if (!navigator.onLine || !menu || !canCheckout || !taxQuote || !taxPolicy) return;
     const reservedWindow = printInvoice ? reserveReceiptWindow() : null;
     setBusy(true);
     setSubmitFeedback("idle");
@@ -615,6 +648,7 @@ export function TheTill({
     }
   }
   async function attach(order: AttachOrder) {
+    if (busy || !navigator.onLine) return;
     setBusy(true);
     setMessage("");
     setSuccess(null);
@@ -688,7 +722,7 @@ export function TheTill({
                   </p>
                 </div>
                 <button
-                  disabled={busy}
+                  disabled={busy || !online}
                   type="button"
                   onClick={() => void attach(incomingOrder)}
                   className="min-h-11 rounded-lg border border-amber-500 px-4 py-2 text-sm font-semibold"

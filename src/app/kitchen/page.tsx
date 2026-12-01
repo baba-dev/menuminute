@@ -110,6 +110,7 @@ export default async function KitchenPage() {
         </div>
       )}
       <KitchenBoard
+        key={`${outlet.organizationId}:${outlet.id}`}
         organizationId={outlet.organizationId}
         outletId={outlet.id}
         outletName={outlet.name}

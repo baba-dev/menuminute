@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const root = "android/app/src/main/java/com/bababuilds/menuminute/";
+const read = (name: string) => readFileSync(root + name + ".java", "utf8");
+
+describe("native resource limits", () => {
+  it("bounds startup and never automatically replays merchant form requests", () => {
+    const activity = read("MainActivity");
+    expect(activity).toContain("STARTUP_TIMEOUT_MS = 40_000");
+    expect(activity).toContain("startupAbandoned = true");
+    expect(activity).toContain('!"GET".equals(request.getMethod())');
+    expect(activity).toContain("cancelStartupDeadline()");
+  });
+
+  it("allows only one native download and limits retained cache data", () => {
+    const downloads = read("NativeDownloads");
+    expect(downloads).toContain("transferring.compareAndSet(false, true)");
+    expect(downloads).toContain("new ArrayBlockingQueue<>(1)");
+    expect(downloads).toContain("CACHE_LIMIT = 100L * 1024 * 1024");
+    expect(downloads).toContain("TOTAL_MS = 60_000");
+    expect(downloads).toContain("connection.setInstanceFollowRedirects(false)");
+  });
+
+  it("expires pending native notification registration", () => {
+    expect(read("NativePush")).toContain("handler.postDelayed(timeout, 55_000)");
+  });
+});
