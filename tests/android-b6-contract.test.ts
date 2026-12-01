@@ -15,6 +15,7 @@ describe("B6 Android source contracts", () => {
   it("dispatches one document-bound Back request before traversing history", () => {
     expect(activity).toContain("private void handleBack()");
     expect(activity).toContain("if (backPending) return");
+    expect(activity).toContain("attempt != backSequence");
     expect(activity).toContain("generation != documentGeneration");
     expect(activity).toContain("window.MenuMinuteAndroidBack()");
     expect(activity).toContain("private void navigateBack()");
@@ -38,6 +39,8 @@ describe("B6 Android source contracts", () => {
     expect(styles).toContain(':root[data-native-shell="android"] body');
     expect(printer).toContain("title.setAccessibilityHeading(true)");
     expect(printer).toContain("Transfer incomplete or uncertain.");
+    expect(printer).toContain("private void confirmExit()");
+    expect(printer).toContain("if (busy) confirmExit();");
     expect(printer).toContain("if (!test) grant = null;");
   });
 });

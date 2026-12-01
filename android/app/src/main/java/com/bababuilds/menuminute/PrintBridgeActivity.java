@@ -63,6 +63,8 @@ public class PrintBridgeActivity extends Activity {
     private boolean dark;
     private long grantReceived;
     private boolean busy, scanning, destroyed, foreground, receiverRegistered;
+    private android.window.OnBackInvokedCallback busyBackCallback;
+    private boolean busyBackRegistered;
     private volatile boolean cancelTransfer;
     private volatile Thread transferThread;
     private BluetoothLeScanner scanner;
@@ -138,6 +140,10 @@ public class PrintBridgeActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && busyBackRegistered) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(busyBackCallback);
+            busyBackRegistered = false;
+        }
         destroyed = true;
         grant = null;
         stopScan(false);
@@ -430,10 +436,37 @@ public class PrintBridgeActivity extends Activity {
         return ("\u001b@MenuMinute test print\nCheck alignment and paper width.\n\n\n").getBytes(StandardCharsets.US_ASCII);
     }
 
+    private void confirmExit() {
+        if (!busy) { finish(); return; }
+        new AlertDialog.Builder(this).setTitle("Leave printer screen?")
+            .setMessage("This transfer may be incomplete. Check the actual paper before preparing another receipt.")
+            .setNegativeButton("Stay", null)
+            .setPositiveButton("Leave", (dialog, which) -> finish()).show();
+    }
+
+    private void updateBusyBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (busy && !busyBackRegistered) {
+            if (busyBackCallback == null) busyBackCallback = this::confirmExit;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, busyBackCallback);
+            busyBackRegistered = true;
+        } else if (!busy && busyBackRegistered) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(busyBackCallback);
+            busyBackRegistered = false;
+        }
+    }
+
+    @Override public void onBackPressed() {
+        if (busy) confirmExit();
+        else super.onBackPressed();
+    }
+
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void setStatus(String message) { status.setText(message); }
     private void setBusy(boolean value, String message) {
         busy = value;
+        updateBusyBack();
         setStatus(message);
         updateButtons();
     }
@@ -484,12 +517,7 @@ public class PrintBridgeActivity extends Activity {
         refreshButton = button("Refresh paired / USB",v -> refreshPrinters());
         pairButton = button("Allow / pair Bluetooth",v -> requestBluetooth());
         scanButton = button("Search BLE printers",v -> { if (scanning) stopScan(true); else startScan(); });
-        Button close = button("Close",v -> {
-            if (!busy) finish();
-            else new AlertDialog.Builder(this).setTitle("Close printer screen?")
-                .setMessage("An active transfer may be incomplete. Check the paper before printing again.")
-                .setNegativeButton("Stay",null).setPositiveButton("Close",(d,w) -> finish()).show();
-        });
+        Button close = button("Close", v -> confirmExit());
         for (Button b : new Button[]{printButton,testButton,scanButton,refreshButton,pairButton,close})
             root.addView(b,new LinearLayout.LayoutParams(-1,-2));
         list.setOnCheckedChangeListener((group,id) -> updateButtons());

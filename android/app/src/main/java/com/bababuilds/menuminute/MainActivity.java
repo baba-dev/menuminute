@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
     private long lastPrintAt;
     private android.window.OnBackInvokedCallback backCallback;
     private boolean backRegistered, backPending;
+    private long backSequence;
     private boolean darkTheme;
     private String appearanceMode = "system";
     private String errorMessage = "MenuMinute couldn't connect.\nCheck your connection and try again.";
@@ -777,17 +778,20 @@ public final class MainActivity extends Activity {
         }
         final WebView target = web;
         final long generation = documentGeneration;
+        final long attempt = ++backSequence;
         backPending = true;
         // A stalled renderer must never cause a delayed navigation after a new
         // document or account reset. Require another user gesture to try again.
         startupHandler.postDelayed(() -> {
-            if (target == web && generation == documentGeneration) backPending = false;
+            if (target == web && generation == documentGeneration && attempt == backSequence)
+                backPending = false;
         }, 1500);
         target.evaluateJavascript(
             "(function(){try{return typeof window.MenuMinuteAndroidBack==='function'?"
                 + "window.MenuMinuteAndroidBack():'unhandled'}catch(e){return 'blocked'}})()",
             result -> {
-                if (target != web || resetting || generation != documentGeneration || !backPending) return;
+                if (target != web || resetting || generation != documentGeneration
+                    || attempt != backSequence || !backPending) return;
                 backPending = false;
                 if (!"\"handled\"".equals(result) && !"\"blocked\"".equals(result)) navigateBack();
             });
