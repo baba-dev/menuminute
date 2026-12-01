@@ -312,6 +312,47 @@ describe("KitchenBoard accessibility and cues", () => {
     );
     await waitFor(() => expect(document.title.startsWith("(2)")).toBe(true));
   });
+  it("does not treat an SSE heartbeat as a successful ticket reconciliation", async () => {
+    render(
+      <KitchenBoard
+        organizationId="org"
+        outletId="out"
+        outletName="Spice Route"
+        initial={snapshot([work()], 1)}
+        canManage
+        menuDishes={[]}
+      />
+    );
+    await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
+    act(() => {
+      FakeEventSource.last!.emit("snapshot", snapshot([work()], 2));
+    });
+    expect(screen.getByText("Connected")).toBeTruthy();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).endsWith("/expo")
+          ? json({ cursor: 0, overflow: false, orders: [] })
+          : json({ message: "Snapshot unavailable" }, 503)
+      )
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sync", exact: true }));
+    await waitFor(() => expect(screen.getByText("Reconnecting")).toBeTruthy());
+
+    // The transport may still deliver heartbeats while its GET endpoint fails.
+    // No fresh authoritative snapshot means the operator must see recovery.
+    act(() => {
+      FakeEventSource.last!.emit("heartbeat", {});
+    });
+    expect(screen.getByText("Reconnecting")).toBeTruthy();
+
+    act(() => {
+      FakeEventSource.last!.emit("snapshot", snapshot([work()], 3));
+    });
+    await waitFor(() => expect(screen.getByText("Connected")).toBeTruthy());
+  });
+
   it("warns when the server has been silent too long", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(
