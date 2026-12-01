@@ -129,6 +129,17 @@ test("Kitchen Pro is scoped, responsive, and safely setup-only before commercial
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Sync", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Grill", exact: true })).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(page.getByText(/Connection: recovering/)).toBeVisible();
+  const recovery = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/api/organizations/${f.org}/outlets/${f.outlet}/kitchen` &&
+      response.request().method() === "GET" &&
+      response.ok()
+  );
+  await page.context().setOffline(false);
+  await recovery;
+  await expect(page.getByRole("heading", { name: "Grill", exact: true })).toBeVisible();
 });
 
 test("Multi-station device and expeditor flow: no premature guest Ready", async ({ page }) => {

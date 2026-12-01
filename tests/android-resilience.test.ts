@@ -22,6 +22,16 @@ describe("native resource limits", () => {
     expect(downloads).toContain("connection.setInstanceFollowRedirects(false)");
   });
 
+  it("bounds billing reads and keeps ambiguous purchase outcomes blocked", () => {
+    const billing = read("NativeBilling");
+    expect(billing).toContain("CONNECT_TIMEOUT_MS = 10_000");
+    expect(billing).toContain("READ_TIMEOUT_MS = 12_000");
+    expect(billing).toContain("reads.size() >= 4");
+    expect(billing).toContain("purchaseUncertain = true");
+    expect(billing).toContain("currentAttempt(attemptId)");
+    expect(read("MainActivity")).toContain("billing.cancelBeforeLaunch()");
+  });
+
   it("expires pending native notification registration", () => {
     expect(read("NativePush")).toContain("handler.postDelayed(timeout, 55_000)");
   });

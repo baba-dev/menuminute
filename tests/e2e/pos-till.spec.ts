@@ -140,8 +140,23 @@ test("Point of Sale creates one canonical accepted staff order with one-tap entr
   }
   await page.getByLabel("Mobile number (optional)").fill("9876543210");
   await expect(page.getByText("Pre-tax subtotal")).toBeVisible();
-  await page.getByRole("button", { name: /Place Order & Send/ }).click();
+  // Connectivity restoration must refresh pricing, never submit the ticket.
+  const submit = page.getByRole("button", { name: /Place Order & Send/ });
+  await expect(submit).toBeEnabled();
+  let submissions = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/pos"))
+      submissions++;
+  });
+  await page.context().setOffline(true);
+  await expect(submit).toBeDisabled();
+  await expect(page.locator(".till-cartline")).toContainText("Paneer Lunch");
+  await page.context().setOffline(false);
+  await expect(submit).toBeEnabled();
+  expect(submissions).toBe(0);
+  await submit.click();
   await expect(page.locator(".till-success")).toContainText("Dispatched");
+  expect(submissions).toBe(1);
   await expect(page.locator(".till-success")).toContainText("not a receipt or tax invoice");
 
   // The searchable register exposes sale-specific actions without auto-reordering or refunding.

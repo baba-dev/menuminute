@@ -61,6 +61,9 @@ public final class MainActivity extends Activity {
     private Runnable startupDeadline;
     private long startupStartedAt;
     private boolean startupAbandoned;
+    private boolean debugProbeStarted;
+    private int debugPings;
+    private long debugProbeGeneration = -1;
     private static final long STARTUP_TIMEOUT_MS = 40_000;
 
     static boolean trusted(Uri uri) {
@@ -248,6 +251,47 @@ public final class MainActivity extends Activity {
         overlay.setVisibility(View.VISIBLE);
     }
 
+    private boolean debugBuild() {
+        return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    // Separate synthetic echo channel: never override the app bridge's response listener.
+    // Disabled in production builds and limited to the trusted current main document.
+    private void installDebugProbe() {
+        if (!debugBuild() || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        WebViewCompat.addWebMessageListener(web, "MenuMinuteDiagnostics", Collections.singleton(ORIGIN),
+            (view, message, origin, mainFrame, reply) -> {
+                if (view != web || resetting || !mainFrame || !trusted(origin)
+                    || documentGeneration != debugProbeGeneration
+                    || !trusted(Uri.parse(view.getUrl() == null ? "" : view.getUrl()))) return;
+                String data = message.getData();
+                if (data == null || data.length() > 80) return;
+                if ("ping".equals(data) && debugPings < 30) {
+                    debugPings++;
+                    reply.postMessage("pong");
+                } else if (debugPings == 30 && data.matches("report:[0-9]{1,5}:[0-9]{1,5}")) {
+                    String[] fields = data.split(":");
+                    debugProbeGeneration = -1;
+                    android.util.Log.i(WEBVIEW_LOG, "Synthetic bridge samples=30 p50Ms=" + fields[1] + " p95Ms=" + fields[2]);
+                }
+            });
+    }
+
+    private void runDebugProbe() {
+        if (!debugBuild() || debugProbeStarted || web == null
+            || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        debugProbeStarted = true;
+        debugProbeGeneration = documentGeneration;
+        debugPings = 0;
+        web.evaluateJavascript("(()=>{const p=window.MenuMinuteDiagnostics;if(!p)return;"
+            + "const samples=[];let start=0;let stopped=false;"
+            + "const timer=setTimeout(()=>{stopped=true;p.onmessage=null},3000);"
+            + "function ping(){start=performance.now();p.postMessage('ping')}"
+            + "p.onmessage=e=>{if(stopped||e.data!=='pong')return;samples.push(performance.now()-start);"
+            + "if(samples.length<30){ping();return}clearTimeout(timer);p.onmessage=null;"
+            + "samples.sort((a,b)=>a-b);p.postMessage('report:'+Math.ceil(samples[14])+':'+Math.ceil(samples[28]))};ping()})()", null);
+    }
+
     private void configureWeb() {
         WebView.setWebContentsDebuggingEnabled(false);
         WebSettings s = web.getSettings();
@@ -367,6 +411,7 @@ public final class MainActivity extends Activity {
                 "(()=>{if(window!==top)return;window.print=()=>{try{MenuMinuteNative.postMessage(JSON.stringify({id:'printDocument',action:'print.document'}))}catch(e){alert('Printing unavailable')}}})()",
                 Collections.singleton(ORIGIN));
         }
+        installDebugProbe();
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 if (!req.isForMainFrame()) return !trusted(req.getUrl()) && !"https".equals(req.getUrl().getScheme());
@@ -386,6 +431,7 @@ public final class MainActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 if (view != web || resetting || startupAbandoned) return;
                 finishAuth(null,"Sign-in interrupted by navigation");
+                if (billing != null) billing.cancelBeforeLaunch();
                 documentGeneration++;
                 localLoginCleared = false;
                 cancelDocumentRequests();
@@ -414,6 +460,7 @@ public final class MainActivity extends Activity {
                     cancelStartupDeadline();
                     android.util.Log.i(WEBVIEW_LOG, "Initial document loaded; elapsedMs="
                         + (android.os.SystemClock.elapsedRealtime() - startupStartedAt));
+                    runDebugProbe();
                 }
                 overlay.setVisibility(View.GONE);
                 updateBackCallback();
