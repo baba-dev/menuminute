@@ -367,9 +367,11 @@ describe("KitchenBoard accessibility and cues", () => {
     );
     await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
     act(() => {
+      FakeEventSource.last!.emit("snapshot", snapshot([work()], 2));
       FakeEventSource.last!.emit("heartbeat", {});
     });
-    // Block the 15s reconciliation poll so only the heartbeat age matters.
+    // Block reconciliation after one verified snapshot; subsequent heartbeats
+    // cannot reset the authoritative freshness timer.
     vi.stubGlobal(
       "fetch",
       vi.fn(() => new Promise(() => {}))
