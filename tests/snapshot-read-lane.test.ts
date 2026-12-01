@@ -44,7 +44,7 @@ describe("snapshot read lane", () => {
     const b = lane.read(read);
     await Promise.resolve();
     const follow = vi.fn(async () => {});
-    const c = lane.read(follow, true);
+    const c = expect(lane.read(follow, true)).rejects.toThrow("Snapshot read cancelled");
     const cancelled = expect(b).rejects.toThrow("Snapshot read cancelled or timed out");
     lane.cancel();
     await Promise.all([cancelled, c]);

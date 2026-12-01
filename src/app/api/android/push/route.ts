@@ -4,7 +4,7 @@ import { z } from "zod";
 import { boundedBytes } from "@/lib/bounded-input";
 import { env } from "@/lib/config/env";
 import { observedRoute } from "@/lib/observed-route";
-import { requestContext, errorResponse } from "@/lib/request-context";
+import { requestActor, requestContext, errorResponse } from "@/lib/request-context";
 import { withActor, withOutlet, withOutletRead } from "@/modules/tenancy/service";
 import { reservePushMutation } from "@/modules/pwa/push-rate-limit";
 
@@ -68,10 +68,11 @@ async function get(req: Request) {
 
 async function post(req: Request) {
   try {
-    const { actor, restaurant } = await requestContext(req, true);
-    await reservePushMutation(actor, restaurant.id);
     const body = input.parse(JSON.parse((await boundedBytes(req, 5000)).toString("utf8")));
     if (body.action === "rotate") {
+      // Rotation is scoped by session and installation only; no outlet context is needed.
+      const actor = await requestActor(req, true);
+      await reservePushMutation(actor, body.installationId);
       if (!env.ANDROID_PUSH_ENABLED)
         return NextResponse.json({ active: false }, { headers: noStore });
       const row = await withActor(actor, (tx) =>
@@ -81,6 +82,8 @@ async function post(req: Request) {
       );
       return NextResponse.json({ active: row.rows[0]?.active === true }, { headers: noStore });
     }
+    const { actor, restaurant } = await requestContext(req, true);
+    await reservePushMutation(actor, restaurant.id);
     if (body.action === "subscribe" && !enabled(restaurant.id))
       return NextResponse.json(
         { message: "Native alerts are not enabled." },

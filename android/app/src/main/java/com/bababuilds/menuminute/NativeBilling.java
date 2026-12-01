@@ -21,7 +21,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
     private Runnable connectTimeout, purchaseTimeout;
     private final java.util.Set<ReadOperation> reads = new java.util.HashSet<>();
     private static final long CONNECT_TIMEOUT_MS = 10_000, READ_TIMEOUT_MS = 12_000;
-    private static final long PURCHASE_PREPARE_MS = 25_000, PURCHASE_SHEET_MS = 140_000;
+    private static final long PURCHASE_PREPARE_MS = 25_000, PURCHASE_SHEET_MS = 600_000;
 
     private final class ReadOperation implements BiConsumer<Object,String> {
         private final BiConsumer<Object,String> callback;
@@ -136,7 +136,7 @@ final class NativeBilling implements PurchasesUpdatedListener {
         }
     }
     void purchase(String sku, String basePlanId, String accountId, String attemptId, BiConsumer<Object,String> done) {
-        if (!valid(sku) || !"monthly".equals(basePlanId) || !accountId.matches("[a-f0-9]{64}") || !attemptId.matches("[a-f0-9-]{36}") || pending != null || closed || purchaseUncertain) { done.accept(null,"Purchase unavailable. Restore purchases or reopen the app."); return; }
+        if (!valid(sku) || !"monthly".equals(basePlanId) || !accountId.matches("[a-f0-9]{64}") || !attemptId.matches("[a-f0-9-]{36}") || pending != null || closed || purchaseUncertain) { done.accept(null,"not-launched: Purchase unavailable. Restore purchases or reopen the app."); return; }
         pending = done;
         pendingSku = sku;
         pendingAccount = accountId;
@@ -233,6 +233,8 @@ final class NativeBilling implements PurchasesUpdatedListener {
                 for (Purchase p : purchases) if (p.getProducts().contains(sku)
                     && (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED
                         || p.getPurchaseState() == Purchase.PurchaseState.PENDING)) tokens.put(p.getPurchaseToken());
+                // A completed restore query proves no purchase sheet is running; allow a fresh attempt.
+                if (pending == null) purchaseUncertain = false;
                 op.accept(tokens,null);
             })); }, op);
     }

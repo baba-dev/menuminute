@@ -26,19 +26,30 @@ export function startAndroidPushDispatcher(pool: Pool) {
   const tick = () => {
     if (stopping || pending) return;
     pending = (async () => {
-      for (let i = 0; i < 3 && !stopping; i++) {
-        const claimed = await pool.query<{ data: Lease | null }>(
-          "select app_private.android_push_claim($1::text[]) as data",
-          [settings.outletIds]
+      // Drain in bounded concurrent batches so bursts are sent before the 10-minute expiry.
+      const budgetEnd = Date.now() + 30_000;
+      while (!stopping && Date.now() < budgetEnd) {
+        const batch: Lease[] = [];
+        for (let i = 0; i < 8; i++) {
+          const claimed = await pool.query<{ data: Lease | null }>(
+            "select app_private.android_push_claim($1::text[]) as data",
+            [settings.outletIds]
+          );
+          const job = claimed.rows[0]?.data;
+          if (!job) break;
+          batch.push(job);
+        }
+        if (!batch.length) break;
+        await Promise.all(
+          batch.map(async (job) => {
+            const outcome = await send(job.registrationToken, job.installationId, job.kind, job.id);
+            await pool.query("select app_private.android_push_finish($1,$2,$3)", [
+              job.id,
+              job.lease,
+              outcome,
+            ]);
+          })
         );
-        const job = claimed.rows[0]?.data;
-        if (!job) break;
-        const outcome = await send(job.registrationToken, job.installationId, job.kind, job.id);
-        await pool.query("select app_private.android_push_finish($1,$2,$3)", [
-          job.id,
-          job.lease,
-          outcome,
-        ]);
       }
       if (Date.now() >= nextPrune) {
         await pool.query("select app_private.android_push_prune()");

@@ -13,7 +13,7 @@ export class SnapshotReadLane {
       if (!afterCurrent) return previous.promise;
       // A post-command read must not be satisfied by a pre-command snapshot.
       await previous.promise.catch(() => undefined);
-      if (generation !== this.generation) return;
+      if (generation !== this.generation) throw new Error("Snapshot read cancelled");
       if (this.active) return this.active.promise;
     }
     const controller = new AbortController();

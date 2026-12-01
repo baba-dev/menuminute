@@ -105,7 +105,7 @@ BEGIN
         -- Another paid/operator entitlement already covers this window. Google has been paid, so never
         -- fail silently and never double-grant: surface for refund/cancellation by an operator.
         UPDATE app_private.play_purchases SET state='conflict',conflict_review_required=true,expiry_time=p_expiry,
-          auto_renewing=p_auto_renewing,latest_order_id=p_order,play_product_id=p_play_product,
+          auto_renewing=p_auto_renewing,latest_order_id=COALESCE(p_order,latest_order_id),play_product_id=p_play_product,
           base_plan_id=p_base_plan,test_purchase=p_test,last_verified_at=clock_timestamp(),
           updated_at=clock_timestamp(),active_grant_id=NULL
          WHERE purchase_token=p_token;
@@ -232,7 +232,7 @@ BEGIN
  ),'[]'::jsonb) || COALESCE((
   SELECT jsonb_agg(jsonb_build_object('product',product_key,'state','checkout_unresolved',
     'currentPeriodEnd',NULL,'autoRenewing',false,'createdAt',created_at))
-  FROM app_private.play_checkout_reservations WHERE organization_id=p_org AND status='open'
+  FROM app_private.play_checkout_reservations WHERE organization_id=p_org AND status='open' AND created_at>clock_timestamp()-interval '30 minutes'
  ),'[]'::jsonb);
 END $$;
 
