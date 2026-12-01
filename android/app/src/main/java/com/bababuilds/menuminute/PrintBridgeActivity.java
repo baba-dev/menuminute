@@ -464,6 +464,7 @@ public class PrintBridgeActivity extends Activity {
         TextView title = new TextView(this);
         title.setText(R.string.print_title);
         title.setTextSize(22);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         root.addView(title);
         status = new TextView(this);
         status.setTextSize(15);

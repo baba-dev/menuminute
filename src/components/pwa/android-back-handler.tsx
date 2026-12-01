@@ -45,10 +45,12 @@ export function AndroidBackHandler() {
   useEffect(() => {
     if (!isAndroidWebView()) return;
     const owner = window as BackWindow;
+    document.documentElement.dataset.nativeShell = "android";
     const handler = () => dispatchAndroidBack(document);
     owner.MenuMinuteAndroidBack = handler;
     return () => {
       if (owner.MenuMinuteAndroidBack === handler) delete owner.MenuMinuteAndroidBack;
+      delete document.documentElement.dataset.nativeShell;
     };
   }, []);
   return null;

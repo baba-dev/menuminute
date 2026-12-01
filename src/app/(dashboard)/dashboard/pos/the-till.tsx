@@ -123,6 +123,8 @@ export function TheTill({
   const [editingLineId, setEditingLineId] = useState<string | null>(null);
   const [mobileTicketOpen, setMobileTicketOpen] = useState(false);
   const mobileTicketRef = useRef<HTMLElement>(null);
+  const mobileTicketToggleRef = useRef<HTMLButtonElement>(null);
+  const wasMobileTicketOpen = useRef(false);
   const inlineConfigRef = useRef<HTMLDivElement>(null);
   const [variant, setVariant] = useState("");
   const [groups, setGroups] = useState<Record<string, string[]>>({});
@@ -148,6 +150,8 @@ export function TheTill({
   const sellerTriggerUsed = useRef(false);
   useEffect(() => {
     if (mobileTicketOpen) mobileTicketRef.current?.focus();
+    else if (wasMobileTicketOpen.current) mobileTicketToggleRef.current?.focus();
+    wasMobileTicketOpen.current = mobileTicketOpen;
   }, [mobileTicketOpen]);
   useEffect(() => {
     if (!dish || mobileTicketOpen) return;
@@ -889,6 +893,9 @@ export function TheTill({
             <button
               type="button"
               className="pos-mobile-ticket-toggle"
+              ref={mobileTicketToggleRef}
+              aria-expanded={mobileTicketOpen}
+              aria-controls="pos-mobile-ticket"
               onClick={() => setMobileTicketOpen(true)}
             >
               <ShoppingBasket size={19} aria-hidden="true" />
@@ -1057,6 +1064,7 @@ export function TheTill({
               />
             </section>
             <aside
+              id="pos-mobile-ticket"
               className="till-cart"
               aria-label="Staff order cart"
               tabIndex={-1}

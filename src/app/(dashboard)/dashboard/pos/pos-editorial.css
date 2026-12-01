@@ -1520,3 +1520,16 @@
     animation: none;
   }
 }
+
+/* B6: the mobile ticket remains independently scrollable when the IME resizes WebView. */
+@media (max-width: 760px) {
+  .till-page.pos-editorial .till-layout.is-mobile-ticket-open .till-cart {
+    overscroll-behavior: contain;
+    scroll-padding-block: 20px 36px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .till-page.pos-editorial .pos-mobile-ticket-toggle {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

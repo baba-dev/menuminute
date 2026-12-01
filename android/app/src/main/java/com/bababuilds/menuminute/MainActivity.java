@@ -526,8 +526,10 @@ public final class MainActivity extends Activity {
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = callback;
                 cameraUri = null;
-                boolean image = isImageChooser(params);
-                if (image && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                // Picking an existing image must not trigger a camera permission prompt.
+                // Request CAMERA only for an explicit capture workflow.
+                boolean capture = isImageChooser(params) && params.isCaptureEnabled();
+                if (capture && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                     pendingChooser = params;
                     requestPermissions(new String[]{Manifest.permission.CAMERA}, FILE_CAMERA_PERMISSION);
                 } else launchFileChooser(params);
@@ -713,6 +715,8 @@ public final class MainActivity extends Activity {
         if (code == FILE_CAMERA_PERMISSION && pendingChooser != null) {
             WebChromeClient.FileChooserParams params = pendingChooser;
             pendingChooser = null;
+            if (results.length == 0 || results[0] != PackageManager.PERMISSION_GRANTED)
+                Toast.makeText(this, "Camera unavailable. You can still choose an existing photo.", Toast.LENGTH_LONG).show();
             launchFileChooser(params); // gallery remains available after denial
             return;
         }
