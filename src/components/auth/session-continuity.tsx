@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { isAndroidWebView } from "@/lib/android-native";
 import { finishAndroidSignOut } from "@/lib/android-session-client";
 import {
+  ANDROID_SESSION_CHECK_INTERVAL_MS,
   SESSION_CONTINUITY_INTERVAL_MS,
   SESSION_CONTINUITY_MIN_GAP_MS,
 } from "@/lib/auth-session-policy";
@@ -16,6 +17,7 @@ import {
  */
 export function SessionContinuity() {
   useEffect(() => {
+    const android = isAndroidWebView();
     let lastAttempt = 0;
     let inFlight = false;
     let disposed = false;
@@ -38,8 +40,10 @@ export function SessionContinuity() {
           headers: { accept: "application/json" },
         });
         // Only an explicit successful null response proves loss of session.
-        if (!disposed && isAndroidWebView() && response.ok && (await response.json()) === null)
-          await finishAndroidSignOut();
+        if (android && response.ok) {
+          const current: unknown = await response.json();
+          if (!disposed && current === null) await finishAndroidSignOut();
+        }
       } catch {
         // A network error never proves that the session expired.
       } finally {
@@ -48,7 +52,10 @@ export function SessionContinuity() {
     }
     void refresh();
     const onFocus = () => void refresh();
-    const timer = window.setInterval(onFocus, SESSION_CONTINUITY_INTERVAL_MS);
+    const timer = window.setInterval(
+      onFocus,
+      android ? ANDROID_SESSION_CHECK_INTERVAL_MS : SESSION_CONTINUITY_INTERVAL_MS
+    );
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     document.addEventListener("visibilitychange", onFocus);

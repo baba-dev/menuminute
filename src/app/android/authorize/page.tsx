@@ -27,7 +27,8 @@ export default async function AndroidAuthorizePage({
   if (!session.user.emailVerified || session.user.twoFactorEnabled)
     return (
       <main className="panel stack">
-        This account needs email verification or an authenticator. Return to MenuMinute and sign in with email.
+        This account needs email verification or an authenticator. Return to MenuMinute and sign in
+        with email.
       </main>
     );
   return (
@@ -35,8 +36,8 @@ export default async function AndroidAuthorizePage({
       <h1>Continue in MenuMinute</h1>
       <p>You are signed in as {session.user.email}.</p>
       <p>
-        Only approve if you just started this sign-in yourself in MenuMinute Android. Never approve a
-        link sent to you by another person.
+        Only approve if you just started this sign-in yourself in MenuMinute Android. Never approve
+        a link sent to you by another person.
       </p>
       <p>
         Check the code shown in the app: <strong>{challenge.slice(0, 8).toUpperCase()}</strong>

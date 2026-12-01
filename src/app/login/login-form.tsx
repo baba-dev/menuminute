@@ -59,7 +59,8 @@ export function LoginForm({
     void clearAndroidLoginHistory();
   }, []);
   useEffect(() => {
-    if (!sharedAndroid && rememberedEmail && !getValues("email")) setValue("email", rememberedEmail);
+    if (!sharedAndroid && rememberedEmail && !getValues("email"))
+      setValue("email", rememberedEmail);
   }, [rememberedEmail, getValues, setValue, sharedAndroid]);
   return (
     <AuthShell

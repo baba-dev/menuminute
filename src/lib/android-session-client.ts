@@ -5,10 +5,7 @@ import {
   type AndroidNativeWindow,
 } from "@/lib/android-native";
 import { resetAndroidPush } from "@/lib/android-push-client";
-import {
-  clearRememberedAccount,
-  discardPendingLoginPreference,
-} from "@/lib/remembered-account";
+import { clearRememberedAccount, discardPendingLoginPreference } from "@/lib/remembered-account";
 import { authNextKey } from "@/lib/auth-return";
 
 function clearIdentityHints() {

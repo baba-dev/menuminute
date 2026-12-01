@@ -12,7 +12,10 @@ export function androidHandoffSameOrigin(headers: Headers | undefined) {
   return headers?.get("origin") === new URL(env.APP_URL).origin;
 }
 
-export async function allowAndroidHandoff(headers: Headers | undefined, kind: "start" | "issue" | "redeem") {
+export async function allowAndroidHandoff(
+  headers: Headers | undefined,
+  kind: "start" | "issue" | "redeem"
+) {
   const ip = headers?.get("x-real-ip");
   if ((!ip || !isIP(ip)) && env.NODE_ENV === "production") return false;
   const redis = await redisClient("cache");

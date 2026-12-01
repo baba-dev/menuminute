@@ -77,7 +77,9 @@ export function androidHandoffPlugin() {
             .limit(1);
           if (!stillValid) {
             await ctx.context.internalAdapter.deleteSession(session.token);
-            throw new APIError("UNAUTHORIZED", { message: "Browser session changed. Sign in again." });
+            throw new APIError("UNAUTHORIZED", {
+              message: "Browser session changed. Sign in again.",
+            });
           }
           await setSessionCookie(ctx, { session, user: source.user }, true);
           ctx.setHeader("Cache-Control", "no-store");
