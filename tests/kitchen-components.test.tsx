@@ -353,6 +353,29 @@ describe("KitchenBoard accessibility and cues", () => {
     await waitFor(() => expect(screen.getByText("Connected")).toBeTruthy());
   });
 
+  it("rejects a malformed stream without rendering an invalid ticket", async () => {
+    render(
+      <KitchenBoard
+        organizationId="org"
+        outletId="out"
+        outletName="Spice Route"
+        initial={snapshot([work()], 1)}
+        canManage
+        menuDishes={[]}
+      />
+    );
+    await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
+    act(() => {
+      FakeEventSource.last!.emit("snapshot", snapshot([work()], 2));
+    });
+    await screen.findByText("Connected");
+    act(() => {
+      FakeEventSource.last!.emit("snapshot", { cursor: 3, work: null });
+    });
+    await screen.findByText("Reconnecting");
+    expect(screen.getByText("Paneer Tikka")).toBeTruthy();
+  });
+
   it("keeps the kitchen screen awake only after an explicit operator action", async () => {
     const release = vi.fn(async () => {});
     const request = vi.fn(async () => ({ release }));

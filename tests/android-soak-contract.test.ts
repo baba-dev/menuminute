@@ -1,10 +1,19 @@
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 describe("B7 isolated Android soak evidence contracts", () => {
   const shell = readFileSync("scripts/android/operational-soak.sh", "utf8");
   const report = readFileSync("scripts/android/soak-summary.py", "utf8");
 
+  it("passes strict shell and Python syntax checks", () => {
+    execFileSync("bash", ["-n", "scripts/android/operational-soak.sh"], { stdio: "pipe" });
+    execFileSync(
+      "python3",
+      ["-c", 'import ast; from pathlib import Path; ast.parse(Path("scripts/android/soak-summary.py").read_text())'],
+      { stdio: "pipe" }
+    );
+  });
   it("requires an explicit QA device, role and source identity", () => {
     expect(shell).toContain("ANDROID_SERIAL");
     expect(shell).toContain("SOAK_ROLE");
