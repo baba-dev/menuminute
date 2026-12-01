@@ -111,12 +111,17 @@ test("Kitchen Pro is scoped, responsive, and safely setup-only before commercial
   expect(body.enabled).toBe(false);
   expect(body.stations.map((s) => s.name)).toContain("Grill");
   await expect(page.getByRole("button", { name: "Start preparing" })).toHaveCount(0);
-  for (const width of [360, 390, 768, 1024, 1440]) {
+  for (const width of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true
     );
   }
+  // Landscape phone: operator actions remain reachable without page-wide overflow.
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+    true
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("group", { name: "Filter preparation lanes" })

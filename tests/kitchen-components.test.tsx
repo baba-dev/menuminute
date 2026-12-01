@@ -353,6 +353,27 @@ describe("KitchenBoard accessibility and cues", () => {
     await waitFor(() => expect(screen.getByText("Connected")).toBeTruthy());
   });
 
+  it("keeps the kitchen screen awake only after an explicit operator action", async () => {
+    const release = vi.fn(async () => {});
+    const request = vi.fn(async () => ({ release }));
+    vi.stubGlobal("navigator", { ...navigator, onLine: true, wakeLock: { request } });
+    render(
+      <KitchenBoard
+        organizationId="org"
+        outletId="out"
+        outletName="Spice Route"
+        initial={snapshot([work()], 1)}
+        canManage
+        menuDishes={[]}
+      />
+    );
+    const awake = await screen.findByRole("button", { name: /Screen may sleep/ });
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(awake);
+    await waitFor(() => expect(request).toHaveBeenCalledOnce());
+    await screen.findByRole("button", { name: /Screen stays on/ });
+  });
+
   it("warns when the server has been silent too long", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(

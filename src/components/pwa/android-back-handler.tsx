@@ -32,7 +32,12 @@ export function dispatchAndroidBack(doc: Document): AndroidBackOutcome {
     if (close && !close.hasAttribute("disabled")) close.click();
     else
       top.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true })
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          code: "Escape",
+          bubbles: true,
+          cancelable: true,
+        })
       );
     return "handled";
   }

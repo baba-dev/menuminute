@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ANDROID_BACK_EVENT, dispatchAndroidBack } from "../src/components/pwa/android-back-handler";
+import {
+  ANDROID_BACK_EVENT,
+  dispatchAndroidBack,
+} from "../src/components/pwa/android-back-handler";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -13,7 +16,8 @@ describe("Android back coordination", () => {
   });
 
   it("dismisses an explicit modal and does not also traverse history", () => {
-    document.body.innerHTML = '<div role="dialog" data-state="open"><button aria-label="Close More">Close</button></div>';
+    document.body.innerHTML =
+      '<div role="dialog" data-state="open"><button aria-label="Close More">Close</button></div>';
     const close = document.querySelector("button")!;
     const click = vi.spyOn(close, "click");
     expect(dispatchAndroidBack(document)).toBe("handled");
