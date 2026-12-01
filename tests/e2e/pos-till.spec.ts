@@ -264,7 +264,9 @@ test("Point of Sale creates one canonical accepted staff order with one-tap entr
   expect(width58).toBeLessThan(width80);
 });
 
-test("lost POS response is recovered by the original key without a second sale", async ({ page }) => {
+test("lost POS response is recovered by the original key without a second sale", async ({
+  page,
+}) => {
   test.setTimeout(120000);
   const f = await setup();
   await page.goto("/login");

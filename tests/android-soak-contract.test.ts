@@ -13,7 +13,10 @@ describe("B7 isolated Android soak evidence contracts", () => {
     execFileSync("bash", ["-n", "scripts/android/operational-soak.sh"], { stdio: "pipe" });
     execFileSync(
       "python3",
-      ["-c", 'import ast; from pathlib import Path; ast.parse(Path("scripts/android/soak-summary.py").read_text())'],
+      [
+        "-c",
+        'import ast; from pathlib import Path; ast.parse(Path("scripts/android/soak-summary.py").read_text())',
+      ],
       { stdio: "pipe" }
     );
   });
@@ -60,7 +63,7 @@ describe("B7 isolated Android soak evidence contracts", () => {
   it("is read-only and cannot declare release acceptance from resource samples", () => {
     expect(shell).not.toMatch(/adb_cmd shell (input|am start|pm clear|settings put)/);
     expect(report).toContain('"overall_b7_approval": False');
-    expect(report).toContain('if hours < 8:');
+    expect(report).toContain("if hours < 8:");
     expect(report).toContain('"backend_consistency_verified": False');
     expect(report).toContain('"anr_absence_verified": False');
   });

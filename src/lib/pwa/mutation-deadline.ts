@@ -4,7 +4,9 @@
  */
 export class MutationOutcomeUnknownError extends Error {
   constructor() {
-    super("The request timed out after being sent. Its result is unknown; reconcile before retrying.");
+    super(
+      "The request timed out after being sent. Its result is unknown; reconcile before retrying."
+    );
     this.name = "MutationOutcomeUnknownError";
   }
 }

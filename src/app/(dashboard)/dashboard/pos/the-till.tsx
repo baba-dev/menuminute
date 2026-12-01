@@ -288,7 +288,13 @@ export function TheTill({
     }
   }
   const canCheckout = Boolean(
-    online && !uncertainSale && workspace.context.enabled && menu?.open && cart.length > 0 && !busy && taxQuote
+    online &&
+    !uncertainSale &&
+    workspace.context.enabled &&
+    menu?.open &&
+    cart.length > 0 &&
+    !busy &&
+    taxQuote
   );
 
   useEffect(() => {
@@ -609,7 +615,9 @@ export function TheTill({
           "Original order verified in the register. No new sale was submitted and no receipt was automatically printed."
         );
         await refresh().catch(() => {
-          setMessage("Original sale confirmed. Register refresh unavailable; check the receipt directly.");
+          setMessage(
+            "Original sale confirmed. Register refresh unavailable; check the receipt directly."
+          );
         });
       } else {
         setMessage(
@@ -626,7 +634,8 @@ export function TheTill({
   }
 
   async function submit() {
-    if (!navigator.onLine || uncertainSale || !menu || !canCheckout || !taxQuote || !taxPolicy) return;
+    if (!navigator.onLine || uncertainSale || !menu || !canCheckout || !taxQuote || !taxPolicy)
+      return;
     const reservedWindow = printInvoice ? reserveReceiptWindow() : null;
     setBusy(true);
     setSubmitFeedback("idle");
@@ -707,7 +716,10 @@ export function TheTill({
         e instanceof TypeError ||
         e instanceof MutationOutcomeUnknownError ||
         (e instanceof Error && e.name === "AbortError") ||
-        (e instanceof Error && "statusCode" in e && typeof e.statusCode === "number" && e.statusCode >= 500)
+        (e instanceof Error &&
+          "statusCode" in e &&
+          typeof e.statusCode === "number" &&
+          e.statusCode >= 500)
       ) {
         // A lost fetch response may be a successfully committed order.
         setSubmitFeedback("idle");

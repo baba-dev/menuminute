@@ -21,11 +21,13 @@ Status: **implementation in progress on draft PR #372; release certification rem
 ## New B7 implementation
 
 ### B7-A: performance milestones
+
 - Native logs first **pre-draw** (first frame eligible, not proof of pixels displayed), trusted initial document completion, first React root mount and debug-only synthetic bridge sample percentiles. All timing is monotonic and anonymous.
 - On real signed/QA devices, additionally measure app-interactive latency on authentic login, POS and Kitchen screens, separately from hydration and initial document completion.
 - Target budgets (not achieved claims): pre-draw under 1s, warm interactive under 2s, cold interactive under 4s on healthy network, local bridge p95 under 100ms. Collect device/network/percentile evidence and revise budgets for low-end hardware where justified.
 
 ### B7-B: transactional and stream recovery
+
 - Bounded one-attempt POST deadlines, preserving unknown outcomes rather than replaying operations.
 - POS `action=recover` is a **read-only, role/outlet-scoped** lookup of the original exact payload and idempotency key. An absent row never unlocks the uncertain UI. No customer contents persisted in localStorage/sessionStorage or diagnostics.
 - Native UI blocks new POS checkout while uncertain. POS attachment errors require register verification. A durable, authorized operator reconciliation remains mandatory after app process death.
@@ -33,11 +35,13 @@ Status: **implementation in progress on draft PR #372; release certification rem
 - Kitchen operational POST success and subsequent GET failure are distinct: the action may be accepted but not freshly verified. Never claim confirmation based only on a POST timeout.
 
 ### B7-C: lifecycle and resources
+
 - Preserve origin-bound bridge, authorization and current document generation; no native service background retry or persistent screen wake lock.
 - Validate real device renderer death, rotation, camera/gallery cancellation, session switch during print/billing, pending Billing, native download cleanup and background/resume behavior.
 - Printer output remains uncertain until the paper is visually verified; interrupts must never auto-reprint.
 
 ### B7-D: isolated operational soak
+
 The existing sampler is enhanced for deterministic provenance and validation.
 
 ```bash
@@ -58,20 +62,20 @@ The sampler requires a specific device, declared role and source SHA, refuses ov
 
 ## Failure injection matrix
 
-| Scenario | Required state |
-| --- | --- |
-| No network before POS submit | No POST |
-| POS POST commits, response lost | Read-only exact-key lookup confirms same sale |
-| POS POST is still processing | Missing lookup remains uncertain, no new checkout |
-| Revised payload using an old key | Conflict, not false confirmation |
-| Kitchen heartbeat but GET returns 503 | Recovering state and stale warning |
-| Malformed or rollback SSE cursor | Reject without corrupting tickets |
-| Older GET finishes after newer SSE | Newer verified ticket wins |
-| Kitchen POST accepted; read-after-write GET fails | Uncertain verification, no automatic repeat |
-| Session revoked mid-stream | Clear protected tickets, block commands and release wake lock |
-| Renderer dies, device rotates, app backgrounded | No form or financial replay, explicit recovery |
-| Print transfer interrupted | Warn about partial paper output; no implicit resend |
-| Google Play sheet callback times out | Preserve unknown purchase hold; restore only |
+| Scenario                                          | Required state                                                |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| No network before POS submit                      | No POST                                                       |
+| POS POST commits, response lost                   | Read-only exact-key lookup confirms same sale                 |
+| POS POST is still processing                      | Missing lookup remains uncertain, no new checkout             |
+| Revised payload using an old key                  | Conflict, not false confirmation                              |
+| Kitchen heartbeat but GET returns 503             | Recovering state and stale warning                            |
+| Malformed or rollback SSE cursor                  | Reject without corrupting tickets                             |
+| Older GET finishes after newer SSE                | Newer verified ticket wins                                    |
+| Kitchen POST accepted; read-after-write GET fails | Uncertain verification, no automatic repeat                   |
+| Session revoked mid-stream                        | Clear protected tickets, block commands and release wake lock |
+| Renderer dies, device rotates, app backgrounded   | No form or financial replay, explicit recovery                |
+| Print transfer interrupted                        | Warn about partial paper output; no implicit resend           |
+| Google Play sheet callback times out              | Preserve unknown purchase hold; restore only                  |
 
 ## CI requirements
 

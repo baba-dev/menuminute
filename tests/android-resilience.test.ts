@@ -18,12 +18,11 @@ describe("native resource limits", () => {
 
   it("keeps uncertain POS submission recovery read-only and freezes other checkout controls", () => {
     const service = readFileSync("src/modules/pos/service.ts", "utf8");
-    const ui = readFileSync(
-      "src/app/(dashboard)/dashboard/pos/the-till.tsx",
-      "utf8"
-    );
+    const ui = readFileSync("src/app/(dashboard)/dashboard/pos/the-till.tsx", "utf8");
     expect(service).toContain("export async function posRecoverSubmission(");
-    expect(service).toContain('await replay(actor, outletId, input.key, digest(input), "submit_order")');
+    expect(service).toContain(
+      'await replay(actor, outletId, input.key, digest(input), "submit_order")'
+    );
     expect(ui).toContain("inert={!!uncertainSale}");
     expect(ui).toContain("Check original sale (read-only)");
     expect(ui).toContain("setUncertainSale({ input: payload, key: attemptKey })");

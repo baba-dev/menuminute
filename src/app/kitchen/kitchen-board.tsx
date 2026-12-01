@@ -317,7 +317,8 @@ export function KitchenBoard({
               data.cursor,
               cursorRef.current
             )
-          ) apply(data);
+          )
+            apply(data);
         }, afterCurrent);
       } catch (error) {
         // A heartbeat proves the SSE transport is reachable, not that its ticket
@@ -490,12 +491,7 @@ export function KitchenBoard({
     }
   }
   async function action(work: KitchenWorkView, op: "start" | "complete") {
-    if (
-      revoked.current ||
-      connection !== "live" ||
-      stale ||
-      inflight.current.has(work.id)
-    ) return;
+    if (revoked.current || connection !== "live" || stale || inflight.current.has(work.id)) return;
     inflight.current.add(work.id);
     setBusy(work.id);
     setError("");

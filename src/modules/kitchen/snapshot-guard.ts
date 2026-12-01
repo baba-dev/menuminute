@@ -16,6 +16,7 @@ function workValid(value: unknown): boolean {
     typeof value.orderNumber === "number" &&
     Number.isSafeInteger(value.orderNumber) &&
     natural(value.version) &&
+    typeof value.quantity === "number" &&
     natural(value.quantity) &&
     value.quantity > 0 &&
     ["queued", "preparing", "complete", "cancelled"].includes(String(value.status)) &&
@@ -81,5 +82,8 @@ export function shouldApplyKitchenGet(
   incomingCursor: number,
   currentCursor: number
 ): boolean {
-  return incomingCursor >= currentCursor && (startedEpoch === verifiedEpoch || incomingCursor > currentCursor);
+  return (
+    incomingCursor >= currentCursor &&
+    (startedEpoch === verifiedEpoch || incomingCursor > currentCursor)
+  );
 }
