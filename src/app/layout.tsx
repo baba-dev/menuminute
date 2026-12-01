@@ -15,6 +15,7 @@ import "@/styles/menu-product.css";
 import "@/styles/public-dining.css";
 import { PwaLifecycle } from "@/components/pwa/pwa-lifecycle";
 import { AndroidBackHandler } from "@/components/pwa/android-back-handler";
+import { AndroidReadinessMark } from "@/components/pwa/android-readiness-mark";
 const displayFont = Bricolage_Grotesque({
   subsets: ["latin"],
   display: "swap",
@@ -113,6 +114,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         <ThemeSync />
         <AndroidBackHandler />
+        <AndroidReadinessMark />
         {children}
         <PwaLifecycle />
         <Toaster richColors position="top-right" />

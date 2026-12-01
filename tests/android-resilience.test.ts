@@ -11,6 +11,9 @@ describe("native resource limits", () => {
     expect(activity).toContain("startupAbandoned = true");
     expect(activity).toContain('!"GET".equals(request.getMethod())');
     expect(activity).toContain("cancelStartupDeadline()");
+    expect(activity).toContain("Native first pre-draw elapsedMs=");
+    expect(activity).toContain("React root mounted elapsedMs=");
+    expect(activity).toContain('case "diagnostics.stage"');
   });
 
   it("allows only one native download and limits retained cache data", () => {

@@ -63,6 +63,8 @@ public final class MainActivity extends Activity {
     private int startupRetries;
     private Runnable startupDeadline;
     private long startupStartedAt;
+    private long activityCreatedAt;
+    private boolean reactRootReported;
     private boolean startupAbandoned;
     private boolean debugProbeStarted;
     private int debugPings;
@@ -92,6 +94,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onCreate(Bundle state) {
+        activityCreatedAt = android.os.SystemClock.elapsedRealtime();
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -104,6 +107,20 @@ public final class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        // First frame eligibility (pre-draw), distinct from actual pixels on screen.
+        // Only anonymous monotonic timing: no routes, tokens or restaurant data.
+        root.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            private boolean reported;
+            @Override public boolean onPreDraw() {
+                if (!reported) {
+                    reported = true;
+                    root.getViewTreeObserver().removeOnPreDrawListener(this);
+                    android.util.Log.i(WEBVIEW_LOG, "Native first pre-draw elapsedMs="
+                        + (android.os.SystemClock.elapsedRealtime() - activityCreatedAt));
+                }
+                return true;
+            }
+        });
         configureInsets();
         splash();
         billing = new NativeBilling(this);
@@ -339,6 +356,19 @@ public final class MainActivity extends Activity {
                         };
                         switch (action) {
                             case "capabilities.get": respond.accept(NativeCapabilities.describe(this),null); break;
+                            case "diagnostics.stage": {
+                                // A mounted React root is an observable milestone, not proof
+                                // that every control or authorized API result is ready.
+                                if (!"react-root".equals(req.optString("stage"))) {
+                                    respond.accept(null,"Unsupported diagnostic stage"); break;
+                                }
+                                if (!reactRootReported && startupStartedAt != 0) {
+                                    reactRootReported = true;
+                                    android.util.Log.i(WEBVIEW_LOG, "React root mounted elapsedMs="
+                                        + (android.os.SystemClock.elapsedRealtime() - startupStartedAt));
+                                }
+                                respond.accept(true,null); break;
+                            }
                             case "print.settings": {
                                 if (!web.getUrl().startsWith(ORIGIN + "/dashboard/settings/device")) { respond.accept(null,"Open Device & App settings first"); break; }
                                 startActivity(new Intent(this, PrintBridgeActivity.class).putExtra("mm_dark", darkTheme));
