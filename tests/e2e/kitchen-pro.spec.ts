@@ -133,7 +133,8 @@ test("Kitchen Pro is scoped, responsive, and safely setup-only before commercial
   await expect(page.getByText(/Connection: recovering/)).toBeVisible();
   const recovery = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === `/api/organizations/${f.org}/outlets/${f.outlet}/kitchen` &&
+      new URL(response.url()).pathname ===
+        `/api/organizations/${f.org}/outlets/${f.outlet}/kitchen` &&
       response.request().method() === "GET" &&
       response.ok()
   );
