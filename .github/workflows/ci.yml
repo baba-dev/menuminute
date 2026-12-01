@@ -90,6 +90,8 @@ jobs:
         run: python3 -m unittest discover -s tests/deploy -p 'test_*.py' -v
       - name: Verify isolated Android version planner and native-change triggers (offline)
         run: python3 -m unittest discover -s tests/android -p 'test_*.py' -v
+      - name: B8 Android release source and permission policy preflight
+        run: python3 scripts/android/b8-release-gate.py source
       - name: Verify browser-evidence integrity and immutable SHA contract (offline)
         run: node --test scripts/qa/phase5-browser-evidence.test.mjs infra/load/kitchen-contract.test.mjs
 

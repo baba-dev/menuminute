@@ -156,6 +156,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+      - name: B8 fail-closed source permissions and WebView security preflight
+        run: python3 scripts/android/b8-release-gate.py source
       - name: Load and validate upload keystore without printing secrets
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
@@ -241,6 +243,10 @@ jobs:
           test "$actual" = "$expected" || { echo "::error::APK certificate mismatch"; exit 1; }
           badging="$("$tools/aapt2" dump badging "$APK")"
           grep -F "package: name='com.bababuilds.menuminute' versionCode='$RELEASE_CODE'" <<< "$badging" >/dev/null
+          grep -F "sdkVersion:'26'" <<< "$badging" >/dev/null
+          grep -F "targetSdkVersion:'36'" <<< "$badging" >/dev/null
+          "$tools/aapt2" dump permissions "$APK" > "$RUNNER_TEMP/merged-permissions.txt"
+          python3 scripts/android/b8-release-gate.py apk-permissions "$RUNNER_TEMP/merged-permissions.txt"
           sha256sum "$APK" > "$APK.sha256"
       - name: Retain separate upload-key signed test APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
