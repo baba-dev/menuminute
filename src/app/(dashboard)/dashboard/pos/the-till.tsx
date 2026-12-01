@@ -340,7 +340,7 @@ export function TheTill({
     if (!fresh.menus.some((m) => m.id === selectedMenu)) setSelectedMenu(fresh.menus[0]?.id ?? "");
   }
   async function repeatOrder(order: PosRegisterRow) {
-    if (busy) return;
+    if (busy || uncertainSale) return;
     setBusy(true);
     setMessage("");
     try {
@@ -598,6 +598,11 @@ export function TheTill({
         setSuccess(outcome.sale);
         setCart([]);
         setMobileTicketOpen(false);
+        setMarkAsPaid(false);
+        setPaymentMethod("cash");
+        setCustomerPhone("");
+        setNote("");
+        setTableId("");
         setUncertainSale(null);
         commandRef.current = null;
         setMessage(
@@ -707,6 +712,7 @@ export function TheTill({
         // A lost fetch response may be a successfully committed order.
         setSubmitFeedback("idle");
         setUncertainSale({ input: payload, key: attemptKey });
+        setMobileTicketOpen(false);
         setMessage(
           "The original sale outcome is unknown. Use Check original sale below before changing the ticket. No automatic retry will occur."
         );
@@ -730,7 +736,7 @@ export function TheTill({
     }
   }
   async function attach(order: AttachOrder) {
-    if (busy || !navigator.onLine) return;
+    if (busy || uncertainSale || !navigator.onLine) return;
     setBusy(true);
     setMessage("");
     setSuccess(null);
@@ -807,7 +813,7 @@ export function TheTill({
                   </p>
                 </div>
                 <button
-                  disabled={busy || !online}
+                  disabled={busy || !online || !!uncertainSale}
                   type="button"
                   onClick={() => void attach(incomingOrder)}
                   className="min-h-11 rounded-lg border border-amber-500 px-4 py-2 text-sm font-semibold"
@@ -973,7 +979,10 @@ export function TheTill({
           </form>
         )}
         {workspace.context.enabled && (
-          <div className={"till-layout" + (mobileTicketOpen ? " is-mobile-ticket-open" : "")}>
+          <div
+            className={"till-layout" + (mobileTicketOpen ? " is-mobile-ticket-open" : "")}
+            inert={!!uncertainSale}
+          >
             <button
               type="button"
               className="pos-mobile-ticket-toggle"

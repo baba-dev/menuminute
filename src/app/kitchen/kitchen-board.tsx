@@ -481,14 +481,21 @@ export function KitchenBoard({
     try {
       await refresh(true);
     } catch {
-      setConnection("recovering");
+      // An unauthorized GET may have revoked the whole Kitchen session; do not
+      // overwrite the terminal revoked state with a transient recovery label.
+      if (!revoked.current) setConnection("recovering");
       throw new Error(
         "Kitchen command may have been accepted, but the new ticket state could not be verified. Check the board before any further action."
       );
     }
   }
   async function action(work: KitchenWorkView, op: "start" | "complete") {
-    if (revoked.current || inflight.current.has(work.id)) return;
+    if (
+      revoked.current ||
+      connection !== "live" ||
+      stale ||
+      inflight.current.has(work.id)
+    ) return;
     inflight.current.add(work.id);
     setBusy(work.id);
     setError("");
@@ -545,7 +552,8 @@ export function KitchenBoard({
   }, [canManage, organizationId, outletId, snapshot.enabled, setupProgress.complete]);
   async function moveWork() {
     const ticket = snapshot.work.find((w) => w.id === reassignWork);
-    if (!ticket || !reassignStation || !reassignReason.trim()) return;
+    if (!ticket || !reassignStation || !reassignReason.trim() || connection !== "live" || stale)
+      return;
     setBusy("reassign");
     setError("");
     try {
@@ -1002,7 +1010,7 @@ export function KitchenBoard({
                           "Assigned station"
                         }
                         now={now}
-                        busy={busy === w.id}
+                        busy={busy === w.id || connection !== "live" || stale}
                         onAction={action}
                         beam={beams.get(w.id)}
                         entering={entering.has(w.id)}
@@ -1101,7 +1109,12 @@ export function KitchenBoard({
                 <button
                   type="submit"
                   disabled={
-                    !!busy || !reassignWork || !reassignStation || reassignReason.trim().length < 5
+                    !!busy ||
+                    connection !== "live" ||
+                    stale ||
+                    !reassignWork ||
+                    !reassignStation ||
+                    reassignReason.trim().length < 5
                   }
                   className="min-h-11 rounded-xl bg-orange-600 px-4 font-bold text-white disabled:opacity-50"
                 >

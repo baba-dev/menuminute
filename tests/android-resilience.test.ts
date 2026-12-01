@@ -16,6 +16,20 @@ describe("native resource limits", () => {
     expect(activity).toContain('case "diagnostics.stage"');
   });
 
+  it("keeps uncertain POS submission recovery read-only and freezes other checkout controls", () => {
+    const service = readFileSync("src/modules/pos/service.ts", "utf8");
+    const ui = readFileSync(
+      "src/app/(dashboard)/dashboard/pos/the-till.tsx",
+      "utf8"
+    );
+    expect(service).toContain("export async function posRecoverSubmission(");
+    expect(service).toContain('await replay(actor, outletId, input.key, digest(input), "submit_order")');
+    expect(ui).toContain("inert={!!uncertainSale}");
+    expect(ui).toContain("Check original sale (read-only)");
+    expect(ui).toContain("setUncertainSale({ input: payload, key: attemptKey })");
+    expect(ui).toContain("!uncertainSale && workspace.context.enabled");
+  });
+
   it("allows only one native download and limits retained cache data", () => {
     const downloads = read("NativeDownloads");
     expect(downloads).toContain("transferring.compareAndSet(false, true)");
