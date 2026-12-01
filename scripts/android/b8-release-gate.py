@@ -35,6 +35,8 @@ DEPENDENCY_PERMISSIONS = {
     "com.android.vending.BILLING",
     "com.google.android.c2dm.permission.RECEIVE",
     "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+    # AndroidX Core's signature permission protects pre-API33 non-exported dynamic receivers.
+    "com.bababuilds.menuminute.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 
 def check_source(manifest: str, gradle: str, main: str) -> None:

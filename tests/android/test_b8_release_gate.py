@@ -40,6 +40,9 @@ class B8ReleaseGateTests(unittest.TestCase):
     def test_apk_inventory_allows_known_library_permissions(self):
         data = "uses-permission: name='android.permission.INTERNET'\nuses-permission: name='com.android.vending.BILLING'\n"
         self.assertEqual(len(module.check_permissions(data)), 2)
+        # AndroidX Core's package-scoped receiver permission is not a data grant.
+        self.assertEqual(len(module.check_permissions(data +
+            "uses-permission: name='com.bababuilds.menuminute.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\n")), 3)
         for mutant in (
             data + "uses-permission: name='android.permission.READ_SMS'\n",
             "uses-permission: name='com.android.vending.BILLING'\n",
