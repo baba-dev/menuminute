@@ -264,6 +264,55 @@ test("Point of Sale creates one canonical accepted staff order with one-tap entr
   expect(width58).toBeLessThan(width80);
 });
 
+test("lost POS response is recovered by the original key without a second sale", async ({ page }) => {
+  test.setTimeout(120000);
+  const f = await setup();
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(f.email);
+  await page.getByLabel("Password", { exact: true }).fill(f.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto("/dashboard/pos");
+  await page.getByLabel("Registered seller address").fill("A fixture address for lost-response QA");
+  await page.getByRole("button", { name: "Save seller details and enable POS" }).click();
+  await page.getByRole("button", { name: /Paneer Lunch/ }).click();
+  const ticket = page.getByRole("button", { name: /View Ticket/ });
+  if (await ticket.isVisible()) await ticket.click();
+
+  let submissions = 0;
+  let statusChecks = 0;
+  await page.route("**/api/organizations/**/outlets/**/pos", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    const payload = JSON.parse(route.request().postData() ?? "{}") as { action?: string };
+    if (payload.action === "submit") {
+      submissions++;
+      // Commit on the server, then lose only the HTTP response to the browser.
+      const committed = await route.fetch();
+      expect(committed.ok()).toBe(true);
+      await route.abort("failed");
+    } else {
+      if (payload.action === "recover") statusChecks++;
+      await route.continue();
+    }
+  });
+
+  await page.getByRole("button", { name: /Place Order & Send/ }).click();
+  const uncertain = page.getByRole("alert", { name: "Unconfirmed POS submission" });
+  await expect(uncertain).toBeVisible();
+  await expect(page.getByRole("button", { name: /Place Order & Send/ })).toBeDisabled();
+  expect(submissions).toBe(1);
+
+  await page.getByRole("button", { name: "Check original sale (read-only)" }).click();
+  await expect(page.getByText(/Original order verified in the register/)).toBeVisible();
+  await expect(uncertain).toHaveCount(0);
+  await expect(page.locator(".till-success")).toBeVisible();
+  expect(submissions).toBe(1);
+  expect(statusChecks).toBe(1);
+});
+
 test("POS merchant Ledger and Closing Desk stay usable at 390px", async ({ page }) => {
   test.setTimeout(120000);
   const f = await setup();

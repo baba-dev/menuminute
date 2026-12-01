@@ -894,7 +894,7 @@ export function TheTill({
             >
               {busy ? "Checking original sale…" : "Check original sale (read-only)"}
             </button>
-            <Link href="/dashboard/pos/ledger">Review POS ledger</Link>
+            <p>Review the POS register on this page, without leaving this unfinished recovery.</p>
           </section>
         )}
         {success && (
