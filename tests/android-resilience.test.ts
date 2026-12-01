@@ -26,7 +26,7 @@ describe("native resource limits", () => {
     expect(ui).toContain("inert={!!uncertainSale}");
     expect(ui).toContain("Check original sale (read-only)");
     expect(ui).toContain("setUncertainSale({ input: payload, key: attemptKey })");
-    expect(ui).toContain("!uncertainSale && workspace.context.enabled");
+    expect(ui).toMatch(/!uncertainSale\s*&&\s*workspace\.context\.enabled/);
   });
 
   it("allows only one native download and limits retained cache data", () => {
