@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type WakeLockSentinelLike = { release: () => Promise<void> };
+type WakeLockSentinelLike = {
+  release: () => Promise<void>;
+  addEventListener?: (type: "release", listener: () => void) => void;
+};
 type WakeLockApi = { request: (type: "screen") => Promise<WakeLockSentinelLike> };
 const wakeLockApi = (): WakeLockApi | null =>
   typeof navigator !== "undefined" && "wakeLock" in navigator
@@ -45,6 +48,13 @@ export function useWakeLock(active: boolean) {
           void acquired.release().catch(() => {});
         } else {
           sentinel = acquired;
+          // Android may revoke the wake lock for power or policy reasons without
+          // hiding the tab. Never keep telling staff the screen is held awake.
+          acquired.addEventListener?.("release", () => {
+            if (cancelled || sentinel !== acquired) return;
+            sentinel = null;
+            setHeld(false);
+          });
           setHeld(true);
         }
       } catch {

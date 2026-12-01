@@ -99,6 +99,8 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         web = new WebView(this);
         overlay = new FrameLayout(this);
+        // Block interaction with the protected WebView until the splash/error overlay is dismissed.
+        overlay.setClickable(true);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -242,6 +244,7 @@ public final class MainActivity extends Activity {
         content.setPadding(32, 32, 32, 32);
         TextView message = new TextView(this);
         message.setText(errorMessage);
+        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE);
         message.setTextColor(darkTheme ? Color.WHITE : Color.BLACK);
         message.setGravity(Gravity.CENTER);
         message.setTextSize(18);

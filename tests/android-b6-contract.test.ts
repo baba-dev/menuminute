@@ -24,7 +24,7 @@ describe("B6 Android source contracts", () => {
   it("keeps TLS failures closed and synchronizes only known appearance states", () => {
     expect(activity).toContain("handler.cancel();");
     expect(activity).toContain('if (!"dark".equals(mode) && !"light".equals(mode))');
-    expect(activity).toContain('appearanceMode = mode;');
+    expect(activity).toContain("appearanceMode = mode;");
     expect(activity).toContain("onConfigurationChanged(Configuration next)");
   });
 
@@ -35,6 +35,7 @@ describe("B6 Android source contracts", () => {
 
   it("retains system/IME insets and native print transfer confirmation", () => {
     expect(activity).toContain("WindowInsets.Type.ime()");
+    expect(activity).toContain("overlay.setClickable(true)");
     expect(activity).toContain("setDecorFitsSystemWindows(false)");
     expect(styles).toContain(':root[data-native-shell="android"] body');
     expect(printer).toContain("title.setAccessibilityHeading(true)");

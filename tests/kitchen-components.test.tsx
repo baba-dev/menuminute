@@ -431,6 +431,25 @@ describe("useWakeLock", () => {
     unmount();
     expect(release).toHaveBeenCalled();
   });
+  it("reports native wake-lock revocation without claiming the screen remains awake", async () => {
+    let revoke = () => {};
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      wakeLock: {
+        request: async () => ({
+          release: async () => {},
+          addEventListener: (_type: string, callback: () => void) => {
+            revoke = callback;
+          },
+        }),
+      },
+    });
+    render(<WakeProbe active />);
+    await screen.findByText("supported:held");
+    act(() => revoke());
+    await screen.findByText("supported:not-held");
+  });
+
   it("degrades silently when unsupported or refused", async () => {
     const { unmount } = render(<WakeProbe active />);
     expect(await screen.findByText("unsupported:not-held")).toBeTruthy();

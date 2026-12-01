@@ -119,9 +119,7 @@ test("Kitchen Pro is scoped, responsive, and safely setup-only before commercial
   }
   // Landscape phone: operator actions remain reachable without page-wide overflow.
   await page.setViewportSize({ width: 844, height: 390 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-    true
-  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("group", { name: "Filter preparation lanes" })

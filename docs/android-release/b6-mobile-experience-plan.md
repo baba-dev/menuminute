@@ -11,29 +11,29 @@ Status: **implementation on PR #372; final-head CI and physical acceptance requi
 
 ## Implemented B6 source changes
 
-1. **Native lifecycle, appearance and error UI:** consistent system-bar icon contrasts; OS configuration and trusted web-mode theme synchronization; dark-aware launch overlay; differentiated network/server/TLS error copy with existing fail-closed TLS behavior; touch-size retry control.
+1. **Native lifecycle, appearance and error UI:** consistent system-bar icon contrasts; OS configuration and trusted web-mode theme synchronization; dark-aware, click-blocking launch overlay; accessible error announcements; differentiated network/server/TLS error copy with existing fail-closed TLS behavior; touch-size retry control.
 2. **Back navigation:** current trusted document has one opportunity to handle a visible modal/drawer/alertdialog or a registered operational editor before native WebView history fallback. The native response is document-generation bound, single-flight and bounded; a stalled renderer cannot navigate a subsequent account's document. React dialogs consume Back without traversing underlying history. POS ticket closes on Back; a busy operation or dish editor blocks unsafe navigation. Predictive home animation is not claimed when custom interception is required.
 3. **Responsive operator controls:** native-WebView-specific safe-area ownership, 44px POS quantity controls, responsive long dish names, small-phone workspace sheets, keyboard-resizable mobile ticket with scroll isolation, mobile ticket focus return and expanded browser viewport matrix.
 4. **Contextual camera/files:** an ordinary image-picker request does not demand CAMERA permission. Only an explicit image capture request triggers the native permission flow; denied capture falls back to gallery with an explanation. Existing private FileProvider and MIME/URI verification remain.
-5. **Kitchen keep-awake:** default OFF; only explicit authorized Kitchen operator intent activates the browser wake lock. It releases on hidden/unmount/revocation, avoids duplicate concurrent lock requests, and does not create a native background service.
+5. **Kitchen keep-awake:** default OFF; only explicit authorized Kitchen operator intent activates the browser wake lock. It releases on hidden/unmount/revocation, reflects unexpected OS wake-lock release, avoids duplicate concurrent lock requests, and does not create a native background service.
 6. **Printer accessibility:** printer title is an accessibility heading on supported Android versions; existing 48dp device choices and buttons, bounded BLE/USB operations, operator confirmation, one-attempt grants and uncertain-transfer warnings remain. Hardware Back and Close during active transfer now require explicit confirmation and warn that the physical receipt may be incomplete. Completion remains transport-level only.
 7. **Regression coverage:** DOM-level modal/Back dispatch, React KDS explicit wake-lock behavior, widened Kitchen Pro viewport/landscape assertions, existing Android API 35/36 startup jobs, strict TypeScript, source-contract and billing/security suites.
 
 ## B6 remaining acceptance evidence — do not infer from code or CI
 
-| Gate | Source implementation | Acceptance evidence |
-| --- | --- | --- |
-| Native splash + light/dark transition | Implemented | Signed candidate video/screenshots pending |
-| Android 26–34 / 35 / 36 bars, navigation mode, IME, cutout, rotation | Insets and lifecycle changes present | Physical API 26–34 and signed API 35/36 pending |
-| Back overlays, POS drafts, browser return and account reset | Implemented / regression tests | Signed-device Back + process-death acceptance pending |
-| 320/360/390/430/600/768/1024 CSS px and 844×390 Kitchen landscape | Browser assertions added | Final-head browser CI pending |
-| POS tender, menu capture/review, onboarding and billing at 200% text | CSS and existing controls | Complete screen-by-screen evidence and manual review pending |
-| TalkBack, Switch Access and contrast | Accessible semantics retained and targeted additions | Manual assistive-technology audit pending |
-| Camera/gallery cancellation, URI scopes | Contextual request code | Physical app-to-camera/gallery tests pending |
-| BLE GATT, Classic, USB 58/80mm receipts | Existing native UI improved | Physical printer tests pending |
-| B5 Google handoff, MFA, shared-device sign-out | Boundaries preserved | Physical browser/MFA/session-revocation tests pending |
-| B7 long-running KDS/POS resilience | Not changed in B6 | 8-hour candidate soak pending |
-| B4 Play ordering/subscription lifecycle | Not changed in B6 | Licensed tester + scheduled reconciliation pending |
+| Gate                                                                 | Source implementation                                | Acceptance evidence                                          |
+| -------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ |
+| Native splash + light/dark transition                                | Implemented                                          | Signed candidate video/screenshots pending                   |
+| Android 26–34 / 35 / 36 bars, navigation mode, IME, cutout, rotation | Insets and lifecycle changes present                 | Physical API 26–34 and signed API 35/36 pending              |
+| Back overlays, POS drafts, browser return and account reset          | Implemented / regression tests                       | Signed-device Back + process-death acceptance pending        |
+| 320/360/390/430/600/768/1024 CSS px and 844×390 Kitchen landscape    | Browser assertions added                             | Final-head browser CI pending                                |
+| POS tender, menu capture/review, onboarding and billing at 200% text | CSS and existing controls                            | Complete screen-by-screen evidence and manual review pending |
+| TalkBack, Switch Access and contrast                                 | Accessible semantics retained and targeted additions | Manual assistive-technology audit pending                    |
+| Camera/gallery cancellation, URI scopes                              | Contextual request code                              | Physical app-to-camera/gallery tests pending                 |
+| BLE GATT, Classic, USB 58/80mm receipts                              | Existing native UI improved                          | Physical printer tests pending                               |
+| B5 Google handoff, MFA, shared-device sign-out                       | Boundaries preserved                                 | Physical browser/MFA/session-revocation tests pending        |
+| B7 long-running KDS/POS resilience                                   | Not changed in B6                                    | 8-hour candidate soak pending                                |
+| B4 Play ordering/subscription lifecycle                              | Not changed in B6                                    | Licensed tester + scheduled reconciliation pending           |
 
 ## Physical QA procedure
 
