@@ -203,7 +203,8 @@ export function KitchenBoard({
   const [lastContact, setLastContact] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [soundBlocked, setSoundBlocked] = useState(false);
-  const [keepAwake, setKeepAwake] = useState(true);
+  // Operators must explicitly opt in. Never hold an unattended screen awake by default.
+  const [keepAwake, setKeepAwake] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   // One workspace-wide setting (see lib/sound-preference.ts), shown here as a shortcut.
@@ -403,7 +404,7 @@ export function KitchenBoard({
       clearInterval(timer);
     };
   }, [base, apply, refresh]);
-  const wake = useWakeLock(keepAwake && connection !== "revoked");
+  const wake = useWakeLock(keepAwake && snapshot.enabled && connection !== "revoked");
   const queuedCount = snapshot.work.filter((w) => w.status === "queued").length;
   const baseTitle = useRef<string | null>(null);
   useEffect(() => {
@@ -605,7 +606,7 @@ export function KitchenBoard({
                 type="button"
                 aria-pressed={keepAwake}
                 className="kk-tool"
-                title="Keep this screen from sleeping during service"
+                title="Keep this authorized kitchen screen awake only while visible"
                 onClick={() => setKeepAwake((value) => !value)}
               >
                 <Sun size={17} aria-hidden="true" />{" "}

@@ -161,6 +161,22 @@ export function TheTill({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [dish, mobileTicketOpen]);
+  useEffect(() => {
+    const onAndroidBack = (event: Event) => {
+      if (event.defaultPrevented) return;
+      if (mobileTicketOpen) {
+        event.preventDefault();
+        setMobileTicketOpen(false);
+      } else if (busy || dish) {
+        // Do not discard a configured dish or abandon an uncertain mutation.
+        event.preventDefault();
+        if (dish) setMessage("Finish or close dish customization before leaving the till.");
+      }
+    };
+    document.addEventListener("menuminute:android-back", onAndroidBack);
+    return () => document.removeEventListener("menuminute:android-back", onAndroidBack);
+  }, [mobileTicketOpen, busy, dish]);
+
   const incomingOrderId = useSyncExternalStore(
     subscribeUrl,
     () => {

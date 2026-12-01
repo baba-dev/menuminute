@@ -29,28 +29,42 @@ export function useWakeLock(active: boolean) {
     }
     let sentinel: WakeLockSentinelLike | null = null;
     let cancelled = false;
+    let acquiring = false;
+    const releaseCurrent = () => {
+      const previous = sentinel;
+      sentinel = null;
+      if (previous) void previous.release().catch(() => {});
+      setHeld(false);
+    };
     const acquire = async () => {
-      if (cancelled || document.visibilityState !== "visible") return;
+      if (cancelled || acquiring || sentinel || document.visibilityState !== "visible") return;
+      acquiring = true;
       try {
-        sentinel = await api.request("screen");
-        if (cancelled) {
-          void sentinel.release().catch(() => {});
-          sentinel = null;
-        } else setHeld(true);
+        const acquired = await api.request("screen");
+        if (cancelled || document.visibilityState !== "visible") {
+          void acquired.release().catch(() => {});
+        } else {
+          sentinel = acquired;
+          setHeld(true);
+        }
       } catch {
         if (!cancelled) setHeld(false);
+      } finally {
+        acquiring = false;
       }
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") void acquire();
-      else setHeld(false);
+      else releaseCurrent();
     };
     void acquire();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
-      void sentinel?.release().catch(() => {});
+      const previous = sentinel;
+      sentinel = null;
+      if (previous) void previous.release().catch(() => {});
     };
   }, [active]);
   return { supported, held };

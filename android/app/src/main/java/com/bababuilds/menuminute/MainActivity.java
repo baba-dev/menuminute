@@ -37,8 +37,10 @@ public final class MainActivity extends Activity {
     private WebChromeClient.FileChooserParams pendingChooser;
     private long lastPrintAt;
     private android.window.OnBackInvokedCallback backCallback;
-    private boolean backRegistered;
+    private boolean backRegistered, backPending;
     private boolean darkTheme;
+    private String appearanceMode = "system";
+    private String errorMessage = "MenuMinute couldn't connect.\nCheck your connection and try again.";
     private long lastAuthAt;
     private NativeBilling billing;
     private NativePush push;
@@ -105,10 +107,7 @@ public final class MainActivity extends Activity {
         push = new NativePush(this);
         downloads = new NativeDownloads(this);
         configureWeb();
-        if (Build.VERSION.SDK_INT >= 33) backCallback = () -> {
-            if (web != null && web.canGoBack() && !failed) web.goBack();
-            else finish();
-        };
+        if (Build.VERSION.SDK_INT >= 33) backCallback = this::handleBack;
         Uri data = getIntent().getData();
         setIntent(new Intent(this, MainActivity.class)); // never retain external bearer return data
         if (merchantLink(data) && !"/api/app/launch".equals(data.getPath())) pendingLink = data.toString();
@@ -129,6 +128,7 @@ public final class MainActivity extends Activity {
         startupAbandoned = false;
         firstPage = true;
         failed = false;
+        errorMessage = "MenuMinute couldn't connect.\nCheck your connection and try again.";
         final WebView launching = web;
         startupStartedAt = android.os.SystemClock.elapsedRealtime();
         startupDeadline = () -> {
@@ -181,17 +181,19 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(nav);
         if (Build.VERSION.SDK_INT >= 30) {
             if (getWindow().getInsetsController() != null) {
-                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
                 getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : light, light);
             }
         } else {
-            getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            int light = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : light);
         }
     }
 
     private void splash() {
         overlay.removeAllViews();
-        overlay.setBackgroundColor(getColor(R.color.mm_splash_background));
+        overlay.setBackgroundColor(getColor(darkTheme ? R.color.mm_navigation_bar_dark : R.color.mm_splash_background));
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.splash);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -238,12 +240,13 @@ public final class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(32, 32, 32, 32);
         TextView message = new TextView(this);
-        message.setText("MenuMinute couldn't connect.\nCheck your connection and try again.");
+        message.setText(errorMessage);
         message.setTextColor(darkTheme ? Color.WHITE : Color.BLACK);
         message.setGravity(Gravity.CENTER);
         message.setTextSize(18);
         Button retry = new Button(this);
         retry.setText("Try again");
+        retry.setMinHeight((int) (48 * getResources().getDisplayMetrics().density));
         retry.setOnClickListener(v -> { startupRetries = 0; launchInitialPage(); });
         content.addView(message);
         content.addView(retry);
@@ -388,7 +391,15 @@ public final class MainActivity extends Activity {
                                 authDialog.show();
                                 break;
                             }
-                            case "theme.set": applyTheme("dark".equals(req.optString("mode"))); respond.accept(true,null); break;
+                            case "theme.set": {
+                                String mode = req.optString("mode");
+                                if (!"dark".equals(mode) && !"light".equals(mode)) {
+                                    respond.accept(null,"Invalid appearance mode"); break;
+                                }
+                                appearanceMode = mode;
+                                applyTheme("dark".equals(mode));
+                                respond.accept(true,null); break;
+                            }
                             case "print.document": {
                                 long now = android.os.SystemClock.elapsedRealtime();
                                 if (lastPrintAt != 0 && now - lastPrintAt < 2000) { respond.accept(null,"Print already requested"); break; }
@@ -433,6 +444,7 @@ public final class MainActivity extends Activity {
                 finishAuth(null,"Sign-in interrupted by navigation");
                 if (billing != null) billing.cancelBeforeLaunch();
                 documentGeneration++;
+                backPending = false;
                 localLoginCleared = false;
                 cancelDocumentRequests();
                 if (startupRetry != null) return;
@@ -469,19 +481,30 @@ public final class MainActivity extends Activity {
                 if (view != web || resetting || startupAbandoned || !request.isForMainFrame()) return;
                 int code = error.getErrorCode();
                 android.util.Log.w(WEBVIEW_LOG, "Main-frame network failure; code=" + code + " startup=" + firstPage);
-                if (!retryStartup(request, code)) showError();
+                if (!retryStartup(request, code)) {
+                    errorMessage = code == WebViewClient.ERROR_TIMEOUT
+                        ? "The connection timed out. Check your network and try again."
+                        : "The page could not load. Check your connection and try again.";
+                    showError();
+                }
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 if (view == web && !resetting && request.isForMainFrame() && response.getStatusCode() >= 400) {
                     android.util.Log.w(WEBVIEW_LOG, "Main-frame HTTP failure; status=" + response.getStatusCode());
-                    if (response.getStatusCode() >= 500) showError();
+                    if (response.getStatusCode() >= 500) {
+                        errorMessage = "MenuMinute is temporarily unavailable. Try again when service is restored.";
+                        showError();
+                    }
                 }
             }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {
                 handler.cancel();
                 if (view != web || resetting) return;
                 android.util.Log.w(WEBVIEW_LOG, "TLS validation failed; primaryError=" + error.getPrimaryError());
-                if (web.getUrl() == null || error.getUrl().equals(web.getUrl()) || firstPage) showError();
+                if (web.getUrl() == null || error.getUrl().equals(web.getUrl()) || firstPage) {
+                    errorMessage = "Secure connection failed. Check your device date and network; never bypass certificate warnings.";
+                    showError();
+                }
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view != web || resetting) return true;
@@ -633,6 +656,7 @@ public final class MainActivity extends Activity {
         pendingLink = null;
         clearLocalIdentity();
         documentGeneration++;
+        backPending = false;
         splash();
         if (web != null) {
             web.stopLoading();
@@ -724,7 +748,8 @@ public final class MainActivity extends Activity {
 
     private void updateBackCallback() {
         if (Build.VERSION.SDK_INT < 33 || backCallback == null) return;
-        boolean shouldIntercept = web != null && web.canGoBack() && !failed;
+        // Even when browser history is empty an open React dialog may need Back.
+        boolean shouldIntercept = web != null && !failed && !resetting && !firstPage;
         if (shouldIntercept && !backRegistered) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
             backRegistered = true;
@@ -734,9 +759,46 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void navigateBack() {
+        if (web != null && !failed && web.canGoBack()) web.goBack();
+        else finish();
+    }
+
+    private void handleBack() {
+        if (backPending) return; // one dispatch per gesture; no duplicate navigation
+        if (web == null || failed || resetting || firstPage
+            || !trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) {
+            if (!resetting) finish();
+            return;
+        }
+        final WebView target = web;
+        final long generation = documentGeneration;
+        backPending = true;
+        // A stalled renderer must never cause a delayed navigation after a new
+        // document or account reset. Require another user gesture to try again.
+        startupHandler.postDelayed(() -> {
+            if (target == web && generation == documentGeneration) backPending = false;
+        }, 1500);
+        target.evaluateJavascript(
+            "(function(){try{return typeof window.MenuMinuteAndroidBack==='function'?"
+                + "window.MenuMinuteAndroidBack():'unhandled'}catch(e){return 'blocked'}})()",
+            result -> {
+                if (target != web || resetting || generation != documentGeneration || !backPending) return;
+                backPending = false;
+                if (!"\"handled\"".equals(result) && !"\"blocked\"".equals(result)) navigateBack();
+            });
+    }
+
     @Override public void onBackPressed() {
-        if (web != null && web.canGoBack() && !failed) web.goBack();
-        else super.onBackPressed();
+        handleBack();
+    }
+
+    @Override public void onConfigurationChanged(Configuration next) {
+        super.onConfigurationChanged(next);
+        boolean systemDark = (next.uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+        applyTheme("system".equals(appearanceMode) ? systemDark : "dark".equals(appearanceMode));
+        if (root != null && Build.VERSION.SDK_INT >= 30) root.requestApplyInsets();
     }
     @Override protected void onResume() {
         super.onResume();
