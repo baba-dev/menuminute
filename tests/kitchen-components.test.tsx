@@ -377,7 +377,7 @@ describe("KitchenBoard accessibility and cues", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(70_000);
     });
-    expect(await screen.findByText(/Nothing heard from the kitchen server/)).toBeTruthy();
+    expect(await screen.findByText(/No verified ticket snapshot/)).toBeTruthy();
     vi.useRealTimers();
   });
 });
