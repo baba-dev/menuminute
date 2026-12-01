@@ -289,20 +289,27 @@ export function KitchenBoard({
   const refresh = useCallback(
     async (afterCurrent = false) => {
       if (revoked.current || !navigator.onLine) return;
-      await readLane.current.read(async (signal) => {
-        const res = await fetch(base, { cache: "no-store", signal });
-        if (signal.aborted || revoked.current) return;
-        if (res.status === 401 || res.status === 403) {
-          revoked.current = true;
-          stream.current?.close();
-          setSnapshot((s) => ({ ...s, work: [], stations: [], routes: [], members: [] }));
-          setConnection("revoked");
-          throw new Error("Kitchen access expired");
-        }
-        if (!res.ok) throw new Error("Unable to reconcile kitchen tickets");
-        const data = (await res.json()) as KitchenSnapshot;
-        if (!signal.aborted && !revoked.current) apply(data);
-      }, afterCurrent);
+      try {
+        await readLane.current.read(async (signal) => {
+          const res = await fetch(base, { cache: "no-store", signal });
+          if (signal.aborted || revoked.current) return;
+          if (res.status === 401 || res.status === 403) {
+            revoked.current = true;
+            stream.current?.close();
+            setSnapshot((s) => ({ ...s, work: [], stations: [], routes: [], members: [] }));
+            setConnection("revoked");
+            throw new Error("Kitchen access expired");
+          }
+          if (!res.ok) throw new Error("Unable to reconcile kitchen tickets");
+          const data = (await res.json()) as KitchenSnapshot;
+          if (!signal.aborted && !revoked.current) apply(data);
+        }, afterCurrent);
+      } catch (error) {
+        // A heartbeat proves the SSE transport is reachable, not that its ticket
+        // snapshot is authoritative. Keep the operator in recovery until apply().
+        if (!revoked.current) setConnection("recovering");
+        throw error;
+      }
     },
     [base, apply]
   );
@@ -335,9 +342,9 @@ export function KitchenBoard({
     });
     source.addEventListener("heartbeat", () => {
       if (alive && !revoked.current) {
+        // Heartbeats keep the stream healthy for scheduling, but must never
+        // acknowledge failed reconciliation or reset authoritative snapshot age.
         lastStreamContact = Date.now();
-        setConnection("live");
-        setLastContact(Date.now());
       }
     });
     source.addEventListener("unavailable", () => {
