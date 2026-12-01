@@ -337,7 +337,7 @@ describe("KitchenBoard accessibility and cues", () => {
           : json({ message: "Snapshot unavailable" }, 503)
       )
     );
-    fireEvent.click(screen.getByRole("button", { name: "Sync", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Sync$/ }));
     await waitFor(() => expect(screen.getByText("Reconnecting")).toBeTruthy());
 
     // The transport may still deliver heartbeats while its GET endpoint fails.
