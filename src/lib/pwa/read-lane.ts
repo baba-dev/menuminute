@@ -31,11 +31,10 @@ export class SnapshotReadLane {
         if (controller.signal.aborted) throw new Error("Snapshot read cancelled");
         return work(controller.signal);
       }),
-    ])
-      .finally(() => {
-        clearTimeout(timeout);
-        if (this.active?.controller === controller) this.active = null;
-      });
+    ]).finally(() => {
+      clearTimeout(timeout);
+      if (this.active?.controller === controller) this.active = null;
+    });
     this.active = { controller, promise };
     return promise;
   }
