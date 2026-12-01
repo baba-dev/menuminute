@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { assertAndroidPushParity } from "../src/modules/pwa/android-env-parity";
 
 const rollout = "ANDROID_PUSH_ENABLED=true\nANDROID_PUSH_OUTLET_IDS=outlet_1,outlet_2\n";
-const worker = "ANDROID_PUSH_ENABLED=true\nANDROID_PUSH_OUTLET_IDS='outlet_2,outlet_1'\nFCM_PROJECT_ID=menuminute-prod1\nFCM_SERVICE_ACCOUNT_JSON='private-worker-credential'\n";
+const worker =
+  "ANDROID_PUSH_ENABLED=true\nANDROID_PUSH_OUTLET_IDS='outlet_2,outlet_1'\nFCM_PROJECT_ID=menuminute-prod1\nFCM_SERVICE_ACCOUNT_JSON='private-worker-credential'\n";
 
 describe("B9 production native alert web/worker parity", () => {
   it("keeps the unconfigured production defaults disabled", () => {
@@ -27,15 +28,15 @@ describe("B9 production native alert web/worker parity", () => {
   });
 
   it("rejects duplicate, wildcard, and invalid flag settings", () => {
-    expect(() =>
-      assertAndroidPushParity(rollout + "ANDROID_PUSH_ENABLED=false\n", worker)
-    ).toThrow("Duplicate");
+    expect(() => assertAndroidPushParity(rollout + "ANDROID_PUSH_ENABLED=false\n", worker)).toThrow(
+      "Duplicate"
+    );
     expect(() =>
       assertAndroidPushParity(rollout.replace("outlet_1,outlet_2", "outlet_1,*"), worker)
     ).toThrow("ANDROID_PUSH_OUTLET_IDS");
-    expect(() =>
-      assertAndroidPushParity(rollout.replace("true", "yes"), worker)
-    ).toThrow("ANDROID_PUSH_ENABLED");
+    expect(() => assertAndroidPushParity(rollout.replace("true", "yes"), worker)).toThrow(
+      "ANDROID_PUSH_ENABLED"
+    );
   });
 
   it("never needs to print or inspect actual secret values when disabled", () => {
