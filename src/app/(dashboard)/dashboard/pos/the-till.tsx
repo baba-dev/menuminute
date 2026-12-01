@@ -30,6 +30,10 @@ import {
   subscribeOnlineStatus,
 } from "@/lib/pwa/connectivity";
 import type { QuoteInput } from "@/modules/orders/quote";
+import {
+  fetchMutationWithDeadline,
+  MutationOutcomeUnknownError,
+} from "@/lib/pwa/mutation-deadline";
 import { previewMerchantSalesTax } from "@/modules/tax/sales-tax";
 import type { CheckoutTaxPolicy } from "@/modules/tax/checkout";
 import { resolvePosDisplayTotals } from "@/modules/pos/display-totals";
@@ -652,7 +656,7 @@ export function TheTill({
     const attemptKey = commandRef.current.key;
     try {
       const result = await json<PosSaleResult>(
-        await fetch(endpoint, {
+        await fetchMutationWithDeadline(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -696,6 +700,7 @@ export function TheTill({
       discardReservedWindow(reservedWindow);
       if (
         e instanceof TypeError ||
+        e instanceof MutationOutcomeUnknownError ||
         (e instanceof Error && e.name === "AbortError") ||
         (e instanceof Error && "statusCode" in e && typeof e.statusCode === "number" && e.statusCode >= 500)
       ) {
@@ -732,7 +737,7 @@ export function TheTill({
     attachKeys.current[order.orderId] ??= crypto.randomUUID();
     try {
       const result = await json<PosSaleResult>(
-        await fetch(endpoint, {
+        await fetchMutationWithDeadline(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -745,7 +750,10 @@ export function TheTill({
       delete attachKeys.current[order.orderId];
       await refresh();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Unable to attach this ticket.");
+      setMessage(
+        (e instanceof Error ? e.message : "Unable to attach this ticket.") +
+          " Check the existing register before retrying attachment. No automatic retry occurs."
+      );
     } finally {
       setBusy(false);
     }

@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { shouldReconcileKitchen } from "@/modules/kitchen/reconciliation-policy";
 import { SnapshotReadLane } from "@/lib/pwa/read-lane";
+import { fetchMutationWithDeadline } from "@/lib/pwa/mutation-deadline";
+import { parseKitchenSnapshot, shouldApplyKitchenGet } from "@/modules/kitchen/snapshot-guard";
 import Link from "next/link";
 import {
   ChefHat,
@@ -217,6 +219,7 @@ export function KitchenBoard({
   const [reassignReason, setReassignReason] = useState("");
   const seen = useRef(new Set(initial.work.map((w) => w.id)));
   const cursorRef = useRef(initial.cursor);
+  const verifiedSnapshotEpoch = useRef(0);
   const soundRef = useRef(false);
   useEffect(() => {
     soundRef.current = sound;
@@ -241,6 +244,7 @@ export function KitchenBoard({
     (data: KitchenSnapshot) => {
       if (revoked.current || data.cursor < cursorRef.current) return;
       cursorRef.current = data.cursor;
+      verifiedSnapshotEpoch.current++;
       const newcomers = data.work.filter((w) => w.status === "queued" && !seen.current.has(w.id));
       seen.current = new Set(data.work.map((w) => w.id));
       setSnapshot(data);
@@ -292,6 +296,7 @@ export function KitchenBoard({
       if (revoked.current || !navigator.onLine) return;
       try {
         await readLane.current.read(async (signal) => {
+          const startedEpoch = verifiedSnapshotEpoch.current;
           const res = await fetch(base, { cache: "no-store", signal });
           if (signal.aborted || revoked.current) return;
           if (res.status === 401 || res.status === 403) {
@@ -302,8 +307,17 @@ export function KitchenBoard({
             throw new Error("Kitchen access expired");
           }
           if (!res.ok) throw new Error("Unable to reconcile kitchen tickets");
-          const data = (await res.json()) as KitchenSnapshot;
-          if (!signal.aborted && !revoked.current) apply(data);
+          const data = parseKitchenSnapshot(await res.json());
+          if (
+            !signal.aborted &&
+            !revoked.current &&
+            shouldApplyKitchenGet(
+              startedEpoch,
+              verifiedSnapshotEpoch.current,
+              data.cursor,
+              cursorRef.current
+            )
+          ) apply(data);
         }, afterCurrent);
       } catch (error) {
         // A heartbeat proves the SSE transport is reachable, not that its ticket
@@ -336,7 +350,7 @@ export function KitchenBoard({
       if (!alive || revoked.current) return;
       lastStreamContact = Date.now();
       try {
-        apply(JSON.parse((event as MessageEvent<string>).data) as KitchenSnapshot);
+        apply(parseKitchenSnapshot(JSON.parse((event as MessageEvent<string>).data)));
       } catch {
         setConnection("recovering");
       }
@@ -453,7 +467,7 @@ export function KitchenBoard({
 
   async function command(url: string, body: unknown) {
     if (!navigator.onLine) throw new Error("Kitchen is offline. No command was sent.");
-    const res = await fetch(url, {
+    const res = await fetchMutationWithDeadline(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -464,7 +478,14 @@ export function KitchenBoard({
       };
       throw new Error(e.message ?? "Request failed");
     }
-    await refresh(true);
+    try {
+      await refresh(true);
+    } catch {
+      setConnection("recovering");
+      throw new Error(
+        "Kitchen command may have been accepted, but the new ticket state could not be verified. Check the board before any further action."
+      );
+    }
   }
   async function action(work: KitchenWorkView, op: "start" | "complete") {
     if (revoked.current || inflight.current.has(work.id)) return;
@@ -484,7 +505,10 @@ export function KitchenBoard({
           : `Completed ${work.dishName}, order ${work.orderNumber}`
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Action could not be saved");
+      setError(
+        (e instanceof Error ? e.message : "Action outcome is unknown.") +
+          " Do not repeat the action until the current ticket version is verified."
+      );
       void refresh().catch(() => {});
     } finally {
       inflight.current.delete(work.id);
