@@ -825,7 +825,7 @@ export function KitchenBoard({
         )}
         {stale && (
           <p role="status" className="kk-stale">
-            <WifiOff size={16} aria-hidden="true" /> Nothing heard from the kitchen server for{" "}
+            <WifiOff size={16} aria-hidden="true" /> No verified ticket snapshot for{" "}
             {contactAge} seconds. Tickets may be out of date — use Sync before relying on this
             screen.
           </p>
