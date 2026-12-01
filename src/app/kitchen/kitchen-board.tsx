@@ -289,23 +289,20 @@ export function KitchenBoard({
   const refresh = useCallback(
     async (afterCurrent = false) => {
       if (revoked.current || !navigator.onLine) return;
-      await readLane.current.read(
-        async (signal) => {
-          const res = await fetch(base, { cache: "no-store", signal });
-          if (signal.aborted || revoked.current) return;
-          if (res.status === 401 || res.status === 403) {
-            revoked.current = true;
-            stream.current?.close();
-            setSnapshot((s) => ({ ...s, work: [], stations: [], routes: [], members: [] }));
-            setConnection("revoked");
-            throw new Error("Kitchen access expired");
-          }
-          if (!res.ok) throw new Error("Unable to reconcile kitchen tickets");
-          const data = (await res.json()) as KitchenSnapshot;
-          if (!signal.aborted && !revoked.current) apply(data);
-        },
-        afterCurrent
-      );
+      await readLane.current.read(async (signal) => {
+        const res = await fetch(base, { cache: "no-store", signal });
+        if (signal.aborted || revoked.current) return;
+        if (res.status === 401 || res.status === 403) {
+          revoked.current = true;
+          stream.current?.close();
+          setSnapshot((s) => ({ ...s, work: [], stations: [], routes: [], members: [] }));
+          setConnection("revoked");
+          throw new Error("Kitchen access expired");
+        }
+        if (!res.ok) throw new Error("Unable to reconcile kitchen tickets");
+        const data = (await res.json()) as KitchenSnapshot;
+        if (!signal.aborted && !revoked.current) apply(data);
+      }, afterCurrent);
     },
     [base, apply]
   );
@@ -362,12 +359,7 @@ export function KitchenBoard({
       if (alive) setConnection((c) => (c === "revoked" ? c : "recovering"));
     };
     const recover = () => {
-      if (
-        !alive ||
-        revoked.current ||
-        !navigator.onLine ||
-        document.visibilityState !== "visible"
-      )
+      if (!alive || revoked.current || !navigator.onLine || document.visibilityState !== "visible")
         return;
       lastFullReconciliation = Date.now();
       void refresh().catch(() => {
@@ -404,7 +396,7 @@ export function KitchenBoard({
       clearInterval(timer);
     };
   }, [base, apply, refresh]);
-  const wake = useWakeLock(keepAwake);
+  const wake = useWakeLock(keepAwake && connection !== "revoked");
   const queuedCount = snapshot.work.filter((w) => w.status === "queued").length;
   const baseTitle = useRef<string | null>(null);
   useEffect(() => {
@@ -824,7 +816,7 @@ export function KitchenBoard({
             </button>
           </div>
         )}
-        {stale && connection === "live" && (
+        {stale && (
           <p role="status" className="kk-stale">
             <WifiOff size={16} aria-hidden="true" /> Nothing heard from the kitchen server for{" "}
             {contactAge} seconds. Tickets may be out of date — use Sync before relying on this

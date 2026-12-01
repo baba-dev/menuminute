@@ -20,20 +20,34 @@ describe("snapshot read lane", () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
+  it("releases the lane even if the transport ignores abort", async () => {
+    vi.useFakeTimers();
+    const lane = new SnapshotReadLane();
+    const stuck = lane.read(() => new Promise<void>(() => {}));
+    const expired = expect(stuck).rejects.toThrow("Snapshot read cancelled or timed out");
+    await vi.advanceTimersByTimeAsync(12_000);
+    await expired;
+    const next = vi.fn(async () => {});
+    await lane.read(next);
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it("aborts an overdue read and prevents scope-cancelled follow-up work", async () => {
     vi.useFakeTimers();
     const lane = new SnapshotReadLane();
     const read = (signal: AbortSignal) =>
       new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
     const a = lane.read(read);
+    const expired = expect(a).rejects.toThrow("Snapshot read cancelled or timed out");
     await vi.advanceTimersByTimeAsync(12_000);
-    await a;
+    await expired;
     const b = lane.read(read);
     await Promise.resolve();
     const follow = vi.fn(async () => {});
     const c = lane.read(follow, true);
+    const cancelled = expect(b).rejects.toThrow("Snapshot read cancelled or timed out");
     lane.cancel();
-    await Promise.all([b, c]);
+    await Promise.all([cancelled, c]);
     expect(follow).not.toHaveBeenCalled();
   });
 });

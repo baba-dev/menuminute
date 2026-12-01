@@ -334,7 +334,7 @@ describe("KitchenBoard accessibility and cues", () => {
       vi.fn(() => new Promise(() => {}))
     );
     await act(async () => {
-      vi.advanceTimersByTime(70_000);
+      await vi.advanceTimersByTimeAsync(70_000);
     });
     expect(await screen.findByText(/Nothing heard from the kitchen server/)).toBeTruthy();
     vi.useRealTimers();

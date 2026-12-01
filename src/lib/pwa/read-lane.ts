@@ -18,11 +18,20 @@ export class SnapshotReadLane {
     }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12_000);
-    const promise = Promise.resolve()
-      .then(() => {
+    const aborted = new Promise<void>((_, reject) => {
+      controller.signal.addEventListener(
+        "abort",
+        () => reject(new Error("Snapshot read cancelled or timed out")),
+        { once: true }
+      );
+    });
+    const promise = Promise.race([
+      aborted,
+      Promise.resolve().then(() => {
         if (controller.signal.aborted) throw new Error("Snapshot read cancelled");
         return work(controller.signal);
-      })
+      }),
+    ])
       .finally(() => {
         clearTimeout(timeout);
         if (this.active?.controller === controller) this.active = null;
