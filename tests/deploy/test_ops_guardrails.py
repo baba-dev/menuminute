@@ -183,7 +183,7 @@ class NightlyBackupTests(unittest.TestCase):
             # Without --recursive, restic ls filtered to the staging root
             # reports only top-level files and misses config/*.env.
             visible = contents if "--recursive" in args else contents[:2]
-            return "\\n".join(json.dumps({
+            return "\n".join(json.dumps({
                 "struct_type": "node", "type": "file", "path": path
             }) for path in visible)
 
@@ -200,7 +200,7 @@ class NightlyBackupTests(unittest.TestCase):
         root = Path("/var/backups/menuminute/.nightly.fixture")
         visible = [str(root / "database.dump"), str(root / "backup-manifest.json"),
                    str(root / "config" / "web.env")]
-        listing = "\\n".join(json.dumps({
+        listing = "\n".join(json.dumps({
             "struct_type": "node", "type": "file", "path": path
         }) for path in visible)
         with patch.object(nightly, "command", return_value=listing):
