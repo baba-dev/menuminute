@@ -173,6 +173,40 @@ class NightlyBackupTests(unittest.TestCase):
             with self.assertRaises(nightly.BackupGateError):
                 nightly.verify_snapshot_payload("a" * 64, root)
 
+    def test_nightly_payload_listing_recurses_private_config(self):
+        root = Path("/var/backups/menuminute/.nightly.fixture")
+        contents = [str(root / "database.dump"), str(root / "backup-manifest.json"),
+                    str(root / "config" / "web.env"),
+                    str(root / "config" / "worker.env")]
+
+        def simulated_restic_ls(args, **_kwargs):
+            # Without --recursive, restic ls filtered to the staging root
+            # reports only top-level files and misses config/*.env.
+            visible = contents if "--recursive" in args else contents[:2]
+            return "\\n".join(json.dumps({
+                "struct_type": "node", "type": "file", "path": path
+            }) for path in visible)
+
+        with patch.object(nightly, "command", side_effect=simulated_restic_ls) as cmd:
+            nightly.verify_snapshot_payload("a" * 64, root)
+
+        self.assertEqual(cmd.call_count, 1)
+        self.assertEqual(cmd.call_args.args[0], [
+            str(nightly.WRAPPER), "ls", "--json", "--recursive",
+            "a" * 64, str(root)])
+        self.assertEqual(cmd.call_args.kwargs["timeout"], 300)
+
+    def test_nightly_payload_listing_rejects_missing_nested_env(self):
+        root = Path("/var/backups/menuminute/.nightly.fixture")
+        visible = [str(root / "database.dump"), str(root / "backup-manifest.json"),
+                   str(root / "config" / "web.env")]
+        listing = "\\n".join(json.dumps({
+            "struct_type": "node", "type": "file", "path": path
+        }) for path in visible)
+        with patch.object(nightly, "command", return_value=listing):
+            with self.assertRaises(nightly.BackupGateError):
+                nightly.verify_snapshot_payload("a" * 64, root)
+
     def test_nightly_staging_refuses_to_consume_shared_erp_disk_reserve(self):
         from types import SimpleNamespace
         with patch.object(nightly, "command", return_value=str(25 * 1024 ** 3)):
