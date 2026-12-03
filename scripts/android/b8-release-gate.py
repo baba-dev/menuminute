@@ -116,6 +116,28 @@ def check_source(manifest: str, gradle: str, main: str) -> None:
         if fragment not in main:
             raise ValueError("Secure WebView contract missing: " + fragment)
 
+def check_badging(text: str, version_code: str) -> None:
+    """Validate exact APK identity across legacy and current AAPT2 output labels."""
+    if not re.fullmatch(r"[1-9][0-9]*", version_code):
+        raise ValueError("Invalid expected APK version code")
+    packages = [line for line in text.splitlines() if line.startswith("package:")]
+    if len(packages) != 1:
+        raise ValueError("Missing or ambiguous APK package metadata")
+    for key, expected in (("name", PACKAGE), ("versionCode", version_code)):
+        values = re.findall(r"(?<!\S)" + key + r"='([^']*)'", packages[0])
+        if values != [expected]:
+            raise ValueError(f"APK {key} does not match expected {expected}")
+    # AAPT2 renamed sdkVersion to minSdkVersion. Accept either spelling,
+    # never a substring match or contradictory/duplicate declarations.
+    for label, pattern, expected in (
+        ("minimum SDK", r"(?:sdkVersion|minSdkVersion):'([^']*)'", "26"),
+        ("target SDK", r"targetSdkVersion:'([^']*)'", "36"),
+    ):
+        values = re.findall(r"^" + pattern + r"$", text, re.MULTILINE)
+        if values != [expected]:
+            raise ValueError(f"APK {label} must be exactly {expected}; found {values!r}")
+
+
 def check_permissions(text: str) -> list[str]:
     permissions = re.findall(r"uses-permission(?:-sdk-\d+)?: name='([^']+)'", text)
     if not permissions or "android.permission.INTERNET" not in permissions:
@@ -134,13 +156,16 @@ def main() -> int:
                 (ROOT / "android/app/src/main/java/com/bababuilds/menuminute/MainActivity.java").read_text(),
             )
             print("B8_SOURCE_RELEASE_CONTRACT_OK (not physical release approval)")
+        elif len(sys.argv) == 3 and sys.argv[1] == "apk-badging":
+            check_badging(sys.stdin.read(), sys.argv[2])
+            print("B8_RELEASE_APK_IDENTITY_OK package=" + PACKAGE + " versionCode=" + sys.argv[2])
         elif len(sys.argv) == 3 and sys.argv[1] == "apk-permissions":
             actual = check_permissions(Path(sys.argv[2]).read_text())
             print("B8_RELEASE_APK_PERMISSION_INVENTORY_OK count=" + str(len(actual)))
             for name in actual:
                 print("  " + name)
         else:
-            print("Usage: b8-release-gate.py source | apk-permissions <aapt2-dump-file>", file=sys.stderr)
+            print("Usage: b8-release-gate.py source | apk-badging <version-code> (stdin) | apk-permissions <aapt2-dump-file>", file=sys.stderr)
             return 2
     except (ValueError, OSError, ET.ParseError) as error:
         print("B8_RELEASE_BLOCKED: " + str(error), file=sys.stderr)

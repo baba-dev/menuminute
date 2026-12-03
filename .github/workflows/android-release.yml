@@ -216,16 +216,6 @@ jobs:
               'distribution': 'signed-candidate-only',
           }, indent=2) + '\n', encoding='utf-8')
           PY
-      - name: Retain signed candidate for separate Play approval
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ needs.preflight.outputs.artifact_name }}
-          path: |
-            android/app/build/outputs/bundle/release/app-release.aab
-            android/app/build/outputs/bundle/release/app-release.aab.sha256
-            android/app/build/outputs/bundle/release/android-release.json
-          if-no-files-found: error
-          retention-days: 30
       - name: Verify clean-install APK signature, identity and version
         env:
           VERIFY_STORE_PASS: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
@@ -240,14 +230,23 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apk-cert.txt"
           expected="$(keytool -exportcert -keystore "$RUNNER_TEMP/upload.jks" -alias "$KEY_ALIAS" -storepass:env VERIFY_STORE_PASS | sha256sum | cut -d' ' -f1)"
           actual="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}' "$RUNNER_TEMP/apk-cert.txt")"
-          test "$actual" = "$expected" || { echo "::error::APK certificate mismatch"; exit 1; }
-          badging="$("$tools/aapt2" dump badging "$APK")"
-          grep -F "package: name='com.bababuilds.menuminute' versionCode='$RELEASE_CODE'" <<< "$badging" >/dev/null
-          grep -F "sdkVersion:'26'" <<< "$badging" >/dev/null
-          grep -F "targetSdkVersion:'36'" <<< "$badging" >/dev/null
+          [[ "$actual" =~ ^[a-f0-9]{64}$ && "$expected" =~ ^[a-f0-9]{64}$ && "$actual" == "$expected" ]] || { echo "::error::APK certificate mismatch or invalid digest"; exit 1; }
+          echo "APK upload certificate verified"
+          "$tools/aapt2" dump badging "$APK" > "$RUNNER_TEMP/apk-badging.txt"
+          python3 scripts/android/b8-release-gate.py apk-badging "$RELEASE_CODE" < "$RUNNER_TEMP/apk-badging.txt"
           "$tools/aapt2" dump permissions "$APK" > "$RUNNER_TEMP/merged-permissions.txt"
           python3 scripts/android/b8-release-gate.py apk-permissions "$RUNNER_TEMP/merged-permissions.txt"
           sha256sum "$APK" > "$APK.sha256"
+      - name: Retain signed candidate for separate Play approval
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ needs.preflight.outputs.artifact_name }}
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/bundle/release/app-release.aab.sha256
+            android/app/build/outputs/bundle/release/android-release.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Retain separate upload-key signed test APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
