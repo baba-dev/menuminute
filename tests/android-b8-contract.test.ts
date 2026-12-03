@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -14,11 +15,37 @@ describe("B8 fail-closed Play release acceptance", () => {
     expect(signing).toContain("python3 scripts/android/b8-release-gate.py source");
     expect(signing).toContain('dump permissions "$APK"');
     expect(signing).toContain('apk-permissions "$RUNNER_TEMP/merged-permissions.txt"');
-    expect(signing).toContain("targetSdkVersion:'36'");
-    expect(signing).toContain("sdkVersion:'26'");
+    expect(signing).toContain('apk-badging "$RELEASE_CODE"');
+    expect(signing.indexOf("Verify clean-install APK signature")).toBeLessThan(
+      signing.indexOf("Retain signed candidate for separate Play approval")
+    );
     expect(sourceGate).toContain("EXPLICIT_PERMISSIONS");
     expect(sourceGate).toContain("DEPENDENCY_PERMISSIONS");
     expect(manifest).toContain('android:usesCleartextTraffic="false"');
+  });
+
+  it("validates both AAPT2 minimum SDK labels and rejects invalid APK identity", () => {
+    const pkg = "package: name='com.bababuilds.menuminute' versionCode='36' versionName='1.0.35'";
+    const valid = pkg + "\nminSdkVersion:'26'\ntargetSdkVersion:'36'\n";
+    const check = (input: string) =>
+      spawnSync("python3", ["scripts/android/b8-release-gate.py", "apk-badging", "36"], {
+        input,
+        encoding: "utf8",
+      });
+    expect(check(valid).status).toBe(0);
+    expect(check(valid.replace("minSdkVersion", "sdkVersion")).status).toBe(0);
+    for (const input of [
+      valid.replace("com.bababuilds.menuminute", "com.example.other"),
+      valid.replace("versionCode='36'", "versionCode='37'"),
+      valid.replace("minSdkVersion:'26'", "minSdkVersion:'25'"),
+      valid.replace("targetSdkVersion:'36'", "targetSdkVersion:'35'"),
+      valid.replace("minSdkVersion:'26'\n", ""),
+      valid + "sdkVersion:'25'\n",
+    ]) {
+      const result = check(input);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("B8_RELEASE_BLOCKED");
+    }
   });
 
   it("binds internal draft to reviewer-approved exact run and SHA", () => {
