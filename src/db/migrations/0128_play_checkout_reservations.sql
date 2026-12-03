@@ -39,7 +39,7 @@ BEGIN
   -- Do not open a second full-price Play subscription over an existing one.
   -- A genuine replacement flow requires separate verified proration support.
   IF EXISTS(SELECT 1 FROM app_private.play_checkout_reservations c WHERE c.organization_id=p_org
-      AND c.status='open') THEN RETURN 'checkout_in_progress'; END IF;
+      AND c.status='open' AND c.created_at>clock_timestamp()-interval '30 minutes') THEN RETURN 'checkout_in_progress'; END IF;
   IF app_private.entitlement_blocks_checkout(p_org,cap) THEN RETURN 'entitlement'; END IF;
   RETURN NULL;
 END $$;
@@ -54,7 +54,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
       AND (p.state IN ('registered','pending','conflict','on_hold','paused')
         OR (p.state IN ('active','canceled','grace') AND p.expiry_time>clock_timestamp())))
     OR EXISTS(SELECT 1 FROM app_private.play_checkout_reservations c WHERE c.organization_id=p_org
-      AND c.status='open'))
+      AND c.status='open' AND c.created_at>clock_timestamp()-interval '30 minutes'))
 $$;
 REVOKE ALL ON FUNCTION app_private.play_subscription_blocks_razorpay(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app_private.play_subscription_blocks_razorpay(text) TO menuminute_app;
@@ -73,6 +73,10 @@ BEGIN
  IF EXISTS(SELECT 1 FROM app_private.razorpay_checkout_intents i WHERE i.organization_id=p_org
     AND i.status='creating')
  THEN RETURN jsonb_build_object('blocker','razorpay'); END IF;
+ -- An abandoned sheet must not lock the organization forever. A late purchase token can still
+ -- be associated through recover_play_attempt, which accepts any non-associated attempt.
+ UPDATE app_private.play_checkout_reservations SET status='cancelled',resolved_at=clock_timestamp()
+ WHERE organization_id=p_org AND status='open' AND created_at<=clock_timestamp()-interval '30 minutes';
  reason:=app_private.play_checkout_blocker(p_org,p_product);
  IF reason IS NOT NULL THEN RETURN jsonb_build_object('blocker',reason); END IF;
  binding:=app_private.prepare_play_checkout(p_org,p_product,p_binding,p_sku,p_plan);

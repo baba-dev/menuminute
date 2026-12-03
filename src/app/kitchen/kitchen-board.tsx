@@ -206,7 +206,25 @@ export function KitchenBoard({
   const [announcement, setAnnouncement] = useState("");
   const [soundBlocked, setSoundBlocked] = useState(false);
   // Operators must explicitly opt in. Never hold an unattended screen awake by default.
-  const [keepAwake, setKeepAwake] = useState(false);
+  const [keepAwake, setKeepAwakeState] = useState(false);
+  // Persist the per-device opt-in so a reload does not silently let the display sleep.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("mm.kitchen.keepAwake") === "1") setKeepAwakeState(true);
+    } catch {
+      /* Storage may be unavailable; the default stays off. */
+    }
+  }, []);
+  const setKeepAwake = (update: (value: boolean) => boolean) =>
+    setKeepAwakeState((value) => {
+      const next = update(value);
+      try {
+        localStorage.setItem("mm.kitchen.keepAwake", next ? "1" : "0");
+      } catch {
+        /* Preference simply is not remembered. */
+      }
+      return next;
+    });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   // One workspace-wide setting (see lib/sound-preference.ts), shown here as a shortcut.
