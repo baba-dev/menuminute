@@ -327,8 +327,8 @@
   border: 1px solid var(--till-line);
   background: transparent;
   border-radius: 8px;
-  min-width: 30px;
-  min-height: 32px;
+  min-width: 44px;
+  min-height: 44px;
   display: grid;
   place-items: center;
   color: inherit;
@@ -506,5 +506,31 @@
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* B6: maintain comfortable quantity targets and allow long dish names to reflow. */
+.till-cartline {
+  flex-wrap: wrap;
+}
+.till-cartline > :first-child {
+  min-width: 0;
+  flex: 1 1 155px;
+  overflow-wrap: anywhere;
+}
+.till-tools > *,
+.till-search input {
+  min-width: 0;
+}
+@media (max-width: 430px) {
+  .till-page {
+    min-width: 0;
+    padding-inline: 12px;
+  }
+  .till-cartline {
+    gap: 10px;
+  }
+  .till-quantity {
+    margin-left: auto;
   }
 }

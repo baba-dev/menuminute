@@ -1455,3 +1455,27 @@
   outline: 3px solid var(--mm-focus);
   outline-offset: 2px;
 }
+
+/* B6: prevent the IME and 200% text scaling from trapping sheet controls. */
+.mm-sheet,
+.mm-palette {
+  overscroll-behavior: contain;
+}
+@media (max-width: 430px) {
+  .mm-sheet--bottom {
+    max-height: calc(100dvh - 8px);
+    padding-inline: 12px;
+  }
+  .mm-palette {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+  .mm-bottom-bar {
+    gap: 0;
+    padding-inline: 4px;
+  }
+  .mm-bottom-link {
+    min-height: 48px;
+    font-size: 10px;
+  }
+}

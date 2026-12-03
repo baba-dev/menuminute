@@ -18,7 +18,10 @@ const m = vi.hoisted(() => ({
   },
 }));
 vi.mock("@/lib/config/env", () => ({ env: m.env }));
-vi.mock("@/modules/billing/razorpay", () => ({ billingQuery: m.query }));
+vi.mock("@/modules/billing/razorpay", () => ({
+  billingQuery: m.query,
+  withPlayReconciliationLock: (_token: string, work: () => Promise<unknown>) => work(),
+}));
 
 import {
   isPlausiblePurchaseToken,
@@ -239,6 +242,7 @@ describe("Google Play RTDN webhook route", () => {
   const realFetch = globalThis.fetch;
   const calls: string[] = [];
   let kitchenFixture = false;
+  let recoveryBinding: string | null = null;
   const now = Math.floor(Date.now() / 1000);
   const bearer = () => {
     const h = Buffer.from(JSON.stringify({ alg: "RS256", kid: "route-key" })).toString("base64url");
@@ -285,7 +289,13 @@ describe("Google Play RTDN webhook route", () => {
             subscription({ lineItems: [{ ...item, productId: "menuminute_kitchen_pro" }] })
           );
         }
-        return Response.json(subscription());
+        return Response.json(
+          subscription(
+            recoveryBinding
+              ? { externalAccountIdentifiers: { obfuscatedExternalAccountId: recoveryBinding } }
+              : {}
+          )
+        );
       }
       if (u.endsWith(":cancel")) return Response.json({});
       if (u.includes(":acknowledge")) return Response.json({});
@@ -303,6 +313,7 @@ describe("Google Play RTDN webhook route", () => {
   beforeEach(() => {
     m.query.mockReset();
     calls.length = 0;
+    recoveryBinding = null;
   });
 
   it("rejects unauthenticated, forged and disabled deliveries before touching the ledger", async () => {
@@ -343,7 +354,27 @@ describe("Google Play RTDN webhook route", () => {
     expect(await (await POST(request(subNote()))).json()).toMatchObject({
       ignored: "unregistered",
     });
-    expect(calls.filter((c) => c.includes("subscriptionsv2"))).toHaveLength(0);
+    expect(calls.filter((c) => c.includes("subscriptionsv2"))).toHaveLength(1);
+  });
+  it("recovers a verified unregistered token before the app callback", async () => {
+    recoveryBinding = "a".repeat(64);
+    m.query
+      .mockResolvedValueOnce({ found: null })
+      .mockResolvedValueOnce({ found: { organizationId: "org", product: "ordering" } })
+      .mockResolvedValue({ result: { state: "active", entitled: true } });
+    expect((await POST(request(subNote()))).status).toBe(200);
+    const recover = m.query.mock.calls.find((call) =>
+      String(call[0]).includes("recover_play_purchase")
+    );
+    expect(recover?.[1]).toEqual([
+      PT,
+      recoveryBinding,
+      "ordering",
+      "menuminute_ordering",
+      "monthly",
+      null,
+    ]);
+    expect(calls.some((call) => call.includes(":acknowledge"))).toBe(true);
   });
   it("re-queries Google, records state, then acknowledges only an entitled purchase", async () => {
     m.query
@@ -360,10 +391,12 @@ describe("Google Play RTDN webhook route", () => {
       /^POST .*purchases\/subscriptions\/menuminute_ordering\/tokens\/.*:acknowledge$/
     );
     const stateCalls = m.query.mock.calls.filter((c) => String(c[0]).includes("record_play_state"));
-    expect(stateCalls).toHaveLength(2);
+    expect(stateCalls).toHaveLength(1);
     // The notification body never reaches the ledger: only the re-queried state does.
     expect(stateCalls[0]![1][5]).toBe("active");
-    expect(stateCalls[1]![1][11]).toBe(true);
+    expect(
+      m.query.mock.calls.find((c) => String(c[0]).includes("mark_play_acknowledged"))?.[1]
+    ).toEqual([PT]);
   });
   it("does not acknowledge when the ledger refuses entitlement (so Google auto-refunds a conflict)", async () => {
     m.query

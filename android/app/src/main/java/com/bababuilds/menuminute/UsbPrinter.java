@@ -8,6 +8,7 @@ import android.hardware.usb.UsbEndpoint;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
 import java.io.IOException;
+import android.os.SystemClock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -79,17 +80,19 @@ final class UsbPrinter {
         UsbDeviceConnection connection = manager.openDevice(device);
         if (connection == null) throw new IOException("Could not open the USB printer.");
         try {
-            if (!connection.claimInterface(usbInterface, true)) throw new IOException("Another app is using this USB printer.");
+            if (!connection.claimInterface(usbInterface, false)) throw new IOException("Another app is using this USB printer.");
             int chunk = Math.min(MAX_CHUNK, Math.max(64, endpoint.getMaxPacketSize() * 8));
+            long deadline = SystemClock.elapsedRealtime() + 120_000;
             for (int offset = 0; offset < data.length; ) {
+                if (Thread.currentThread().isInterrupted() || SystemClock.elapsedRealtime() >= deadline)
+                    throw new IOException("USB transfer interrupted or timed out.");
                 int length = Math.min(chunk, data.length - offset);
-                int written = connection.bulkTransfer(endpoint, data, offset, length, TIMEOUT_MS);
+                int written = connection.bulkTransfer(endpoint, data, offset, length, (int)Math.min(TIMEOUT_MS, Math.max(1, deadline-SystemClock.elapsedRealtime())));
                 if (written <= 0) throw new IOException("The USB printer stopped responding.");
                 offset += written;
             }
-            connection.releaseInterface(usbInterface);
         } finally {
-            connection.close();
+            try { connection.releaseInterface(usbInterface); } finally { connection.close(); }
         }
     }
 }

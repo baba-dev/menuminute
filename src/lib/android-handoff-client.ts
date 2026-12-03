@@ -13,6 +13,14 @@ export async function signInThroughAndroidBrowser(next: string) {
   const challenge = hex(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)))
   );
+  const started = await fetch("/api/app/android/start", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ challenge }),
+  });
+  if (!started.ok) throw new Error("Could not start sign-in. Please retry or use email.");
   const code = await nativeRequest(port, "auth.open", { challenge }, 300_000);
   if (typeof code !== "string" || !/^[a-f0-9]{64}$/.test(code))
     throw new Error("Sign-in was not completed.");

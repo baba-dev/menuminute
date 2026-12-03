@@ -11,6 +11,10 @@ on:
         description: Reviewed full 40-character SHA used for that signed bundle
         type: string
         required: true
+      operator_acknowledgement:
+        description: Type INTERNAL_DRAFT_ONLY to confirm this is not production distribution
+        type: string
+        required: true
 
 # Manual, separate operator-gated Play upload only.
 permissions:
@@ -38,11 +42,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SIGNED_RUN_ID: ${{ inputs.signed_run_id }}
           APPROVED_SHA: ${{ inputs.approved_sha }}
+          OPERATOR_ACK: ${{ inputs.operator_acknowledgement }}
         shell: bash
         run: |
           set -euo pipefail
           [[ "$SIGNED_RUN_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
           [[ "$APPROVED_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          test "$OPERATOR_ACK" = INTERNAL_DRAFT_ONLY ||
+            { echo "::error::Explicit INTERNAL_DRAFT_ONLY confirmation required"; exit 1; }
+          current="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
+          test "$current" = "$APPROVED_SHA" ||
+            { echo "::error::Candidate source no longer matches reviewed main"; exit 1; }
           run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SIGNED_RUN_ID")"
           jq -e --arg sha "$APPROVED_SHA" --arg repo "$GITHUB_REPOSITORY" '
             .status == "completed" and .conclusion == "success" and
@@ -79,12 +89,36 @@ jobs:
           PLAY_PUBLISH_ENABLED: ${{ vars.PLAY_PUBLISH_ENABLED }}
           PLAY_WIF_PROVIDER: ${{ vars.PLAY_WIF_PROVIDER }}
           PLAY_SERVICE_ACCOUNT_EMAIL: ${{ vars.PLAY_SERVICE_ACCOUNT_EMAIL }}
+          PLAY_DRAFT_APPROVED_SHA: ${{ vars.PLAY_DRAFT_APPROVED_SHA }}
+          PLAY_DRAFT_APPROVED_RUN_ID: ${{ vars.PLAY_DRAFT_APPROVED_RUN_ID }}
+          PLAY_DEPLOYED_WEB_SHA: ${{ vars.PLAY_DEPLOYED_WEB_SHA }}
+          PLAY_HIGHEST_ACCEPTED_VERSION_CODE: ${{ vars.PLAY_HIGHEST_ACCEPTED_VERSION_CODE }}
+          APPROVED_SHA: ${{ needs.source.outputs.sha }}
+          SIGNED_RUN_ID: ${{ inputs.signed_run_id }}
+          SOURCE_RUN_NUMBER: ${{ needs.source.outputs.run_number }}
         shell: bash
         run: |
           set -euo pipefail
           test "$PLAY_PUBLISH_ENABLED" = "true" || { echo "::error::Play API upload is not enabled"; exit 1; }
           test -n "$PLAY_WIF_PROVIDER" || exit 1
           test -n "$PLAY_SERVICE_ACCOUNT_EMAIL" || exit 1
+          # These are protected environment reviewer approvals for a SPECIFIC
+          # signed artifact. Do not infer approval from CI or the operator input.
+          test "$PLAY_DRAFT_APPROVED_SHA" = "$APPROVED_SHA" ||
+            { echo "::error::Review the exact draft source SHA in the protected environment"; exit 1; }
+          test "$PLAY_DRAFT_APPROVED_RUN_ID" = "$SIGNED_RUN_ID" ||
+            { echo "::error::Review the exact signed candidate run before uploading"; exit 1; }
+          test "$PLAY_DEPLOYED_WEB_SHA" = "$APPROVED_SHA" ||
+            { echo "::error::Deploy and verify the matching web release before this draft"; exit 1; }
+          [[ "$PLAY_HIGHEST_ACCEPTED_VERSION_CODE" =~ ^(0|[1-9][0-9]{0,9})$ ]] ||
+            { echo "::error::Set the highest Play-accepted versionCode in this environment"; exit 1; }
+          [[ "$SOURCE_RUN_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]] ||
+            { echo "::error::Signed candidate run number outside supported range"; exit 1; }
+          candidate_version=$((SOURCE_RUN_NUMBER + 1))
+          (( candidate_version <= 2100000000 && PLAY_HIGHEST_ACCEPTED_VERSION_CODE <= 2100000000 )) ||
+            { echo "::error::Candidate/accepted versionCode outside Play range"; exit 1; }
+          (( candidate_version > PLAY_HIGHEST_ACCEPTED_VERSION_CODE )) ||
+            { echo "::error::Candidate versionCode is not newer than Play"; exit 1; }
       - name: Download exact signed candidate without rebuilding
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -112,6 +146,40 @@ jobs:
             .workflow_run_number == $n and .version_code == ($n + 1) and
             .distribution == "signed-candidate-only"
           ' signed-bundle/android-release.json >/dev/null
+      - name: Verify public Digital Asset Links matches the Play App Signing certificate
+        env:
+          EXPECTED_SIGNING_SHA256: ${{ vars.PLAY_APP_SIGNING_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SIGNING_SHA256" =~ ^([A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2}$ ]] ||
+            { echo "::error::Set the Play APP signing SHA256 (not upload key)"; exit 1; }
+          body="$RUNNER_TEMP/assetlinks.json"
+          status="$(curl --proto '=https' --tlsv1.2 --silent --show-error --max-time 12 --max-redirs 0 --output "$body" --write-out '%{http_code}'             https://food.bababuilds.com/.well-known/assetlinks.json)"
+          test "$status" = 200 || { echo "::error::Asset Links must return HTTPS 200"; exit 1; }
+          jq -e --arg cert "$EXPECTED_SIGNING_SHA256" '
+            any(.[];
+              .target.namespace == "android_app" and
+              .target.package_name == "com.bababuilds.menuminute" and
+              any(.target.sha256_cert_fingerprints[]; ascii_upcase == ($cert | ascii_upcase)))
+          ' "$body" >/dev/null ||
+            { echo "::error::Play App Signing certificate does not match the live origin"; exit 1; }
+      - name: Verify the live public release actually matches the approved web SHA
+        env:
+          APPROVED_SHA: ${{ needs.source.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          body="$RUNNER_TEMP/live-ready.json"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 15 --max-redirs 0 \
+            --header 'Cache-Control: no-cache' \
+            --output "$body" \
+            "https://food.bababuilds.com/api/health/ready?deploy=$APPROVED_SHA"
+          jq -e --arg sha "$APPROVED_SHA" '
+            .status == "ready" and .database == true and .redis.queue == true and
+            .redis.cache == true and .media == true and .release == $sha
+          ' "$body" >/dev/null ||
+            { echo "::error::Production web SHA or dependencies differ from the reviewed Android artifact"; exit 1; }
       - name: Authenticate to Google with short-lived Workload Identity Federation
         id: google_auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
@@ -119,6 +187,21 @@ jobs:
           workload_identity_provider: ${{ vars.PLAY_WIF_PROVIDER }}
           service_account: ${{ vars.PLAY_SERVICE_ACCOUNT_EMAIL }}
           create_credentials_file: true
+      - name: Reconfirm latest main and reviewed artifact immediately before the Play API call
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ needs.source.outputs.sha }}
+          SIGNED_RUN_ID: ${{ inputs.signed_run_id }}
+          PLAY_DRAFT_APPROVED_SHA: ${{ vars.PLAY_DRAFT_APPROVED_SHA }}
+          PLAY_DRAFT_APPROVED_RUN_ID: ${{ vars.PLAY_DRAFT_APPROVED_RUN_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')" = "$APPROVED_SHA" ||
+            { echo "::error::Approved release superseded after reviewer approval"; exit 1; }
+          test "$PLAY_DRAFT_APPROVED_SHA" = "$APPROVED_SHA" &&
+          test "$PLAY_DRAFT_APPROVED_RUN_ID" = "$SIGNED_RUN_ID" ||
+            { echo "::error::Approved artifact changed during upload preparation"; exit 1; }
       - name: Upload to Google Play INTERNAL track as DRAFT ONLY
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:

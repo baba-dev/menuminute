@@ -111,12 +111,15 @@ test("Kitchen Pro is scoped, responsive, and safely setup-only before commercial
   expect(body.enabled).toBe(false);
   expect(body.stations.map((s) => s.name)).toContain("Grill");
   await expect(page.getByRole("button", { name: "Start preparing" })).toHaveCount(0);
-  for (const width of [360, 390, 768, 1024, 1440]) {
+  for (const width of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true
     );
   }
+  // Landscape phone: operator actions remain reachable without page-wide overflow.
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("group", { name: "Filter preparation lanes" })
@@ -128,6 +131,18 @@ test("Kitchen Pro is scoped, responsive, and safely setup-only before commercial
       .getByRole("button", { name: "Preparing", exact: false })
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Sync", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Grill", exact: true })).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(page.getByText(/Connection: recovering/)).toBeVisible();
+  const recovery = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+        `/api/organizations/${f.org}/outlets/${f.outlet}/kitchen` &&
+      response.request().method() === "GET" &&
+      response.ok()
+  );
+  await page.context().setOffline(false);
+  await recovery;
   await expect(page.getByRole("heading", { name: "Grill", exact: true })).toBeVisible();
 });
 

@@ -18,6 +18,7 @@ import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
 import { isAndroidWebView } from "@/lib/android-native";
 import { signInThroughAndroidBrowser } from "@/lib/android-handoff-client";
+import { clearAndroidLoginHistory } from "@/lib/android-session-client";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { authNextKey, safeReturnPath } from "@/lib/auth-return";
 import { TERMS_VERSION } from "@/content/legal";
@@ -26,12 +27,18 @@ const schema = z.object({
   password: z.string().min(1, "Password is required."),
 });
 type Values = z.infer<typeof schema>;
-export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }) {
+export function LoginForm({
+  googleEnabled = false,
+  sharedAndroid = false,
+}: {
+  googleEnabled?: boolean;
+  sharedAndroid?: boolean;
+}) {
   const router = useRouter(),
     params = useSearchParams();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(!sharedAndroid);
   const [googleBusy, setGoogleBusy] = useState(false);
   const rememberedEmail = useSyncExternalStore(
     subscribeRememberedAccount,
@@ -48,8 +55,13 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
   } = useForm<Values>({ resolver: zodResolver(schema), shouldFocusError: true });
   const next = safeReturnPath(params.get("next"), "");
   useEffect(() => {
-    if (rememberedEmail && !getValues("email")) setValue("email", rememberedEmail);
-  }, [rememberedEmail, getValues, setValue]);
+    // This form is rendered only when the server found no authenticated session.
+    void clearAndroidLoginHistory();
+  }, []);
+  useEffect(() => {
+    if (!sharedAndroid && rememberedEmail && !getValues("email"))
+      setValue("email", rememberedEmail);
+  }, [rememberedEmail, getValues, setValue, sharedAndroid]);
   return (
     <AuthShell
       eyebrow="SIGN IN / WELCOME BACK"
@@ -127,6 +139,7 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
         aria-busy={busy}
         noValidate
         onSubmit={handleSubmit(async (values) => {
+          if (googleBusy) return;
           setBusy(true);
           setError("");
           try {
@@ -210,7 +223,7 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
             {error}
           </p>
         )}
-        {rememberedEmail && (
+        {rememberedEmail && !sharedAndroid && (
           <div className="mm-auth-remembered" role="status">
             <span className="mm-auth-remembered-icon" aria-hidden="true">
               <UserRound size={19} />

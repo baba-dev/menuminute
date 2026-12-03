@@ -1,26 +1,17 @@
-# MenuMinute Android — November 2026 review update
+# MenuMinute Android — WebView B4–B8 candidate release notes
 
-Release intent: refresh the signed Android Trusted Web Activity (TWA) candidate after
-the first-review mobile experience improvements and their CI fixes.
+**Status: internal QA candidate; not a published Google Play release.** The package remains \`com.bababuilds.menuminute\`, targeting Android API 36 with minimum API 26. Do not imply it is production accepted.
 
-## User-facing improvements
+## What has changed
 
-- Google sign-in now supports first-time Google account creation with terms/privacy disclosure.
-- New users enter guided restaurant onboarding; returning users go to the dashboard.
-- Mobile bottom navigation surfaces Menus, QR Codes, Orders, Floor and a More menu.
-- POS and Kitchen are available in More, along with Sign out.
-- Mobile headers, Orders hero, POS layouts and Kitchen phone controls have been refined.
-- Mobile browser regression tests now account for the phone navigation and hidden sidebar.
+- The old Chrome Trusted Web Activity launcher has been replaced with the first-party HTTPS Android WebView, with native Back handling, theme/system bars, edge-to-edge/IME integration, protected auth handoff, camera/gallery/download support and explicit recovery screens.
+- Google sign-in uses an external browser with one-time consent, while the WebView retains its own cookie/session boundary. Existing email-password, verification and TOTP remain supported through server-owned auth; shared-device logout clears native private state.
+- Play Billing uses a native client and server-owned subscription verification, idempotency and restricted financial ledger. Pending and unknown purchase outcomes never grant access locally or trigger automatic repeat purchases.
+- Native Bluetooth Classic, BLE and USB receipt tools remain opt-in; busy/interrupted print output is uncertain and never auto-reprinted. A physical printer compatibility claim requires real device/model evidence.
+- POS unknown-order submissions can be checked by original key through a scoped read-only ledger lookup; a second sale is blocked while in-memory recovery is pending. Kitchen rejects malformed/stale data and prevents new commands during recovery.
+- B7 adds bounded single-flight reads and one-attempt mutation timeouts, private anonymous native startup timing markers, and an isolated eight-hour telemetry sampler with non-certifying summary.
+- B8 adds release-source, merged APK permission and privacy checks, signed-artifact provenance requirements, protected exact-run internal-draft approval and a private operator QA evidence manifest.
 
-## Release and verification
+## Not implied by a successful build
 
-- Android package: `com.bababuilds.menuminute`.
-- This is still the existing TWA launcher; the application UI is loaded from the
-  production site, so deploy the same reviewed main commit before distributing
-  this bundle. No unnecessary native permission, asset-link, or signing changes.
-- Build a new Android App Bundle only after a successful push CI on `main`.
-- Verify the launch-contract and emulator smoke workflow.
-- Sign using the protected Android release workflow and retain its immutable
-  `.aab` and provenance metadata.
-- Upload to the approved Play testing track only after reviewing the signed
-  artifact and confirming the production site points to the same release.
+No genuine phone/tablet endurance run, print-model certification, Play license-tester purchase/refund/RTDN acceptance, account/store policy approval, or Play rollout is implied. Release remains gated by \`docs/android-release/b8-release-readiness.md\`. The Play internal-draft upload workflow is **manual only** and never distributes a public production release. The Next.js site remains the source of authenticated merchant UI, operations and financial authority.

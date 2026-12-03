@@ -14,11 +14,19 @@ import {
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  Printer,
   Trash2,
   WifiOff,
 } from "lucide-react";
 import styles from "./pwa-device-panel.module.css";
 import { isAndroidWebView } from "@/lib/android-native";
+import { AndroidAlertPreferences } from "./android-alert-preferences";
+import {
+  getNativeCapabilities,
+  nativePort,
+  nativeRequest,
+  type AndroidNativeWindow,
+} from "@/lib/android-native";
 import { isInstalledAppClient } from "@/lib/pwa/installed";
 
 type ServerState = {
@@ -68,6 +76,7 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
   const [registered, setRegistered] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [webView, setWebView] = useState(false);
+  const [printerSetup, setPrinterSetup] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(
     "unsupported"
   );
@@ -84,6 +93,18 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    if (isAndroidWebView()) {
+      setWebView(true);
+      setInstalled(true);
+      setStatus("Manage Android alerts below.");
+      const registration = await navigator.serviceWorker
+        ?.getRegistration("/")
+        .catch(() => undefined);
+      setRegistered(Boolean(registration?.active));
+      const capabilities = await getNativeCapabilities(window as unknown as AndroidNativeWindow);
+      setPrinterSetup(capabilities?.capabilities.printerSetup === true);
+      return;
+    }
     if (!online) {
       setStatus("You're offline. Reconnect to check account and device settings.");
       return;
@@ -228,13 +249,15 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
           <Bell size={21} aria-hidden="true" />
           <span>Device permission</span>
           <strong>
-            {permission === "granted"
-              ? "Allowed"
-              : permission === "denied"
-                ? "Blocked in browser"
-                : permission === "default"
-                  ? "Not asked yet"
-                  : "Unsupported"}
+            {webView
+              ? "See activity alerts"
+              : permission === "granted"
+                ? "Allowed"
+                : permission === "denied"
+                  ? "Blocked in browser"
+                  : permission === "default"
+                    ? "Not asked yet"
+                    : "Unsupported"}
           </strong>
         </div>
       </div>
@@ -256,10 +279,7 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
           </button>
         </div>
         {webView ? (
-          <p>
-            Background alerts are not available in this Android release. Live orders and kitchen
-            queues still update while open.
-          </p>
+          <AndroidAlertPreferences online={online} />
         ) : (
           <>
             <div className={styles.preferences}>
@@ -331,11 +351,44 @@ export function PwaDevicePanel({ outletName }: { outletName: string }) {
           <p className={styles.footnote}>Last saved {new Date(lastUpdated).toLocaleString()}</p>
         )}
         <p className={styles.footnote}>
-          On iPhone or iPad, first install using Safari → Share → Add to Home Screen (iOS/iPadOS
-          16.4 or later). Permission is requested only after your tap. Push delivery is best effort;
-          always check the live order and kitchen queues.
+          {webView
+            ? "Android alerts are optional. Permission is requested only after your tap."
+            : "On iPhone or iPad, first install using Safari → Share → Add to Home Screen (iOS/iPadOS 16.4 or later). Permission is requested only after your tap. Push delivery is best effort; always check the live order and kitchen queues."}
         </p>
       </section>
+      {webView && printerSetup && (
+        <section className={styles.panel} aria-labelledby="device-printers">
+          <div className={styles.heading}>
+            <Printer size={22} aria-hidden="true" />
+            <div>
+              <h2 id="device-printers">Receipt printers</h2>
+              <p>Choose and test a local printer without using a real sale.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.secondary}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const port = nativePort(window as unknown as AndroidNativeWindow);
+                if (!port) throw new Error("Native printer settings unavailable.");
+                await nativeRequest(port, "print.settings", {}, 3000);
+              } catch {
+                setStatus("Printer settings need a supported MenuMinute Android update.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Printer size={16} aria-hidden="true" /> Open printer setup
+          </button>
+          <p className={styles.footnote}>
+            Test output contains no customer data. Select a printer explicitly for each receipt.
+          </p>
+        </section>
+      )}
       <section className={styles.panel} aria-labelledby="device-storage">
         <div className={styles.heading}>
           <HardDrive size={22} aria-hidden="true" />

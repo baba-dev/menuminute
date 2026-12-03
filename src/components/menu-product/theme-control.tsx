@@ -5,6 +5,7 @@ import { Moon, Sun } from "lucide-react";
 import { nativePort, nativeRequest, type AndroidNativeWindow } from "@/lib/android-native";
 import {
   getResolvedAppearance,
+  getAppearancePreference,
   subscribeToAppearance,
   syncResolvedAppearance,
 } from "./appearance-store";
@@ -47,7 +48,7 @@ export function ThemeSync() {
     const syncNative = () => {
       const port = nativePort(window as unknown as AndroidNativeWindow);
       if (port)
-        void nativeRequest(port, "theme.set", { mode: getResolvedAppearance() }, 3000).catch(
+        void nativeRequest(port, "theme.set", { mode: getAppearancePreference() }, 3000).catch(
           () => undefined
         );
     };
