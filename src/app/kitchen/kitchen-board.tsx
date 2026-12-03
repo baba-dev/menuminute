@@ -210,6 +210,8 @@ export function KitchenBoard({
   // Persist the per-device opt-in so a reload does not silently let the display sleep.
   useEffect(() => {
     try {
+      // Read after mount (not in the initializer) so server and client markup match at hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (localStorage.getItem("mm.kitchen.keepAwake") === "1") setKeepAwakeState(true);
     } catch {
       /* Storage may be unavailable; the default stays off. */
