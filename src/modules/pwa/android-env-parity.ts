@@ -24,19 +24,24 @@ function setting(file: string, key: string): string | undefined {
 function state(file: string) {
   const enabled = setting(file, "ANDROID_PUSH_ENABLED") ?? "false";
   if (enabled !== "true" && enabled !== "false") throw new Error("Invalid ANDROID_PUSH_ENABLED");
-  if (enabled === "false") return { enabled: false as const, outlets: [] as string[] };
+  const all = setting(file, "ANDROID_PUSH_ALL_OUTLETS") ?? "false";
+  if (all !== "true" && all !== "false") throw new Error("Invalid ANDROID_PUSH_ALL_OUTLETS");
+  if (enabled === "false") {
+    if (all === "true") throw new Error("ANDROID_PUSH_ALL_OUTLETS requires ANDROID_PUSH_ENABLED");
+    return { enabled: false as const, all: false, outlets: [] as string[] };
+  }
   const outlets = (setting(file, "ANDROID_PUSH_OUTLET_IDS") ?? "")
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean);
   if (
-    outlets.length < 1 ||
+    (all === "true" ? outlets.length !== 0 : outlets.length === 0) ||
     outlets.length > 50 ||
     new Set(outlets).size !== outlets.length ||
     outlets.some((id) => !/^[A-Za-z0-9_-]{1,128}$/.test(id))
   )
     throw new Error("ANDROID_PUSH_OUTLET_IDS must be a bounded explicit allowlist");
-  return { enabled: true as const, outlets: outlets.sort() };
+  return { enabled: true as const, all: all === "true", outlets: outlets.sort() };
 }
 
 /** Neither a web-only flag nor a worker-only sender can be released accidentally. */
@@ -46,6 +51,8 @@ export function assertAndroidPushParity(webEnv: string, workerEnv: string): bool
   if (web.enabled !== worker.enabled)
     throw new Error("ANDROID_PUSH_ENABLED must match in web.env and worker.env");
   if (!web.enabled || !worker.enabled) return false;
+  if (web.all !== worker.all)
+    throw new Error("ANDROID_PUSH_ALL_OUTLETS must match in web.env and worker.env");
   if (web.outlets.join(",") !== worker.outlets.join(","))
     throw new Error("ANDROID_PUSH_OUTLET_IDS must match in web.env and worker.env");
   if (

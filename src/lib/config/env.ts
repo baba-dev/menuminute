@@ -101,6 +101,7 @@ const envSchema = z
     // H: opt-in push is independent of the guest offline and POS/Kitchen flags.
     ANDROID_PUSH_ENABLED: strictBoolean.default(false),
     ANDROID_PUSH_OUTLET_IDS: rolloutOutletIds,
+    ANDROID_PUSH_ALL_OUTLETS: strictBoolean.default(false),
     PWA_PUSH_ENABLED: strictBoolean.default(false),
     PWA_PUSH_OUTLET_IDS: rolloutOutletIds,
     PWA_PUSH_ALL_OUTLETS: strictBoolean.default(false),
@@ -250,11 +251,20 @@ const envSchema = z
         message:
           "Global Concierge needs the Concierge gate, AI master flag, approved NVIDIA provider, API key and valid model",
       });
-    if (e.ANDROID_PUSH_ENABLED && e.ANDROID_PUSH_OUTLET_IDS.length === 0)
+    if (e.ANDROID_PUSH_ENABLED && !e.ANDROID_PUSH_ALL_OUTLETS && !e.ANDROID_PUSH_OUTLET_IDS.length)
       ctx.addIssue({
         code: "custom",
         path: ["ANDROID_PUSH_OUTLET_IDS"],
-        message: "Native alerts require an explicit approved outlet allowlist",
+        message: "Native alerts require approved outlet IDs or ANDROID_PUSH_ALL_OUTLETS=true",
+      });
+    if (
+      e.ANDROID_PUSH_ALL_OUTLETS &&
+      (!e.ANDROID_PUSH_ENABLED || e.ANDROID_PUSH_OUTLET_IDS.length > 0)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["ANDROID_PUSH_ALL_OUTLETS"],
+        message: "All-outlet native alerts require the master switch and no explicit outlet IDs",
       });
     if (
       e.PWA_PUSH_ENABLED &&

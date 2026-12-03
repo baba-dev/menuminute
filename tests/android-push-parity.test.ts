@@ -27,6 +27,20 @@ describe("B9 production native alert web/worker parity", () => {
     ).toThrow("worker-only FCM");
   });
 
+  it("allows explicit global mode only when both runtimes agree and credentials exist", () => {
+    const global = "ANDROID_PUSH_ENABLED=true\nANDROID_PUSH_ALL_OUTLETS=true\n";
+    const credentials = "FCM_PROJECT_ID=menuminute-prod1\nFCM_SERVICE_ACCOUNT_JSON=fixture\n";
+    expect(assertAndroidPushParity(global, global + credentials)).toBe(true);
+    expect(() => assertAndroidPushParity(global, worker)).toThrow("ANDROID_PUSH_ALL_OUTLETS");
+    expect(() => assertAndroidPushParity(global, global)).toThrow("worker-only FCM");
+    expect(() =>
+      assertAndroidPushParity(global + "ANDROID_PUSH_OUTLET_IDS=outlet_1\n", global + credentials)
+    ).toThrow("ANDROID_PUSH_OUTLET_IDS");
+    expect(() => assertAndroidPushParity("ANDROID_PUSH_ALL_OUTLETS=true\n", "")).toThrow(
+      "ANDROID_PUSH_ALL_OUTLETS"
+    );
+  });
+
   it("rejects duplicate, wildcard, and invalid flag settings", () => {
     expect(() => assertAndroidPushParity(rollout + "ANDROID_PUSH_ENABLED=false\n", worker)).toThrow(
       "Duplicate"

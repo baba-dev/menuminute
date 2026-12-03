@@ -17,8 +17,13 @@ export function parseFcmSettings(
   source: Readonly<Record<string, string | undefined>>
 ): FcmSettings | null {
   const flag = source["ANDROID_PUSH_ENABLED"] ?? "false";
-  if (flag === "false") return null;
-  if (flag !== "true") throw new Error("Invalid Android push rollout flag");
+  const all = source["ANDROID_PUSH_ALL_OUTLETS"] ?? "false";
+  if (flag !== "true" && flag !== "false") throw new Error("Invalid Android push rollout flag");
+  if (all !== "true" && all !== "false") throw new Error("Invalid Android push global flag");
+  if (flag === "false") {
+    if (all === "true") throw new Error("Global native alerts require the master switch");
+    return null;
+  }
   const projectId = source["FCM_PROJECT_ID"] ?? "";
   const outletIds = (source["ANDROID_PUSH_OUTLET_IDS"] ?? "")
     .split(",")
@@ -26,12 +31,12 @@ export function parseFcmSettings(
     .filter(Boolean);
   if (
     !projectPattern.test(projectId) ||
-    !outletIds.length ||
+    (all === "true" ? outletIds.length !== 0 : outletIds.length === 0) ||
     outletIds.length > 50 ||
     new Set(outletIds).size !== outletIds.length ||
     outletIds.some((id) => !/^[A-Za-z0-9_-]{1,128}$/.test(id))
   )
-    throw new Error("Native alerts require a valid project and explicit outlet allowlist");
+    throw new Error("Native alerts require a valid project and one explicit rollout mode");
   try {
     const account = z
       .object({ client_email: z.string().email(), private_key: z.string(), project_id: z.string() })
@@ -39,7 +44,13 @@ export function parseFcmSettings(
     if (account.project_id !== projectId) throw new Error();
     const key = createPrivateKey(account.private_key);
     if (key.asymmetricKeyType !== "rsa") throw new Error();
-    return { projectId, email: account.client_email, key, outletIds };
+    // The existing worker-only SQL claim recognizes exactly this internal sentinel.
+    return {
+      projectId,
+      email: account.client_email,
+      key,
+      outletIds: all === "true" ? ["*"] : outletIds,
+    };
   } catch {
     // Never let Zod or crypto echo credential material.
     throw new Error("Invalid worker FCM service account");
