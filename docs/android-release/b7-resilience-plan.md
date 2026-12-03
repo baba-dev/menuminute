@@ -1,6 +1,6 @@
 # B7 — Android performance, resilience and operational acceptance
 
-Status: **implementation in progress on draft PR #372; release certification remains OPEN**. The already green B6 head `da21df6` is the starting point, not proof of native hardware or sustained service.
+Status: **PR #372 merged; post-merge hardening and operational certification remain OPEN**. Green CI is not proof of native hardware or sustained service.
 
 ## Safety and compatibility invariants
 
@@ -30,7 +30,7 @@ Status: **implementation in progress on draft PR #372; release certification rem
 
 - Bounded one-attempt POST deadlines, preserving unknown outcomes rather than replaying operations.
 - POS `action=recover` is a **read-only, role/outlet-scoped** lookup of the original exact payload and idempotency key. An absent row never unlocks the uncertain UI. No customer contents persisted in localStorage/sessionStorage or diagnostics.
-- Native UI blocks new POS checkout while uncertain. POS attachment errors require register verification. A durable, authorized operator reconciliation remains mandatory after app process death.
+- Native UI blocks new POS checkout while uncertain, including after an absent lookup. Recovery uses the existing one-attempt request deadline; it never unlocks the draft on a timeout or an unconfirmed result. POS attachment errors require register verification. A durable, authorized operator reconciliation remains mandatory after app process death.
 - Kitchen payload shape validation; malformed snapshots fail closed into recovery. GET requests initiated before a newer SSE snapshot cannot replace it at the same/older cursor.
 - Kitchen operational POST success and subsequent GET failure are distinct: the action may be accepted but not freshly verified. Never claim confirmation based only on a POST timeout.
 
