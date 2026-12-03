@@ -209,7 +209,6 @@ export function TheTill({
   const commandRef = useRef<{ fingerprint: string; key: string } | null>(null);
   // Volatile only: never persist customer data or purchase state in web storage.
   // An uncertain result must be reconciled, not transformed into a new sale.
-  const [uncertainChecked, setUncertainChecked] = useState(false);
   const [uncertainSale, setUncertainSale] = useState<{
     input: Record<string, unknown>;
     key: string;
@@ -590,7 +589,7 @@ export function TheTill({
       const outcome = await json<
         { state: "confirmed"; sale: PosSaleResult } | { state: "unconfirmed" }
       >(
-        await fetch(endpoint, {
+        await fetchMutationWithDeadline(endpoint, {
           method: "POST",
           cache: "no-store",
           credentials: "same-origin",
@@ -621,7 +620,6 @@ export function TheTill({
           );
         });
       } else {
-        setUncertainChecked(true);
         setMessage(
           "No confirmed sale was found yet. The original request may still be processing. Do not place another sale; check the register and reconcile this attempt before starting over."
         );
@@ -725,7 +723,6 @@ export function TheTill({
       ) {
         // A lost fetch response may be a successfully committed order.
         setSubmitFeedback("idle");
-        setUncertainChecked(false);
         setUncertainSale({ input: payload, key: attemptKey });
         setMobileTicketOpen(false);
         setMessage(
@@ -909,20 +906,6 @@ export function TheTill({
             >
               {busy ? "Checking original sale…" : "Check original sale (read-only)"}
             </button>
-            {uncertainChecked && (
-              <button
-                type="button"
-                className="till-clear"
-                disabled={busy}
-                onClick={() => {
-                  // The unchanged cart keeps its idempotency key, so a resubmit replays the original.
-                  setUncertainSale(null);
-                  setUncertainChecked(false);
-                }}
-              >
-                I verified it in the register — resume the till
-              </button>
-            )}
             <p>Review the POS register on this page, without leaving this unfinished recovery.</p>
           </section>
         )}

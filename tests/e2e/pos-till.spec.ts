@@ -297,7 +297,14 @@ test("lost POS response is recovered by the original key without a second sale",
       expect(committed.ok()).toBe(true);
       await route.abort("failed");
     } else {
-      if (payload.action === "recover") statusChecks++;
+      if (payload.action === "recover") {
+        statusChecks++;
+        if (statusChecks === 1) {
+          // A missing lookup is not proof that the original write failed.
+          await route.fulfill({ json: { state: "unconfirmed" } });
+          return;
+        }
+      }
       await route.continue();
     }
   });
@@ -313,12 +320,20 @@ test("lost POS response is recovered by the original key without a second sale",
   else await expect(placeOrder).toBeDisabled();
   expect(submissions).toBe(1);
 
-  await page.getByRole("button", { name: "Check original sale (read-only)" }).click();
+  const checkOriginal = page.getByRole("button", { name: "Check original sale (read-only)" });
+  await checkOriginal.click();
+  await expect(page.getByText(/No confirmed sale was found yet/)).toBeVisible();
+  await expect(uncertain).toBeVisible();
+  await expect(page.locator(".till-layout")).toHaveAttribute("inert", "");
+  await expect(page.getByRole("button", { name: /resume the till/i })).toHaveCount(0);
+  expect(submissions).toBe(1);
+
+  await checkOriginal.click();
   await expect(page.getByText(/Original order verified in the register/)).toBeVisible();
   await expect(uncertain).toHaveCount(0);
   await expect(page.locator(".till-success")).toBeVisible();
   expect(submissions).toBe(1);
-  expect(statusChecks).toBe(1);
+  expect(statusChecks).toBe(2);
 });
 
 test("POS merchant Ledger and Closing Desk stay usable at 390px", async ({ page }) => {
