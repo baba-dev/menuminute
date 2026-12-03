@@ -23,9 +23,9 @@ describe("FCM worker boundary", () => {
     expect(parseFcmSettings({ ...source, ANDROID_PUSH_ALL_OUTLETS: "true" })?.outletIds).toEqual([
       "*",
     ]);
-    expect(parseFcmSettings({ ...source, ANDROID_PUSH_OUTLET_IDS: "outlet_1" })?.outletIds).toEqual([
-      "outlet_1",
-    ]);
+    expect(parseFcmSettings({ ...source, ANDROID_PUSH_OUTLET_IDS: "outlet_1" })?.outletIds).toEqual(
+      ["outlet_1"]
+    );
     expect(() => parseFcmSettings({ ...source, ANDROID_PUSH_OUTLET_IDS: "*" })).toThrow();
     expect(() =>
       parseFcmSettings({
