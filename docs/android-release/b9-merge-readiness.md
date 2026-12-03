@@ -18,7 +18,7 @@
 
 **P1 — operational recovery** — New functions, constraints and outbox trigger mean prior app artifacts may not be schema-compatible. Root helper explicitly refuses automatic rollback after changed SQL. **Disposition:** **OPEN — managed risk.** Keep an off-host predeploy database/media snapshot, forward-only repair runbook and qualified operator available. Never force an old executable against a migrated schema.
 
-**P1 — native alert config drift** — Web UI can advertise Android alerts while worker is disabled or has different approved outlets. **Disposition:** **FIXED in PR**. `scripts/demo-env-parity.ts` now also validates `ANDROID_PUSH_ENABLED` and exact `ANDROID_PUSH_OUTLET_IDS` parity in `web.env` and `worker.env`, using the pre-existing protected root helper's _before-migration_ gate. Both absent/off passes.
+**P1 — native alert config drift** — Web UI can advertise Android alerts while worker is disabled or has different approved outlets. **Disposition:** **FIXED in PR**. `scripts/demo-env-parity.ts` now also validates `ANDROID_PUSH_ENABLED`, `ANDROID_PUSH_ALL_OUTLETS` and exact `ANDROID_PUSH_OUTLET_IDS` parity in `web.env` and `worker.env`, using the pre-existing protected root helper's _before-migration_ gate. Both absent/off passes.
 
 **P1 — Play publication race** — A protected reviewer could approve an internal draft while `main` advances or while the production site is still on another SHA. **Disposition:** **FIXED in PR**. The Play draft workflow now checks public release readiness and exact SHA, then revalidates `main` and the bound approved artifact immediately before invoking Play; it additionally bounds versionCode arithmetic. Still manual internal **draft only**.
 
@@ -52,6 +52,7 @@ sudo -u postgres psql -XAt -d menuminute -c \
 # Confirm in web.env: PLAY_BILLING_ENABLED=false, PLAY_KITCHEN_ENABLED=false,
 # ANDROID_PUSH_ENABLED=false (or absent).
 # Confirm in worker.env: ANDROID_PUSH_ENABLED=false (or absent).
+# ANDROID_PUSH_ALL_OUTLETS must also be false or absent in both files while disabled.
 # Other live merchant/web flags (including Razorpay) should remain unchanged.
 ```
 

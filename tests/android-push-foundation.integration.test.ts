@@ -35,9 +35,14 @@ describe("Android native push database foundation", () => {
           JSON.stringify({ orderId: crypto.randomUUID() }),
         ]
       );
+      const excluded = await pool.query(
+        "select app_private.android_push_claim($1::text[]) as result",
+        [["not-an-approved-outlet"]]
+      );
+      expect(excluded.rows[0]?.result).toBeNull();
       const claim = await pool.query(
         "select app_private.android_push_claim($1::text[]) as result",
-        [[f.outlet.id]]
+        [["*"]]
       );
       expect(claim.rows[0]?.result?.registrationToken).toBe(token);
       const deliveryId = claim.rows[0]?.result?.id as string;

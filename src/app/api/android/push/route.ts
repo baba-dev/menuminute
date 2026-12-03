@@ -38,7 +38,8 @@ const input = z.discriminatedUnion("action", [
     .strict(),
 ]);
 const enabled = (outlet: string) =>
-  env.ANDROID_PUSH_ENABLED && env.ANDROID_PUSH_OUTLET_IDS.includes(outlet);
+  env.ANDROID_PUSH_ENABLED &&
+  (env.ANDROID_PUSH_ALL_OUTLETS || env.ANDROID_PUSH_OUTLET_IDS.includes(outlet));
 
 async function get(req: Request) {
   try {
