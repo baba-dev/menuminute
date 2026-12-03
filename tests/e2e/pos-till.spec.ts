@@ -266,6 +266,7 @@ test("Point of Sale creates one canonical accepted staff order with one-tap entr
 
 test("lost POS response is recovered by the original key without a second sale", async ({
   page,
+  isMobile,
 }) => {
   test.setTimeout(120000);
   const f = await setup();
@@ -304,7 +305,12 @@ test("lost POS response is recovered by the original key without a second sale",
   await page.getByRole("button", { name: /Place Order & Send/ }).click();
   const uncertain = page.getByRole("alert", { name: "Unconfirmed POS submission" });
   await expect(uncertain).toBeVisible();
-  await expect(page.getByRole("button", { name: /Place Order & Send/ })).toBeDisabled();
+  // The whole till is inert while the outcome is unknown. On a phone the ticket sheet is also
+  // closed (display:none), so its checkout button is absent rather than merely disabled.
+  await expect(page.locator(".till-layout")).toHaveAttribute("inert", "");
+  const placeOrder = page.getByRole("button", { name: /Place Order & Send/ });
+  if (isMobile) await expect(placeOrder).toBeHidden();
+  else await expect(placeOrder).toBeDisabled();
   expect(submissions).toBe(1);
 
   await page.getByRole("button", { name: "Check original sale (read-only)" }).click();
