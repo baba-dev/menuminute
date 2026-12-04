@@ -138,6 +138,11 @@ generally available. Merging is not deployment.
 - **Owner pages:** `/dashboard/tiffin/customers` (list, add/edit, archive, erase, private link shown once, ledger with
   payment recording and reversal, a banner for subscribers who owe) and `/dashboard/tiffin/subscriptions`.
 
+### Public demo
+
+A sample Tiffin kitchen is available from `/demo` (ADR 033, [demo runbook](demo.md)). It covers menus, booking, job
+cards, delivery areas and share links; subscribers and the ledger are not in the demo.
+
 ### Rules decided in phase 4
 
 - Ordering entitlement is required to create customers, ledger entries and subscriptions and for any meal to be
