@@ -1,6 +1,6 @@
 import { processMedia } from "../media/worker";
 import { processImport } from "../menu-import/engine";
-import { demoModeEnabled, resetDemoOutlet } from "../demo/reset";
+import { demoModeEnabled, resetDemoOutlet, resetDemoTiffinOutlet } from "../demo/reset";
 import { startDemoResetScheduler } from "../demo/reset-scheduler";
 import { logger } from "@/lib/logger";
 import { Pool } from "pg";
@@ -421,7 +421,12 @@ export async function startWorker(
   });
   const demoScheduler = startDemoResetScheduler({
     enabled: demoEnabled,
-    run: () => resetDemoOutlet(pool),
+    run: async () => {
+      const summary = await resetDemoOutlet(pool);
+      // The Tiffin demo outlet (ADR 033) is reset right after; null while it is not provisioned.
+      const tiffin = await resetDemoTiffinOutlet(pool);
+      return tiffin ? { ...summary, tiffinSeededBookings: tiffin["seededBookings"] ?? 0 } : summary;
+    },
     onSuccess: (summary) => {
       logger.info("Public demo reset and kitchen freshness verified", {
         event: "demo.reset.succeeded",

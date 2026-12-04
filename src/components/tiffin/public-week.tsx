@@ -1,3 +1,4 @@
+import { DEMO_TIFFIN_IDS } from "@/modules/demo/ids";
 import type {
   PublicCombo,
   PublicSlot,
@@ -99,6 +100,12 @@ export function PublicWeek({
       <p className="tiffin-public-notice" role="note">
         Payment is arranged with the owner after you book.
       </p>
+      {publicMenuId === DEMO_TIFFIN_IDS.publicId ? (
+        <p className="tiffin-public-notice" role="note">
+          This is a public demo kitchen. Please use made-up names and phone numbers: sample bookings
+          are removed every 30 minutes.
+        </p>
+      ) : null}
       {publicMenuId ? <PublicBooking publicMenuId={publicMenuId} week={week} /> : null}
       {week.days.map((day) => {
         const slots = [day.slots.lunch, day.slots.dinner].filter((s): s is PublicSlot => !!s);
