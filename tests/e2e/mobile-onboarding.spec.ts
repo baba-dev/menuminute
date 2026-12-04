@@ -183,8 +183,12 @@ for (const size of SIZES) {
     await expect(page.getByText(/Welcome back to/)).toHaveCount(0);
     await expect(page.getByTestId("verify-email-banner")).toBeVisible();
     // The checklist stays reachable from the dashboard itself.
-    const setupCard = page.locator(".mm-setup-card");
+    const setupCard = page.locator(".mm-golive");
     await expect(setupCard).toBeVisible();
+    await expect(setupCard.getByRole("link", { name: "Add your first dish" })).toHaveAttribute(
+      "href",
+      "/dashboard/menu"
+    );
     await expect(setupCard.getByRole("link", { name: "View full checklist" })).toHaveAttribute(
       "href",
       "/dashboard/get-started"
