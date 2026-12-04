@@ -229,10 +229,22 @@ public final class MainActivity extends Activity {
     }
 
     private boolean retryStartup(WebResourceRequest request, int code) {
-        // Only replay the safe initial launch GET, never a merchant form or an SSL failure.
-        if (!firstPage || !"GET".equals(request.getMethod()) || !trusted(request.getUrl())) return false;
         if (code != WebViewClient.ERROR_HOST_LOOKUP && code != WebViewClient.ERROR_CONNECT
             && code != WebViewClient.ERROR_TIMEOUT && code != WebViewClient.ERROR_IO) return false;
+        return scheduleStartupRetry(request);
+    }
+
+    private boolean retryStartupHttp(WebResourceRequest request, int status) {
+        // Temporary application/gateway failures, including Cloudflare origin errors.
+        if (status != 500 && status != 502 && status != 503 && status != 504
+            && (status < 520 || status > 524)) return false;
+        return scheduleStartupRetry(request);
+    }
+
+    private boolean scheduleStartupRetry(WebResourceRequest request) {
+        // Only replay the safe initial launch GET, never a merchant form or an SSL failure.
+        if (startupAbandoned || !firstPage || !request.isForMainFrame()
+            || !"GET".equals(request.getMethod()) || !trusted(request.getUrl())) return false;
         if (startupRetry != null) return true;
         if (startupRetries >= 2) return false;
         failed = true;
@@ -528,12 +540,14 @@ public final class MainActivity extends Activity {
                 }
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (view == web && !resetting && request.isForMainFrame() && response.getStatusCode() >= 400) {
-                    android.util.Log.w(WEBVIEW_LOG, "Main-frame HTTP failure; status=" + response.getStatusCode());
-                    if (response.getStatusCode() >= 500) {
-                        errorMessage = "MenuMinute is temporarily unavailable. Try again when service is restored.";
-                        showError();
-                    }
+                if (view != web || resetting || startupAbandoned || !request.isForMainFrame()) return;
+                int status = response.getStatusCode();
+                if (status < 400) return;
+                android.util.Log.w(WEBVIEW_LOG, "Main-frame HTTP failure; status=" + status + " startup=" + firstPage);
+                if (status >= 500 && !retryStartupHttp(request, status)) {
+                    errorMessage = "MenuMinute is temporarily unavailable. Try again when service is restored."
+                        + "\nError code: HTTP " + status;
+                    showError();
                 }
             }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {
