@@ -10,6 +10,8 @@ import xml.etree.ElementTree as ET
 
 BAD = [
     (r"MenuMinute couldn.?t connect", "native offline/error screen"),
+    (r"MenuMinute is temporarily unavailable|Error code: HTTP 5[0-9]{2}", "native HTTP server error screen"),
+    (r"The page could not load|The connection timed out|Secure connection failed", "native connection error screen"),
     (r"localhost|127\.0\.0\.1", "page is on an internal address (localhost)"),
     (r"ERR_[A-Z_]+", "Chrome network error page"),
     (r"This site can.?t be reached|isn.?t working|Webpage not available|can.?t reach this page", "Chrome error page"),

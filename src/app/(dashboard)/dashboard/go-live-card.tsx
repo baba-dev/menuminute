@@ -52,6 +52,9 @@ export function GoLiveCard({
                 : "Add your first dish"}{" "}
             <ArrowRight size={17} aria-hidden="true" />
           </Link>
+          <Link href="/dashboard/get-started" className="mm-golive-secondary">
+            View full checklist
+          </Link>
           {current.id === "dishes" && (
             <Link href="/dashboard/menu/import" className="mm-golive-secondary">
               <Upload size={16} aria-hidden="true" /> Import an existing menu
