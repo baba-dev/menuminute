@@ -29,6 +29,9 @@ const DISALLOW = [
   "/home-v2",
   // Guest order tracking pages carry per-order tokens: never crawl or index them.
   "/m/*/orders/",
+  // Tiffin private links: job-card share links and subscriber pages are bearer-token URLs.
+  "/j/",
+  "/s/",
 ];
 
 // Search engines and AI/answer-engine crawlers are all welcome on public pages (owner decision:
