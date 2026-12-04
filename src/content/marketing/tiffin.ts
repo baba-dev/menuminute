@@ -79,6 +79,31 @@ export const tiffinPage = {
       },
     ],
   },
+  screens: {
+    title: "See the real thing",
+    note: "Actual MenuMinute screens from the public demo kitchen. Sample data, not real customers.",
+    items: [
+      {
+        id: "tiffin-week",
+        title: "Plan the week",
+        detail: "Lunch and dinner for every day, holidays closed, one date changed.",
+        alt: "MenuMinute weekly tiffin menu planner showing lunch and dinner combos for each day",
+      },
+      {
+        id: "tiffin-booking",
+        title: "Customers book from a link",
+        detail: "No app and no account. They pick a meal and book before your cutoff.",
+        alt: "Customer booking page showing the weekly tiffin menu and a booking form",
+      },
+      {
+        id: "tiffin-job-card",
+        title: "Cook from one list",
+        detail: "Totals to prepare, then packing and route views you can print.",
+        alt: "MenuMinute cooking list with prep totals for combos and dishes",
+      },
+    ],
+    demoLabel: "Try the demo kitchen",
+  },
   day: {
     title: "A day with MenuMinute",
     note: "Illustrative example. Not a customer story or a measured result.",

@@ -24,6 +24,42 @@ export const VARIANTS = [
 ];
 
 const PUBLIC_MENU = "/m/demo-spice-route-kitchen-v2";
+// The Tiffin demo outlet (ADR 033). `door: "tiffin"` signs in through the Tiffin door of /demo.
+const TIFFIN_OUTLET = "demo-tiffin";
+const TIFFIN_PUBLIC = "/m/demo-annapurna-home-kitchen-tiffin/week";
+
+/** Opens the job card for the upcoming meal with the most meals, so the screenshot shows real totals. */
+let busiestTarget;
+function busiestJobCard(view) {
+  return async (page) => {
+    // The scan costs 14 job-card requests, which would trip the per-source rate limit if repeated for every
+    // variant, so it runs once per capture process.
+    busiestTarget ??= await page.evaluate(async (outlet) => {
+      const menu = await (await fetch(`/api/tiffin/${outlet}/menu`)).json();
+      const start = new Date(menu.outlet.today + "T00:00:00Z");
+      let best = null;
+      for (let offset = 0; offset < 7; offset++) {
+        const day = new Date(start.getTime() + offset * 86400000).toISOString().slice(0, 10);
+        for (const slot of ["lunch", "dinner"]) {
+          const res = await fetch(`/api/tiffin/${outlet}/job-cards?date=${day}&slot=${slot}`);
+          if (!res.ok) continue;
+          const card = await res.json();
+          if (!best || card.meals > best.meals) best = { day, slot, meals: card.meals };
+        }
+      }
+      return best;
+    }, TIFFIN_OUTLET);
+    const target = busiestTarget;
+    if (target && target.meals > 0) {
+      const url = new URL(
+        `/dashboard/tiffin/job-cards?date=${target.day}&slot=${target.slot}&view=${view}`,
+        page.url()
+      ).href;
+      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
+      await page.waitForTimeout(2500);
+    }
+  };
+}
 export const SHOTS = [
   { id: "demo-hub", path: "/demo", auth: false },
   { id: "public-menu", path: PUBLIC_MENU, auth: false, settle: 4500 },
@@ -77,4 +113,31 @@ export const SHOTS = [
       await page.waitForTimeout(1500);
     },
   },
+  { id: "tiffin-hub", path: "/dashboard/tiffin", auth: true, door: "tiffin", settle: 4500 },
+  { id: "tiffin-week", path: "/dashboard/tiffin/week", auth: true, door: "tiffin", settle: 5500 },
+  {
+    id: "tiffin-combos",
+    path: "/dashboard/tiffin/combos",
+    auth: true,
+    door: "tiffin",
+    settle: 5000,
+  },
+  {
+    id: "tiffin-job-card",
+    path: "/dashboard/tiffin/job-cards",
+    auth: true,
+    door: "tiffin",
+    settle: 4500,
+    prepare: busiestJobCard("packing"),
+  },
+  {
+    id: "tiffin-route",
+    path: "/dashboard/tiffin/job-cards",
+    auth: true,
+    door: "tiffin",
+    settle: 4500,
+    prepare: busiestJobCard("route"),
+  },
+  { id: "tiffin-areas", path: "/dashboard/tiffin/areas", auth: true, door: "tiffin", settle: 4500 },
+  { id: "tiffin-booking", path: TIFFIN_PUBLIC, auth: false, settle: 5000 },
 ];

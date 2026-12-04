@@ -11,10 +11,10 @@ import {
 } from "../index";
 
 describe("Help Content Registry", () => {
-  it("contains 16 comprehensive articles (10 owner, 6 customer)", () => {
-    expect(allArticles.length).toBe(16);
-    expect(ownerArticles.length).toBe(10);
-    expect(customerArticles.length).toBe(6);
+  it("contains 19 comprehensive articles (12 owner, 7 customer)", () => {
+    expect(allArticles.length).toBe(19);
+    expect(ownerArticles.length).toBe(12);
+    expect(customerArticles.length).toBe(7);
   });
 
   it("all articles have unique slugs and required fields", () => {

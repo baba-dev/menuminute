@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronRight, Minus, Sparkles } from "lucide-react";
 import { MarketingPageShell } from "@/components/marketing/pages/marketing-page-shell";
@@ -155,6 +156,47 @@ export default function TiffinPage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section
+        id="screens"
+        className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 sm:px-6 sm:py-24 lg:px-8"
+      >
+        <p className={eyebrow}>In the product</p>
+        <h2 className={h2}>{c.screens.title}</h2>
+        <p className="text-muted-foreground mt-3 text-sm">{c.screens.note}</p>
+        <ul className="mt-10 grid gap-6 md:grid-cols-3">
+          {c.screens.items.map((shot) => (
+            <li key={shot.id} className="border-border bg-card overflow-hidden rounded-3xl border">
+              <Image
+                src={`/docs-media/${shot.id}-desktop-light.webp`}
+                width={1200}
+                height={750}
+                sizes="(max-width: 768px) 100vw, 33vw"
+                alt={shot.alt}
+                className="h-auto w-full dark:hidden"
+              />
+              <Image
+                src={`/docs-media/${shot.id}-desktop-dark.webp`}
+                width={1200}
+                height={750}
+                sizes="(max-width: 768px) 100vw, 33vw"
+                alt=""
+                aria-hidden="true"
+                className="hidden h-auto w-full dark:block"
+              />
+              <div className="p-5">
+                <h3 className="font-display text-lg font-bold">{shot.title}</h3>
+                <p className="text-muted-foreground mt-1 text-sm leading-6">{shot.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-8">
+          <Link href="/demo" className={secondaryButton}>
+            {c.screens.demoLabel} <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        </div>
       </section>
 
       <section id="day" className="border-border bg-muted/40 scroll-mt-24 border-y">
