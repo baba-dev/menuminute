@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { GoLiveCard } from "./go-live-card";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -596,7 +597,10 @@ export default async function DashboardPage() {
       </header>
 
       <div className="mm-dashboard-body">
-        {nextSetupStep && (
+        {nextSetupStep && ["dishes", "publish", "qr"].includes(nextSetupStep.id) && (
+          <GoLiveCard checks={setup.checks} outletName={outlet.name} />
+        )}
+        {nextSetupStep && !["dishes", "publish", "qr"].includes(nextSetupStep.id) && (
           <section className="mm-setup-card" aria-labelledby="mm-setup-card-title">
             <div>
               <h2 id="mm-setup-card-title">

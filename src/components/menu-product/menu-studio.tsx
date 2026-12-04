@@ -40,6 +40,23 @@ import { PublicMenu } from "./public-menu";
 import type { PublicOutletProfile } from "@/modules/menu-product/service";
 import { ScheduleEditor } from "./schedule-editor";
 import { TranslationEditor } from "./translation-editor";
+import { PublishBlockedPanel } from "./studio-publish-blocked";
+import {
+  PUBLISH_BLOCKERS,
+  isPublishBlockerId,
+  publishPreflight,
+  type PublishBlocker,
+} from "@/modules/menu-product/publish-blockers";
+
+/** A publish the server refused for a fixable reason; carries the id that selects the guidance. */
+class PublishBlockedClientError extends Error {
+  constructor(
+    message: string,
+    readonly blocker: PublishBlocker
+  ) {
+    super(message);
+  }
+}
 type Detail = Awaited<ReturnType<typeof menuDetail>>;
 type Media = { id: string; status: string; approvedAt: string | null; lastError: string | null };
 const id = () => crypto.randomUUID();
@@ -79,6 +96,7 @@ export function MenuStudio({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [blocked, setBlocked] = useState<PublishBlocker[]>([]);
   const [tab, setTab] = useState("dishes");
   const [composerCategory, setComposerCategory] = useState("");
   const [addDishOpen, setAddDishOpen] = useState(false);
@@ -144,6 +162,12 @@ export function MenuStudio({
       headers: { "x-outlet-id": outlet.id, ...options?.headers },
     });
     const body = await r.json().catch(() => ({}));
+    const blockerId: unknown = body.blockerId;
+    if (!r.ok && body.code === "PUBLISH_BLOCKED" && isPublishBlockerId(blockerId))
+      throw new PublishBlockedClientError(
+        typeof body.message === "string" ? body.message : "Publishing was refused.",
+        PUBLISH_BLOCKERS[blockerId]
+      );
     if (!r.ok)
       throw new Error(
         typeof body.message === "string"
@@ -361,11 +385,13 @@ export function MenuStudio({
     setBusy(true);
     setError("");
     setMessage("");
+    setBlocked([]);
     try {
       await work();
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Action failed");
+      if (e instanceof PublishBlockedClientError) setBlocked([e.blocker]);
+      else setError(e instanceof Error ? e.message : "Action failed");
     } finally {
       running.current = false;
       setBusy(false);
@@ -679,6 +705,16 @@ export function MenuStudio({
         <p role="status" className="success">
           {message}
         </p>
+        {blocked.length > 0 && (
+          <PublishBlockedPanel
+            blockers={blocked}
+            onTab={(t) => {
+              setTab(t);
+              setBlocked([]);
+            }}
+            onDismiss={() => setBlocked([])}
+          />
+        )}
         {milestone && <StudioMilestone dismiss={() => setMilestone(false)} />}
         {!doc || !detail ? (
           <StudioEmpty />
@@ -722,6 +758,14 @@ export function MenuStudio({
                   Saved changes will be visible at every assigned outlet. Unsaved fields are saved
                   first. Your existing QR links stay unchanged.
                 </p>
+                <PublishBlockedPanel
+                  tone="warning"
+                  blockers={publishPreflight(doc, outlet.currency)}
+                  onTab={(t) => {
+                    dialog.current?.close();
+                    setTab(t);
+                  }}
+                />
                 <div className="row">
                   <button type="button" onClick={() => dialog.current?.close()}>
                     Cancel
