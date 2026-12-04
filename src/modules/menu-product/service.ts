@@ -9,7 +9,14 @@ import { getPool, type Transaction } from "@/db";
 import { getPublicMenu, getRestaurantById } from "@/modules/restaurants/service";
 import { getFullMenu } from "@/modules/menus/service";
 import { domainError } from "@/modules/organizations/service";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  PublishBlockedError,
+  ValidationError,
+} from "@/lib/errors";
+import { publishBlockerFromMessage } from "./publish-blockers";
 import { entityId, validateMenuCommand, menuDocumentSchema, type MenuDocument } from "./contracts";
 import { organizationFromAuthorizedMenus } from "./dish-reuse";
 import { artworkById } from "./dish-artwork";
@@ -227,6 +234,10 @@ export async function commandMenu(actor: Actor, outletId: string, id: string, ra
       ].includes(inner.message)
     )
       throw new ValidationError(inner.message);
+    if (input.action === "publish") {
+      const blocker = publishBlockerFromMessage(inner instanceof Error ? inner.message : "");
+      if (blocker) throw new PublishBlockedError(blocker.title, blocker.id);
+    }
     domainError(e);
   }
 }
