@@ -216,6 +216,28 @@ export const featureSpotlights: readonly FeatureSpotlight[] = [
     guideLabel: "Tour the restaurant dashboard",
     availabilityNote: "Panels reflect the user's permissions, enabled services and current outlet.",
   },
+  {
+    id: "tiffin",
+    eyebrow: "10 / For tiffin services and home chefs",
+    title: "Run a tiffin kitchen from one weekly menu link and one cooking list.",
+    lead: "Publish the week, take bookings before your cutoff and cook from a single page.",
+    paragraphs: [
+      "Plan combos with add-ons, assign them to lunch and dinner for each weekday and share one public link. Customers book from their phone without installing an app or creating an account, and the server calculates every price.",
+      "Each morning, open the job card for a meal: totals to cook, what goes in each customer's box and a delivery route grouped by your areas. Print it or share a read-only link with your helper or driver. Payment stays between you and your customer.",
+    ],
+    points: [
+      "Weekly menu with combos, add-ons, holidays and per-date changes",
+      "Bookings with your own cutoff and an optional cap on meals",
+      "Prep totals, packing list and delivery route, ready to print or share",
+    ],
+    shot: "tiffin-job-card",
+    alt: "Actual MenuMinute Tiffin job card showing prep totals and packing for one meal",
+    caption: "Tiffin cooking list · Actual MenuMinute interface with sample kitchen data",
+    guideHref: "/docs/tiffin-job-cards",
+    guideLabel: "See the Tiffin cooking list guide",
+    availabilityNote:
+      "Menus and combos are free to set up. Bookings, delivery routes and share links need the Ordering plan on your outlet.",
+  },
 ];
 
 export const featureFaqs: ReadonlyArray<{ question: string; answer: string }> = [

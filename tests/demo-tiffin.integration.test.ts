@@ -161,6 +161,8 @@ describe("public Tiffin demo outlet", () => {
     expect(card.prep.combos.length).toBeGreaterThan(0);
     expect(card.routeLocked).toBe(false);
     expect(card.packing.length).toBeGreaterThan(0);
+    // Untouched sample data must not warn that a combo was edited after it was booked (migration 0131).
+    expect(card.prepStale).toBe(false);
     // Every sample customer is made-up: reserved test-style numbers only.
     const phones = await q<{ customer_phone: string }>(
       "select customer_phone from orders where restaurant_id=$1",

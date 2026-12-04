@@ -464,6 +464,115 @@ export const industrySolutions: readonly IndustrySolution[] = [
       },
     ],
   },
+  {
+    slug: "tiffin-home-chef",
+    title: "Tiffin & Home Chefs",
+    audience: "Tiffin services, home kitchens and meal-subscription cooks",
+    eyebrow: "For tiffin services and home chefs",
+    headline: "Publish the week. Book the meals. Cook from one list.",
+    intro:
+      "Share one weekly menu link, let customers book lunch or dinner before your cutoff, and open a cooking list that shows exactly what to prepare and where it goes.",
+    seoTitle: "Tiffin Service Software for Home Chefs | MenuMinute",
+    seoDescription:
+      "Weekly tiffin menus, lunch and dinner bookings, cooking lists and delivery routes in one place. Try the live Tiffin demo kitchen, no sign-up needed.",
+    cover: "/docs-media/tiffin-week-desktop-light.webp",
+    coverAlt: "MenuMinute weekly tiffin menu planner showing lunch and dinner combos",
+    artBase: "/brand/orders/service-counter",
+    artCaption: "Service Counter — editorial artwork from MenuMinute Orders",
+    primaryShot: "tiffin-hub",
+    primaryShotAlt: "MenuMinute Tiffin dashboard with upcoming meals and bookings",
+    secondaryShot: "tiffin-job-card",
+    secondaryShotAlt: "MenuMinute Tiffin cooking list with prep totals and packing",
+    scenario: {
+      title: "From a weekly menu to a packed delivery bag.",
+      intro:
+        "Illustrative example: a home kitchen offers two combos for lunch and one for dinner and delivers to three neighbourhoods.",
+      stages: [
+        {
+          time: "Sunday evening",
+          title: "Plan the week",
+          detail:
+            "Choose the combos for each weekday, mark a holiday and set the booking cutoff for each meal. Share the weekly menu link with your customers.",
+        },
+        {
+          time: "Before the cutoff",
+          title: "Customers book themselves",
+          detail:
+            "Customers choose a meal, add-ons and pickup or delivery on their phone. Prices are calculated by the server, and a full or closed meal stops taking bookings.",
+        },
+        {
+          time: "Cooking morning",
+          title: "Cook and pack from one list",
+          detail:
+            "Open the job card for the meal: totals to cook, what goes in each box and the delivery route by area. Print it or share a read-only link with your helper.",
+        },
+      ],
+    },
+    needs: [
+      {
+        title: "A weekly menu that is one link",
+        detail:
+          "Build combos with add-ons, assign them to lunch and dinner by weekday, and change a single date without rewriting the week.",
+        featurePath: "/tiffin",
+        featureLabel: "See how Tiffin works",
+      },
+      {
+        title: "Bookings with a cutoff and an optional cap",
+        detail:
+          "Guests book without an app or an account. You decide when each meal closes and, if you wish, how many meals you can cook.",
+        featurePath: "/ordering",
+        featureLabel: "Understand online ordering",
+      },
+      {
+        title: "A cooking list and a delivery route",
+        detail:
+          "Prep totals, packing lists and a route grouped by your delivery areas, ready to print or share with a driver.",
+        featurePath: "/docs/tiffin-job-cards",
+        featureLabel: "Read the cooking list guide",
+      },
+    ],
+    steps: [
+      {
+        title: "Try the demo kitchen",
+        detail:
+          "Open the Tiffin door on the live demo to explore a sample kitchen. No sign-up is needed, and the data resets every 30 minutes.",
+      },
+      {
+        title: "Set up your combos and week",
+        detail:
+          "Create your outlet, add your combos and plan the weekly menu. Share the public link on WhatsApp or Instagram.",
+      },
+      {
+        title: "Turn on bookings and delivery",
+        detail:
+          "Add your delivery areas and cutoffs, and ask for the Ordering plan so you can take bookings and use the delivery route.",
+      },
+    ],
+    facts: [
+      "Weekly menu, combos and add-ons are free to set up",
+      "Bookings, the delivery route and share links come with the Ordering plan",
+      "Customers pay you directly. MenuMinute does not take online payment for tiffin bookings",
+    ],
+    premiumNote:
+      "Ordering is a separate paid plan that you activate for each outlet. MenuMinute does not provide live rider tracking, courier dispatch or an online payment gateway for tiffin bookings.",
+    faqs: [
+      {
+        question: "Do my customers need to install an app or create an account?",
+        answer:
+          "No. They open your weekly menu link in a browser, choose a meal and book. Regular customers can also get a private link to view or skip upcoming meals.",
+      },
+      {
+        question: "Can I limit how many meals I take for each lunch or dinner?",
+        answer:
+          "Yes. You can set a cutoff time and an optional cap for each meal. When the cutoff passes or the cap is reached, the meal shows as closed or sold out.",
+      },
+      {
+        question: "Does it take payments or track my delivery riders?",
+        answer:
+          "No. Payment is arranged between you and your customer. A balance ledger lets you record what each subscriber has paid, but it is your own record, not an invoice or a payment.",
+      },
+    ],
+  },
 ];
 
 export function industrySolutionBySlug(slug: string): IndustrySolution | undefined {

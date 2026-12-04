@@ -9,17 +9,18 @@ const existsPublicAsset = (path: string) =>
   path.startsWith("/") && existsSync(join(process.cwd(), "public", path.slice(1)));
 
 describe("industry solutions", () => {
-  it("covers four unique search targets with genuinely distinct examples", () => {
+  it("covers five unique search targets with genuinely distinct examples", () => {
     expect(industrySolutions.map((solution) => solution.slug)).toEqual([
       "restaurants",
       "cafes",
       "bakeries",
       "cloud-kitchens",
+      "tiffin-home-chef",
     ]);
-    expect(new Set(industrySolutions.map((solution) => solution.seoTitle)).size).toBe(4);
-    expect(new Set(industrySolutions.map((solution) => solution.headline)).size).toBe(4);
-    expect(new Set(industrySolutions.map((solution) => solution.cover)).size).toBe(4);
-    expect(new Set(industrySolutions.map((solution) => solution.scenario.title)).size).toBe(4);
+    expect(new Set(industrySolutions.map((solution) => solution.seoTitle)).size).toBe(5);
+    expect(new Set(industrySolutions.map((solution) => solution.headline)).size).toBe(5);
+    expect(new Set(industrySolutions.map((solution) => solution.cover)).size).toBe(5);
+    expect(new Set(industrySolutions.map((solution) => solution.scenario.title)).size).toBe(5);
     expect(industrySolutionBySlug("unknown")).toBeUndefined();
     for (const solution of industrySolutions) {
       expect(industrySolutionBySlug(solution.slug)).toBe(solution);

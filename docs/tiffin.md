@@ -142,6 +142,8 @@ generally available. Merging is not deployment.
 
 A sample Tiffin kitchen is available from `/demo` (ADR 033, [demo runbook](demo.md)). It covers menus, booking, job
 cards, delivery areas and share links; subscribers and the ledger are not in the demo.
+Migration 0131 re-dates the restored demo combos before the seeded bookings so the job card does not show the
+"combo edited after booking" warning on untouched sample data.
 
 ### Rules decided in phase 4
 

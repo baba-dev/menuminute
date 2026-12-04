@@ -920,4 +920,174 @@ export const ownerArticles: HelpArticle[] = [
     },
     relatedArticleSlugs: ["getting-started", "menu-studio", "reports-and-analytics"],
   },
+  {
+    id: "tiffin-weekly-menu-and-bookings",
+    slug: "tiffin-weekly-menu-and-bookings",
+    audience: "owner",
+    category: "Tiffin & Home Chefs",
+    title: "Set Up Your Tiffin Weekly Menu and Take Bookings",
+    subtitle: "Build combos, plan lunch and dinner for the week and share one booking link.",
+    summary:
+      "A tiffin outlet publishes a weekly menu on one public link. Customers choose a meal and book before your cutoff, with no app or account. This guide covers combos, the weekly plan, cutoffs and what happens when a meal fills up.",
+    readTimeMinutes: 5,
+    difficulty: "Beginner Friendly",
+    lastUpdated: "2026-12-04",
+    keywords: [
+      "tiffin",
+      "home chef",
+      "weekly menu",
+      "combo",
+      "booking",
+      "cutoff",
+      "lunch",
+      "dinner",
+    ],
+    heroImage: {
+      src: "/docs-media/tiffin-week-desktop-light.webp",
+      alt: "MenuMinute Tiffin weekly menu planner with lunch and dinner combos",
+      caption: "Plan the week once and share a single link.",
+    },
+    quickSteps: [
+      "Open Tiffin in your dashboard and add your combos with prices and add-ons.",
+      "Open the weekly menu and choose combos for lunch and dinner on each day.",
+      "Set the cutoff for each meal and, if you like, a cap on meals.",
+      "Copy your public weekly menu link and share it with customers.",
+      "Watch bookings arrive as orders and open the cooking list before you cook.",
+    ],
+    sections: [
+      {
+        id: "section-1",
+        title: "1. Create your combos",
+        content: [
+          "A combo is one thing a customer can book, such as a thali, a box or a set of dishes. Give it a name, a price and the items it includes. Add optional add-ons, such as an extra roti, with their own price.",
+          "Prices are checked by the server when a customer books. A price that changes while someone is booking asks them to confirm again.",
+        ],
+      },
+      {
+        id: "section-2",
+        title: "2. Plan the week",
+        content: [
+          "Assign combos to lunch and dinner for each weekday. Close a meal for a holiday, or change a single date without touching the rest of the week.",
+          "Customers see only meals that are open, and meals are shown with their pickup window.",
+        ],
+      },
+      {
+        id: "section-3",
+        title: "3. Cutoffs and meal caps",
+        content: [
+          "Each meal has a cutoff. After it, the meal shows as closed and cannot be booked.",
+          "You can also set a cap on meals. When it is reached the meal shows as sold out. Customers never see your remaining count.",
+        ],
+      },
+      {
+        id: "section-4",
+        title: "4. Share the link",
+        content: [
+          "Your weekly menu has one public link. Share it on WhatsApp, Instagram or a signboard. Customers book without installing anything.",
+          "Payment is arranged between you and your customer after booking. MenuMinute does not take online payment for tiffin bookings.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Do bookings need the Ordering plan?",
+        answer:
+          "Yes. You can set up combos and your weekly menu for free, but taking bookings needs the Ordering plan on your outlet.",
+      },
+      {
+        question: "Can I try this before signing up?",
+        answer:
+          "Yes. Open the Tiffin door on the live demo to explore a sample kitchen. The demo uses made-up data and resets every 30 minutes.",
+      },
+    ],
+    dashboardLink: {
+      label: "Open Tiffin",
+      href: "/dashboard/tiffin",
+    },
+    relatedArticleSlugs: ["tiffin-cooking-list-and-delivery", "getting-started"],
+  },
+  {
+    id: "tiffin-cooking-list-and-delivery",
+    slug: "tiffin-cooking-list-and-delivery",
+    audience: "owner",
+    category: "Tiffin & Home Chefs",
+    title: "Use the Tiffin Cooking List and Delivery Route",
+    subtitle: "One page per meal: what to cook, what to pack and where to deliver.",
+    summary:
+      "Job cards turn your bookings into a cooking list. Pick a date and meal, then switch between Prep, Packing and Route. Print a view or share a read-only link with a helper or driver.",
+    readTimeMinutes: 4,
+    difficulty: "Beginner Friendly",
+    lastUpdated: "2026-12-04",
+    keywords: [
+      "tiffin",
+      "job card",
+      "cooking list",
+      "packing",
+      "delivery route",
+      "delivery areas",
+      "print",
+      "share link",
+    ],
+    heroImage: {
+      src: "/docs-media/tiffin-job-card-desktop-light.webp",
+      alt: "MenuMinute Tiffin job card with prep totals and packing list",
+      caption: "Prep, packing and route for one meal.",
+    },
+    quickSteps: [
+      "Open Tiffin, then Job cards.",
+      "Choose the date and lunch or dinner.",
+      "Check Prep for totals, Packing for each box and Route for deliveries.",
+      "Print the view or create a share link for a helper or driver.",
+      "Add or rename delivery areas under Areas.",
+    ],
+    sections: [
+      {
+        id: "section-1",
+        title: "1. Prep, Packing and Route",
+        content: [
+          "Prep shows the totals to cook. Packing lists what goes in each customer's box. Route lists delivery stops with address and phone, grouped by your delivery areas.",
+          "Rejected, cancelled and expired bookings are left out. Pending bookings are counted and flagged so you can decide before you cook.",
+        ],
+      },
+      {
+        id: "section-2",
+        title: "2. If you change a combo after people book",
+        content: [
+          "The page warns you when a combo was edited after a booking, because the prep totals use the combo as it is now. Each packing line still shows what the customer booked.",
+        ],
+      },
+      {
+        id: "section-3",
+        title: "3. Print or share",
+        content: [
+          "Use Print for a paper copy that hides the workspace around it. Or create a share link: a read-only link to one view that you can revoke at any time and that expires six hours after the meal ends.",
+          "Prep links show totals only. Packing links show first names and combo lines. Route links show stops with address and phone, so share those only with people you trust.",
+        ],
+      },
+      {
+        id: "section-4",
+        title: "4. Delivery areas",
+        content: [
+          "Add the neighbourhoods you deliver to under Areas. Delivery is offered to customers only while at least one area exists. Removing an area keeps old bookings' addresses and shows them under No area.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "How long are delivery addresses kept?",
+        answer:
+          "Delivery addresses, notes and phone numbers are cleared from bookings 90 days after the meal date. Totals and order history are kept.",
+      },
+      {
+        question: "Does MenuMinute track my riders?",
+        answer:
+          "No. The route is a list for your driver. MenuMinute does not provide live rider tracking or courier dispatch.",
+      },
+    ],
+    dashboardLink: {
+      label: "Open job cards",
+      href: "/dashboard/tiffin/job-cards",
+    },
+    relatedArticleSlugs: ["tiffin-weekly-menu-and-bookings", "live-orders-and-service"],
+  },
 ];
