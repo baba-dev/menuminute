@@ -23,6 +23,18 @@ const count = async (table: string, col = "outlet_id") =>
     (await q<{ n: string }>(`select count(*)::text n from ${table} where ${col}=$1`, [o]))[0]!.n
   );
 
+// Home Thali is offered Monday–Saturday at lunch. Pick a local date at least
+// three days ahead, safely outside the previous-evening cutoff even near UTC midnight.
+async function futureHomeThaliDate(): Promise<string> {
+  const rows = await q<{ d: string }>(
+    `select ((now() at time zone 'Asia/Kolkata')::date + offset_day)::text d
+       from generate_series(3, 4) as offsets(offset_day)
+      where extract(isodow from (now() at time zone 'Asia/Kolkata')::date + offset_day) <> 7
+      order by offset_day limit 1`
+  );
+  return rows[0]!.d;
+}
+
 beforeAll(async () => {
   const c = await owner.connect();
   try {
@@ -112,17 +124,14 @@ describe("public Tiffin demo outlet", () => {
       [org, o, slot.id]
     );
     // The vandalised price is 1 minor unit, so a visitor booking at that price goes through the real path.
-    // The farthest sample day is always before its cutoff, whatever time of day the test runs.
-    const sample = [...baseline.bookings].sort((x, y) => y.dayOffset - x.dayOffset)[0]!;
-    const date = (
-      await q<{ d: string }>("select (current_date + $1::int)::text d", [sample.dayOffset])
-    )[0]!.d;
+    // Book the exact combo we repriced, not whichever seeded booking is farthest away.
+    const date = await futureHomeThaliDate();
     const visitor = await bookTiffin(DEMO_TIFFIN_IDS.publicId, {
       clientSubmissionKey: crypto.randomUUID(),
       localDate: date,
-      slotKind: sample.slot,
+      slotKind: "lunch",
       fulfillmentMode: "pickup",
-      lines: [{ comboId: sample.comboId, quantity: 1 }],
+      lines: [{ comboId: baseline.combos[0].id, quantity: 1 }],
       quotedTotalMinor: "1",
       customer: { name: "Visitor", phone: "+919800000999" },
     });
@@ -174,20 +183,15 @@ describe("public Tiffin demo outlet", () => {
   it("books through the real public path and the next reset removes the booking", async () => {
     await resetDemoTiffinOutlet(worker);
     const baseline = buildDemoTiffinBaseline();
-    const target = [...baseline.bookings]
-      .filter((b) => b.mode === "pickup")
-      .sort((x, y) => y.dayOffset - x.dayOffset)[0]!;
-    const day = (
-      await q<{ d: string }>("select (current_date + $1::int)::text d", [target.dayOffset])
-    )[0]!.d;
+    const day = await futureHomeThaliDate();
     const before = await count("tiffin_bookings");
-    const combo = baseline.combos.find((c) => c.id === target.comboId)!;
+    const combo = baseline.combos[0];
     const result = await bookTiffin(DEMO_TIFFIN_IDS.publicId, {
       clientSubmissionKey: crypto.randomUUID(),
       localDate: day,
-      slotKind: target.slot,
+      slotKind: "lunch",
       fulfillmentMode: "pickup",
-      lines: [{ comboId: target.comboId, quantity: 1 }],
+      lines: [{ comboId: combo.id, quantity: 1 }],
       quotedTotalMinor: String(combo.priceMinor),
       customer: { name: "Demo Visitor", phone: "+919800000998" },
     });
