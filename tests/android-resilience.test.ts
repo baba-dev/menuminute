@@ -16,6 +16,17 @@ describe("native resource limits", () => {
     expect(activity).toContain('case "diagnostics.stage"');
   });
 
+  it("routes transient main-frame startup HTTP failures through the bounded safe GET retry", () => {
+    const activity = read("MainActivity");
+    expect(activity).toContain("status >= 500 && !retryStartupHttp(request, status)");
+    expect(activity).toContain("status != 500 && status != 502 && status != 503 && status != 504");
+    expect(activity).toContain("status < 520 || status > 524");
+    expect(activity).toContain("startupAbandoned || !firstPage || !request.isForMainFrame()");
+    expect(activity).toContain('!"GET".equals(request.getMethod()) || !trusted(request.getUrl())');
+    expect(activity).toContain("startupRetries >= 2");
+    expect(activity).toContain("Error code: HTTP ");
+  });
+
   it("keeps uncertain POS submission recovery read-only and freezes other checkout controls", () => {
     const service = readFileSync("src/modules/pos/service.ts", "utf8");
     const ui = readFileSync("src/app/(dashboard)/dashboard/pos/the-till.tsx", "utf8");
