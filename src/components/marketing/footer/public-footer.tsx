@@ -16,6 +16,7 @@ const groups = [
     links: [
       { label: "All features", href: "/features" },
       { label: "Industry solutions", href: "/solutions" },
+      { label: "Tiffin & home chefs", href: "/tiffin" },
       { label: "Start for free", href: "/register" },
     ],
   },

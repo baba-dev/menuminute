@@ -34,6 +34,9 @@ describe("crawl policy", () => {
       expect(rule!.allow).toContain("/");
       expect(rule!.disallow).toContain("/api/");
       expect(rule!.disallow).toContain("/dashboard/");
+      // Tiffin bearer-token pages (job-card share links, subscriber pages) are never crawled.
+      expect(rule!.disallow).toContain("/j/");
+      expect(rule!.disallow).toContain("/s/");
     }
   });
 
@@ -48,6 +51,7 @@ describe("crawl policy", () => {
     }
     expect(urls).toContain("https://food.bababuilds.com/free-qr-menu");
     expect(urls).toContain("https://food.bababuilds.com/pricing");
+    expect(urls).toContain("https://food.bababuilds.com/tiffin");
     // Every published store menu is listed; the demo menu follows its kill switch (off in tests).
     expect(urls).toContain("https://food.bababuilds.com/m/menu-a");
     expect(urls).not.toContain("https://food.bababuilds.com/m/demo-menu");
