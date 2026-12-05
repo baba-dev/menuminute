@@ -174,3 +174,11 @@ export const foodPublicationSchedules = pgTable("food_publication_schedules", {
   createdAt: clock(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 });
+
+export const foodMenuPreferences = pgTable("food_menu_preferences", {
+  outletId: text("outlet_id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  version: integer("version").notNull().default(1),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+});
