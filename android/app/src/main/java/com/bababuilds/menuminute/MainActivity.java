@@ -57,6 +57,8 @@ public final class MainActivity extends Activity {
     private boolean localLoginCleared;
     private java.util.function.BiConsumer<Object,String> authReply;
     private boolean failed, firstPage = true;
+    private final ErrorDiagnostics diagnostics = new ErrorDiagnostics();
+    private boolean detailsVisible;
     private static final String WEBVIEW_LOG = "MenuMinuteWebView";
     private final android.os.Handler startupHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable startupRetry;
@@ -149,6 +151,7 @@ public final class MainActivity extends Activity {
         firstPage = true;
         failed = false;
         errorMessage = "MenuMinute couldn't connect.\nCheck your connection and try again.";
+        diagnostics.clear();
         final WebView launching = web;
         startupStartedAt = android.os.SystemClock.elapsedRealtime();
         startupDeadline = () -> {
@@ -157,6 +160,7 @@ public final class MainActivity extends Activity {
             startupAbandoned = true;
             launching.stopLoading();
             android.util.Log.w(WEBVIEW_LOG, "Initial launch deadline exceeded");
+            diagnostics.recordOther("Launch timed out after " + (STARTUP_TIMEOUT_MS / 1000) + "s with no finished page", "startup");
             showError();
         };
         startupHandler.postDelayed(startupDeadline, STARTUP_TIMEOUT_MS);
@@ -251,6 +255,7 @@ public final class MainActivity extends Activity {
         updateBackCallback();
         long delay = 3000L * ++startupRetries;
         android.util.Log.w(WEBVIEW_LOG, "Retrying initial launch; attempt=" + startupRetries + " delayMs=" + delay);
+        diagnostics.recordEvent("Launch retry " + startupRetries + " scheduled in " + delay + "ms");
         startupRetry = () -> {
             startupRetry = null;
             if (web == null || !firstPage || isFinishing() || isDestroyed()) return;
@@ -283,8 +288,91 @@ public final class MainActivity extends Activity {
         retry.setOnClickListener(v -> { startupRetries = 0; launchInitialPage(); });
         content.addView(message);
         content.addView(retry);
+        addErrorDetails(content);
         overlay.addView(content, new FrameLayout.LayoutParams(-1, -1));
         overlay.setVisibility(View.VISIBLE);
+    }
+
+    // User-initiated technical details. Nothing is uploaded: the text leaves the device only through
+    // Copy or Share, and ErrorDiagnostics already strips queries, long identifiers and cookies.
+    private void addErrorDetails(LinearLayout content) {
+        final int minHeight = (int) (48 * getResources().getDisplayMetrics().density);
+        final int textColor = darkTheme ? Color.WHITE : Color.BLACK;
+        final String report = buildErrorReport();
+        TextView details = new TextView(this);
+        details.setText(report);
+        details.setTextIsSelectable(true);
+        details.setTypeface(android.graphics.Typeface.MONOSPACE);
+        details.setTextSize(11);
+        details.setTextColor(textColor);
+        details.setPadding(16, 16, 16, 16);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(details);
+        scroll.setVisibility(detailsVisible ? View.VISIBLE : View.GONE);
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+        actions.setVisibility(detailsVisible ? View.VISIBLE : View.GONE);
+        Button copy = new Button(this);
+        copy.setText("Copy details");
+        copy.setMinHeight(minHeight);
+        copy.setOnClickListener(v -> {
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (clipboard == null) { Toast.makeText(this, "Clipboard unavailable", Toast.LENGTH_SHORT).show(); return; }
+            clipboard.setPrimaryClip(ClipData.newPlainText("MenuMinute connection report", buildErrorReport()));
+            Toast.makeText(this, "Details copied", Toast.LENGTH_SHORT).show();
+        });
+        Button share = new Button(this);
+        share.setText("Share details");
+        share.setMinHeight(minHeight);
+        share.setOnClickListener(v -> {
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "MenuMinute connection report")
+                    .putExtra(Intent.EXTRA_TEXT, buildErrorReport());
+                startActivity(Intent.createChooser(send, "Share details"));
+            } catch (Exception ignored) { Toast.makeText(this, "No app available", Toast.LENGTH_SHORT).show(); }
+        });
+        actions.addView(copy);
+        actions.addView(share);
+        Button toggle = new Button(this);
+        toggle.setText(detailsVisible ? "Hide technical details" : "Show technical details");
+        toggle.setMinHeight(minHeight);
+        toggle.setOnClickListener(v -> {
+            detailsVisible = !detailsVisible;
+            scroll.setVisibility(detailsVisible ? View.VISIBLE : View.GONE);
+            actions.setVisibility(detailsVisible ? View.VISIBLE : View.GONE);
+            toggle.setText(detailsVisible ? "Hide technical details" : "Show technical details");
+            if (detailsVisible) details.setText(buildErrorReport());
+        });
+        content.addView(toggle);
+        content.addView(scroll, new LinearLayout.LayoutParams(-1,
+            (int) (getResources().getDisplayMetrics().heightPixels * 0.35f)));
+        content.addView(actions);
+    }
+
+    private String buildErrorReport() {
+        StringBuilder env = new StringBuilder();
+        try {
+            android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            env.append("App: ").append(info.versionName).append(" (")
+                .append(androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info)).append(")\n");
+        } catch (Exception ignored) { env.append("App: unknown\n"); }
+        env.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT)
+            .append("); device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
+        PackageInfoHolder.append(env, this);
+        env.append("Since launch: ").append(startupStartedAt == 0 ? "n/a"
+            : (android.os.SystemClock.elapsedRealtime() - startupStartedAt) + "ms").append("; launch retries: ").append(startupRetries);
+        return diagnostics.report(env.toString());
+    }
+
+    private static final class PackageInfoHolder {
+        static void append(StringBuilder env, Activity activity) {
+            try {
+                android.content.pm.PackageInfo wv = WebViewCompat.getCurrentWebViewPackage(activity);
+                if (wv != null) env.append("WebView: ").append(wv.packageName).append(' ').append(wv.versionName).append('\n');
+            } catch (Exception ignored) { }
+        }
     }
 
     private boolean debugBuild() {
@@ -529,9 +617,16 @@ public final class MainActivity extends Activity {
                 updateBackCallback();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (view != web || resetting || startupAbandoned || !request.isForMainFrame()) return;
+                if (view != web || resetting || startupAbandoned) return;
+                if (!request.isForMainFrame()) {
+                    diagnostics.recordEvent("Resource failed " + error.getErrorCode() + " " + error.getDescription()
+                        + " " + request.getMethod() + " " + ErrorDiagnostics.redactUrl(request.getUrl().toString()));
+                    return;
+                }
                 int code = error.getErrorCode();
                 android.util.Log.w(WEBVIEW_LOG, "Main-frame network failure; code=" + code + " startup=" + firstPage);
+                diagnostics.recordNetworkFailure(request.getMethod(), request.getUrl().toString(), code,
+                    String.valueOf(error.getDescription()), firstPage ? "startup" : "in-app navigation");
                 if (!retryStartup(request, code)) {
                     errorMessage = code == WebViewClient.ERROR_TIMEOUT
                         ? "The connection timed out. Check your network and try again."
@@ -540,10 +635,17 @@ public final class MainActivity extends Activity {
                 }
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (view != web || resetting || startupAbandoned || !request.isForMainFrame()) return;
+                if (view != web || resetting || startupAbandoned) return;
                 int status = response.getStatusCode();
                 if (status < 400) return;
+                if (!request.isForMainFrame()) {
+                    diagnostics.recordEvent("Resource HTTP " + status + " " + request.getMethod() + " "
+                        + ErrorDiagnostics.redactUrl(request.getUrl().toString()));
+                    return;
+                }
                 android.util.Log.w(WEBVIEW_LOG, "Main-frame HTTP failure; status=" + status + " startup=" + firstPage);
+                diagnostics.recordHttpFailure(request.getMethod(), request.getUrl().toString(), status,
+                    response.getReasonPhrase(), response.getResponseHeaders(), firstPage ? "startup" : "in-app navigation");
                 if (status >= 500 && !retryStartupHttp(request, status)) {
                     errorMessage = "MenuMinute is temporarily unavailable. Try again when service is restored."
                         + "\nError code: HTTP " + status;
@@ -554,6 +656,8 @@ public final class MainActivity extends Activity {
                 handler.cancel();
                 if (view != web || resetting) return;
                 android.util.Log.w(WEBVIEW_LOG, "TLS validation failed; primaryError=" + error.getPrimaryError());
+                diagnostics.recordOther("TLS validation failed (primaryError=" + error.getPrimaryError() + ") for "
+                    + ErrorDiagnostics.redactUrl(error.getUrl()), firstPage ? "startup" : "in-app navigation");
                 if (web.getUrl() == null || error.getUrl().equals(web.getUrl()) || firstPage) {
                     errorMessage = "Secure connection failed. Check your device date and network; never bypass certificate warnings.";
                     showError();
@@ -562,6 +666,7 @@ public final class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view != web || resetting) return true;
                 // A crashed renderer cannot be reused. Do not replay a financial form.
+                diagnostics.recordEvent("WebView renderer process ended (crash=" + detail.didCrash() + ")");
                 finishAuth(null,"Sign-in interrupted");
                 cancelDocumentRequests();
                 documentGeneration++;
@@ -574,6 +679,12 @@ public final class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage message) {
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
+                    diagnostics.recordEvent("Page script error: " + message.message() + " ("
+                        + ErrorDiagnostics.redactUrl(message.sourceId()) + ":" + message.lineNumber() + ")");
+                return false;
+            }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (!trusted(Uri.parse(view.getUrl() == null ? "" : view.getUrl()))) { callback.onReceiveValue(null); return true; }
                 if (chooser != null) chooser.onReceiveValue(null);
