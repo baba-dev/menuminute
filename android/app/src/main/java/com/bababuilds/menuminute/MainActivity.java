@@ -618,6 +618,11 @@ public final class MainActivity extends Activity {
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (view != web || resetting || startupAbandoned) return;
+                if (ErrorDiagnostics.isSpeculativePrefetch(request.getRequestHeaders(), null)) {
+                    diagnostics.recordEvent("Ignored failed speculative prefetch " + error.getErrorCode() + " "
+                        + ErrorDiagnostics.redactUrl(request.getUrl().toString()));
+                    return;
+                }
                 if (!request.isForMainFrame()) {
                     diagnostics.recordEvent("Resource failed " + error.getErrorCode() + " " + error.getDescription()
                         + " " + request.getMethod() + " " + ErrorDiagnostics.redactUrl(request.getUrl().toString()));
@@ -638,6 +643,14 @@ public final class MainActivity extends Activity {
                 if (view != web || resetting || startupAbandoned) return;
                 int status = response.getStatusCode();
                 if (status < 400) return;
+                // Cloudflare Speed Brain asks the browser to prefetch every same-origin link and refuses
+                // non-eligible pages with a 503. Chrome ignores that; WebView reports it as a main-frame
+                // error, which previously blocked the whole app on every link tap. It is not a page load.
+                if (ErrorDiagnostics.isSpeculativePrefetch(request.getRequestHeaders(), response.getResponseHeaders())) {
+                    diagnostics.recordEvent("Ignored refused speculative prefetch HTTP " + status + " "
+                        + ErrorDiagnostics.redactUrl(request.getUrl().toString()));
+                    return;
+                }
                 if (!request.isForMainFrame()) {
                     diagnostics.recordEvent("Resource HTTP " + status + " " + request.getMethod() + " "
                         + ErrorDiagnostics.redactUrl(request.getUrl().toString()));

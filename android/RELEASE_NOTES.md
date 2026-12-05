@@ -12,6 +12,7 @@
 - B7 adds bounded single-flight reads and one-attempt mutation timeouts, private anonymous native startup timing markers, and an isolated eight-hour telemetry sampler with non-certifying summary.
 - B8 adds release-source, merged APK permission and privacy checks, signed-artifact provenance requirements, protected exact-run internal-draft approval and a private operator QA evidence manifest.
 - The native error screen now offers **Show technical details**: failing request (path only), HTTP status/reason, an allow-list of response headers including `cf-ray`, whether the response carried the app's own security headers (distinguishes an edge-generated 5xx from an app error), recent sub-resource failures and page script errors, plus app/Android/WebView versions. Nothing is uploaded or persisted; text leaves the device only through Copy or Share, with queries, long identifiers and cookies stripped.
+- Fixes the full-screen "HTTP 503" shown on every in-app link tap. Cloudflare Speed Brain makes the browser prefetch same-origin links and refuses non-eligible (dynamic) pages with an empty `503` and `cf-speculation-refused`; Chrome/TWA ignored that, but WebView reported it as a main-frame error. The wrapper now ignores speculative prefetch failures (response `cf-speculation-refused` or request `Sec-Purpose`/`Purpose: prefetch`) and records them only in the technical-details log. A real 5xx on a page the user opened still shows the error screen.
 
 ## Not implied by a successful build
 

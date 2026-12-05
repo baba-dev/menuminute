@@ -24,7 +24,7 @@ final class ErrorDiagnostics {
     private static final String[] HEADER_ALLOW_LIST = {
         "server", "cf-ray", "cf-cache-status", "date", "content-type", "content-length",
         "retry-after", "age", "via", "x-request-id", "x-powered-by", "cache-control",
-        "x-nextjs-cache", "x-vercel-id"
+        "x-nextjs-cache", "x-vercel-id", "cf-speculation-refused", "x-frame-options"
     };
 
     private final ArrayDeque<String> events = new ArrayDeque<>();
@@ -58,8 +58,9 @@ final class ErrorDiagnostics {
                 if (e.getKey() != null && e.getValue() != null) lower.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue());
             for (String name : HEADER_ALLOW_LIST)
                 if (lower.containsKey(name)) headers.put(name, clip(lower.get(name), 120));
-            // MenuMinute's own responses always carry these; an edge-generated error page does not.
-            appHeadersPresent = lower.containsKey("x-frame-options") || lower.containsKey("content-security-policy");
+            // MenuMinute's own pages always send a Content-Security-Policy. Cloudflare's generated error
+            // responses do not (they do add X-Frame-Options, so that header proves nothing).
+            appHeadersPresent = lower.containsKey("content-security-policy");
         }
     }
 
@@ -101,17 +102,39 @@ final class ErrorDiagnostics {
                 sb.append("  ").append(e.getKey()).append(": ").append(redactText(e.getValue())).append('\n');
         }
         if (appHeadersPresent != null) {
-            sb.append("MenuMinute security headers on response: ").append(appHeadersPresent ? "yes" : "NO").append('\n');
-            if (!appHeadersPresent && headers.containsKey("server") && headers.get("server").toLowerCase(Locale.ROOT).contains("cloudflare"))
+            sb.append("MenuMinute CSP header on response: ").append(appHeadersPresent ? "yes" : "NO").append('\n');
+            if (headers.containsKey("cf-speculation-refused"))
+                sb.append("Hint: Cloudflare refused a speculative prefetch (Speed Brain); this is not a page failure.\n");
+            else if (!appHeadersPresent && headers.containsKey("server") && headers.get("server").toLowerCase(Locale.ROOT).contains("cloudflare"))
                 sb.append("Hint: Cloudflare answered without the app's own headers, so the error was produced at the edge, not by the app.\n");
             else if (appHeadersPresent)
-                sb.append("Hint: the app's own headers are present, so the response came from the application.\n");
+                sb.append("Hint: the app's own CSP header is present, so the response came from the application.\n");
         }
         if (!events.isEmpty()) {
             sb.append("Recent events (oldest first):\n");
             for (String line : events) sb.append("  ").append(line).append('\n');
         }
         return sb.toString();
+    }
+
+    /**
+     * True for a browser speculative prefetch (Speculation Rules, e.g. Cloudflare Speed Brain), which is
+     * not a page the user asked for. Cloudflare answers non-eligible prefetches with an empty 503 and
+     * "cf-speculation-refused"; Chrome ignores that silently, so a native wrapper must not show an
+     * error screen for it. Header names are matched case-insensitively; either map may be null.
+     */
+    static boolean isSpeculativePrefetch(Map<String, String> requestHeaders, Map<String, String> responseHeaders) {
+        if (responseHeaders != null)
+            for (String name : responseHeaders.keySet())
+                if (name != null && name.equalsIgnoreCase("cf-speculation-refused")) return true;
+        if (requestHeaders != null)
+            for (Map.Entry<String, String> e : requestHeaders.entrySet()) {
+                String name = e.getKey();
+                if (name == null || e.getValue() == null) continue;
+                if ((name.equalsIgnoreCase("sec-purpose") || name.equalsIgnoreCase("purpose"))
+                    && e.getValue().toLowerCase(Locale.ROOT).contains("prefetch")) return true;
+            }
+        return false;
     }
 
     /** scheme://host/path only: drops userinfo, query and fragment; masks long identifier segments. */

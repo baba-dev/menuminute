@@ -53,15 +53,45 @@ public class ErrorDiagnosticsTest {
         edge.recordHttpFailure("GET", "https://food.bababuilds.com/", 504, "Gateway Time-out",
             headers("server", "cloudflare", "cf-ray", "1-SIN"), "startup");
         String e = edge.report("");
-        assertTrue(e, e.contains("security headers on response: NO"));
+        assertTrue(e, e.contains("CSP header on response: NO"));
         assertTrue(e, e.contains("produced at the edge"));
 
         ErrorDiagnostics app = new ErrorDiagnostics();
         app.recordHttpFailure("GET", "https://food.bababuilds.com/", 500, "Internal Server Error",
-            headers("server", "cloudflare", "x-frame-options", "DENY"), "startup");
+            headers("server", "cloudflare", "content-security-policy", "default-src 'self'"), "startup");
         String a = app.report("");
-        assertTrue(a, a.contains("security headers on response: yes"));
+        assertTrue(a, a.contains("CSP header on response: yes"));
         assertTrue(a, a.contains("came from the application"));
+    }
+
+    @Test public void cloudflareErrorPagesCarryFrameOptionsSoOnlyCspProvesTheApp() {
+        ErrorDiagnostics d = new ErrorDiagnostics();
+        d.recordHttpFailure("GET", "https://food.bababuilds.com/", 503, "",
+            headers("server", "cloudflare", "x-frame-options", "SAMEORIGIN"), "startup");
+        String r = d.report("");
+        assertTrue(r, r.contains("CSP header on response: NO"));
+        assertTrue(r, r.contains("produced at the edge"));
+    }
+
+    @Test public void speculativePrefetchIsRecognisedFromEitherSide() {
+        assertTrue(ErrorDiagnostics.isSpeculativePrefetch(null, headers("CF-Speculation-Refused", "prefetch refused: not eligible")));
+        assertTrue(ErrorDiagnostics.isSpeculativePrefetch(headers("Sec-Purpose", "prefetch"), null));
+        assertTrue(ErrorDiagnostics.isSpeculativePrefetch(headers("sec-purpose", "prefetch;anonymous-client-ip"), headers()));
+        assertTrue(ErrorDiagnostics.isSpeculativePrefetch(headers("Purpose", "Prefetch"), null));
+    }
+
+    @Test public void ordinaryRequestsAreNeverTreatedAsPrefetch() {
+        assertFalse(ErrorDiagnostics.isSpeculativePrefetch(null, null));
+        assertFalse(ErrorDiagnostics.isSpeculativePrefetch(headers("Accept", "text/html", "Sec-Fetch-Dest", "document"),
+            headers("server", "cloudflare", "retry-after", "30")));
+        assertFalse(ErrorDiagnostics.isSpeculativePrefetch(headers("Sec-Purpose", "prerender"), null));
+    }
+
+    @Test public void refusedPrefetchHintIsShown() {
+        ErrorDiagnostics d = new ErrorDiagnostics();
+        d.recordHttpFailure("GET", "https://food.bababuilds.com/dashboard/orders", 503, "",
+            headers("server", "cloudflare", "cf-speculation-refused", "prefetch refused: not eligible"), "in-app navigation");
+        assertTrue(d.report(""), d.report("").contains("refused a speculative prefetch"));
     }
 
     @Test public void eventLogIsBoundedAndRedacted() {
