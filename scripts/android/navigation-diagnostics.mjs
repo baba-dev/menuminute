@@ -8,7 +8,8 @@ const out = "android-navigation-diagnostics";
 mkdirSync(out, { recursive: true });
 const pkg = "com.bababuilds.menuminute";
 const origin = "https://food.bababuilds.com";
-const adb = (...args) => execFileSync("adb", args, { timeout: 25000, encoding: "utf8" }).trim();
+const adb = (...args) =>
+  execFileSync("adb", args, { timeout: 25000, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).trim();
 const records = [],
   steps = [];
 let phase = "live-cold",
@@ -173,7 +174,10 @@ async function snapshot(name) {
   writeFileSync(`${out}/${name}.xml`, ui);
   writeFileSync(
     `${out}/${name}.png`,
-    execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 25000 })
+    execFileSync("adb", ["exec-out", "screencap", "-p"], {
+      timeout: 25000,
+      maxBuffer: 16 * 1024 * 1024,
+    })
   );
   const step = { name, phase, nativeError, ...page };
   steps.push(step);
