@@ -12,6 +12,7 @@ import {
   posAcceptCustomerOrder,
   posOrderRegister,
   posRepeatSelection,
+  posRecoverSubmission,
 } from "@/modules/pos/service";
 
 type Params = { params: Promise<{ organizationId: string; outletId: string }> };
@@ -68,15 +69,18 @@ async function observed_POST(req: Request, { params }: Params) {
       .discriminatedUnion("action", [
         z.object({ action: z.literal("submit"), input: z.unknown() }).strict(),
         z.object({ action: z.literal("attach"), input: z.unknown() }).strict(),
+        z.object({ action: z.literal("recover"), input: z.unknown() }).strict(),
         z.object({ action: z.literal("accept_customer"), input: z.unknown() }).strict(),
       ])
       .parse(await boundedJson(req));
     const result =
-      body.action === "submit"
-        ? await posSubmit(actor, organizationId, outletId, body.input)
-        : body.action === "accept_customer"
-          ? await posAcceptCustomerOrder(actor, organizationId, outletId, body.input)
-          : await posAttachOrder(actor, organizationId, outletId, body.input);
+      body.action === "recover"
+        ? await posRecoverSubmission(actor, organizationId, outletId, body.input)
+        : body.action === "submit"
+          ? await posSubmit(actor, organizationId, outletId, body.input)
+          : body.action === "accept_customer"
+            ? await posAcceptCustomerOrder(actor, organizationId, outletId, body.input)
+            : await posAttachOrder(actor, organizationId, outletId, body.input);
     return NextResponse.json(result, { headers: { "cache-control": "private, no-store" } });
   } catch (error) {
     return errorResponse(error, req);

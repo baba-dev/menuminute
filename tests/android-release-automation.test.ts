@@ -16,6 +16,9 @@ describe("separate guarded Android release automation", () => {
     expect(signing).toContain("python3 scripts/android/release-plan.py");
     expect(signing).toContain("if: needs.preflight.outputs.should_sign == 'true'");
     expect(signing).toContain("environment: android-play-internal");
+    expect(signing).toContain("Require both Android emulator lanes on this exact main SHA");
+    expect(signing).toContain("android-launch-smoke.yml/runs?head_sha=$RELEASE_SHA");
+    expect(signing).toContain("needs.preflight.result == 'success'");
     expect(signing).not.toContain("android-play-publish");
   });
 
@@ -28,6 +31,9 @@ describe("separate guarded Android release automation", () => {
     );
     expect(signing).toContain("android-release.json");
     expect(signing).toContain("retention-days: 30");
+    expect(signing).toContain(":app:bundleRelease :app:assembleRelease");
+    expect(signing).toContain("APK certificate mismatch");
+    expect(signing).toContain("app-release.apk.sha256");
     expect(gradle).toContain('System.getenv("MM_ANDROID_VERSION_CODE")');
     expect(gradle).toContain('System.getenv("MM_ANDROID_VERSION_NAME")');
     expect(gradle).toContain("2_100_000_000");

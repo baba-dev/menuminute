@@ -57,6 +57,18 @@ describe("Android launch destination classifier", () => {
     expect(classify(dump({ text: "ERR_CONNECTION_REFUSED" }))).toMatch(/^bad:/);
   });
 
+  it("rejects native server and connection errors even with stale login text", () => {
+    for (const message of [
+      "MenuMinute is temporarily unavailable. Try again when service is restored.",
+      "Error code: HTTP 503",
+      "The page could not load. Check your connection and try again.",
+      "The connection timed out. Check your network and try again.",
+      "Secure connection failed.",
+    ]) {
+      expect(classify(dump({ text: message }, { text: "WELCOME BACK" }))).toMatch(/^bad:/);
+    }
+  });
+
   it("taps through Chrome first-run prompts and otherwise stays undecided", () => {
     expect(classify(dump({ text: "Accept & continue", bounds: "[100,200][300,400]" }))).toBe(
       "tap 200 300"

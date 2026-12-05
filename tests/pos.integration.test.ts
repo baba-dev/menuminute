@@ -6,6 +6,7 @@ import {
   posContext,
   posSubmit,
   posAttachOrder,
+  posRecoverSubmission,
   posWorkspace,
   posRecentPage,
   posReceipt,
@@ -247,6 +248,46 @@ describe("POS A/B/C restricted PostgreSQL end-to-end integration", () => {
     );
     expect(count.rows[0]?.n).toBe(1);
   });
+  it("recovers an ambiguous sale with a read-only command lookup and strict outlet isolation", async () => {
+    const f = await ready();
+    const original = input(f.menuId);
+    const missing = await posRecoverSubmission(
+      f.actor,
+      f.outlet.organizationId,
+      f.outlet.id,
+      original
+    );
+    expect(missing).toEqual({ state: "unconfirmed" });
+
+    const recorded = await posSubmit(f.actor, f.outlet.organizationId, f.outlet.id, original);
+    const recovery = await posRecoverSubmission(
+      f.actor,
+      f.outlet.organizationId,
+      f.outlet.id,
+      original
+    );
+    expect(recovery.state).toBe("confirmed");
+    if (recovery.state !== "confirmed") throw new Error("Recorded sale missing");
+    expect(recovery.sale.saleId).toBe(recorded.saleId);
+
+    // A modified request cannot claim a different sale under the same key.
+    await expect(
+      posRecoverSubmission(f.actor, f.outlet.organizationId, f.outlet.id, {
+        ...original,
+        notes: "not the original command",
+      })
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    const other = await fixture();
+    await expect(
+      posRecoverSubmission(f.actor, other.outlet.organizationId, other.outlet.id, original)
+    ).rejects.toMatchObject({ statusCode: 403 });
+    const count = await admin(async (_db, pool) =>
+      pool.query("select count(*)::int as n from pos_sales where id=$1", [recorded.saleId])
+    );
+    expect(count.rows[0]?.n).toBe(1);
+  });
+
   it("attaches an existing accepted QR order exactly once without creating another kitchen ticket", async () => {
     const f = await ready();
     await admin(async (_db, pool) =>

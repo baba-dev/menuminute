@@ -273,21 +273,14 @@ export function buildBillingPageView(input: {
     };
   }
 
-  const subscribedViaPlay = livePlay !== undefined;
-  const liveStates = (product: string) =>
-    playSubs.some(
-      (p) =>
-        p.product === product &&
-        PLAY_LIVE_STATES.includes(p.state) &&
-        (!p.currentPeriodEnd ||
-          new Date(p.currentPeriodEnd).getTime() > (input.now ?? new Date()).getTime())
-    );
-  const playKitchenLive = liveStates("kitchen_pro");
-  const playOrderingLive = liveStates("ordering");
-  // A live Play subscription closes web checkout entirely. Inside the Play app, a live Ordering
-  // subscription still allows the Kitchen Pro upgrade; a live Kitchen Pro subscription blocks everything.
-  const blockedByPlay = (offerKey: string) =>
-    subscribedViaPlay && (!playClient || playKitchenLive || offerKey !== "kitchen_pro");
+  const unresolvedPlay = playSubs.some((p) =>
+    ["registered", "pending", "conflict", "on_hold", "paused", "checkout_unresolved"].includes(
+      p.state
+    )
+  );
+  const subscribedViaPlay = livePlay !== undefined || unresolvedPlay;
+  // Do not sell a second full-price subscription while Play is already billing.
+  const blockedByPlay = subscribedViaPlay;
   const playKitchenEnabled = billing?.playKitchenEnabled === true;
   const ordersOnSubscription = subs.some(
     (s) =>
@@ -307,13 +300,13 @@ export function buildBillingPageView(input: {
       else if (offer.key === "dedicated")
         action = { kind: "contact", label: "Talk to us about Dedicated", href: "/contact" };
       else if (!canManage) note = "Only the organization owner can change the plan.";
-      else if (blockedByPlay(offer.key))
-        note = playClient
-          ? "You are subscribed through Google Play. Manage it in Google Play subscriptions."
-          : "This organization is subscribed through Google Play. Manage it in the Google Play app.";
-      else if (!checkoutEnabled) note = "Paid upgrades are opening soon.";
       else if (playClient && offer.key === "kitchen_pro" && !playKitchenEnabled)
         note = "Kitchen Pro is not available in the Android app yet.";
+      else if (blockedByPlay)
+        note = playClient
+          ? "Resolve or end your existing Google Play subscription before changing plans. This avoids overlapping charges."
+          : "This organization is subscribed through Google Play. Manage it in the Google Play app.";
+      else if (!checkoutEnabled) note = "Paid upgrades are opening soon.";
       else if (playClient)
         action = {
           kind: "play-checkout",
@@ -334,7 +327,7 @@ export function buildBillingPageView(input: {
       if (input.billingUnavailable)
         note = "Billing details are temporarily unavailable. Please try again shortly.";
       else if (!canManage) note = "Only the organization owner can subscribe.";
-      else if (blockedByPlay("ordering"))
+      else if (blockedByPlay)
         note =
           "This organization is subscribed through Google Play. Manage it in the Google Play app.";
       else if (!checkoutEnabled) note = "Paid plans are opening soon.";
@@ -344,9 +337,7 @@ export function buildBillingPageView(input: {
     }
     // Kitchen Pro includes ordering, so buying it ends an Ordering subscription's renewals. Say so first.
     const switchNote =
-      offer.key === "kitchen_pro" &&
-      ((action?.kind === "checkout" && ordersOnSubscription) ||
-        (action?.kind === "play-checkout" && playOrderingLive))
+      offer.key === "kitchen_pro" && action?.kind === "checkout" && ordersOnSubscription
         ? "Kitchen Pro includes Ordering. Your Ordering subscription stops renewing once Kitchen Pro starts, and the days you have already paid for stay active."
         : null;
     return { ...offer, state, action, note, switchNote };
@@ -368,14 +359,23 @@ export function buildBillingPageView(input: {
     id: `play-${i}`,
     provider: "play",
     product: p.product === "kitchen_pro" ? "Kitchen Pro" : "Online ordering",
-    status: titleCase(
-      p.state === "grace" ? "payment issue" : p.state.replace("canceled", "active")
-    ),
+    status:
+      p.state === "checkout_unresolved"
+        ? "Checkout needs verification"
+        : p.state === "conflict"
+          ? "Needs support"
+          : p.state === "pending" || p.state === "registered"
+            ? "Payment pending"
+            : titleCase(
+                p.state === "grace" ? "payment issue" : p.state.replace("canceled", "active")
+              ),
     periodEnd: p.currentPeriodEnd ? formatDate(p.currentPeriodEnd) : null,
     cancelScheduled: PLAY_LIVE_STATES.includes(p.state) && !p.autoRenewing,
     canCancel: false,
     manageUrl:
-      canManage && PLAY_LIVE_STATES.includes(p.state) ? GOOGLE_PLAY_SUBSCRIPTIONS_URL : null,
+      canManage && [...PLAY_LIVE_STATES, "pending", "conflict"].includes(p.state)
+        ? GOOGLE_PLAY_SUBSCRIPTIONS_URL
+        : null,
   }));
   const subscriptions: SubscriptionRow[] = [...playRows, ...razorpayRows];
   const history: HistoryRow[] = [...grants]

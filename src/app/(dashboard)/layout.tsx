@@ -22,11 +22,13 @@ import {
   dashboardPublicProjection,
   dashboardQrRows,
 } from "@/modules/menu-product/dashboard-data";
+import { tiffinNavEnabled } from "@/modules/tiffin/dashboard-access";
 import { preferredMenuQr } from "@/modules/menu-product/dashboard-summary";
 import { auth } from "@/lib/auth";
 import { DemoBanner } from "@/components/demo/demo-banner";
 import { isDemoActor } from "@/modules/demo/guard";
 import { SessionContinuity } from "@/components/auth/session-continuity";
+import { AndroidPushSync } from "@/components/pwa/android-push-sync";
 import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
 import {
   getDefaultOrActiveRestaurant,
@@ -88,7 +90,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       outletManage = extraResult.value.outletManage;
     }
     if (navigationResult.status === "fulfilled") {
-      capabilities = navigationResult.value;
+      capabilities = tiffinNavEnabled(restaurant.outletType)
+        ? { ...navigationResult.value, tiffin: true }
+        : navigationResult.value;
     } else {
       reportOptionalShellFailure("navigation", navigationResult.reason);
     }
@@ -122,6 +126,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <WorkspaceSkipLink />
         <RouteFocus />
         <SessionContinuity />
+        <AndroidPushSync />
         <aside className="mm-workspace-sidebar" aria-label="Workspace sidebar">
           <div className="mm-workspace-brand">
             <Link href="/" aria-label="MenuMinute homepage" className="mm-workspace-brand-link">

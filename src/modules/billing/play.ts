@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { z } from "zod";
 import { env } from "@/lib/config/env";
 import { ValidationError } from "@/lib/errors";
-import { billingQuery } from "@/modules/billing/razorpay";
+import { billingQuery, withPlayReconciliationLock } from "@/modules/billing/razorpay";
 
 /**
  * Google Play Billing server integration.
@@ -24,6 +24,16 @@ export type PlayState =
 
 export function isPlausiblePurchaseToken(token: unknown): token is string {
   return typeof token === "string" && TOKEN_PATTERN.test(token);
+}
+
+/** Stable, non-PII Play account binding for a restaurant organization.
+ * Already registered purchases retain their ledger ownership across secret rotation.
+ */
+export function playOrganizationBinding(organizationId: string): string {
+  return crypto
+    .createHmac("sha256", env.AUTH_SECRET)
+    .update("menuminute:play-organization:v1:" + organizationId)
+    .digest("hex");
 }
 
 export function playCatalog() {
@@ -125,6 +135,15 @@ const subscriptionV2 = z.object({
   acknowledgementState: z.string().optional(),
   latestOrderId: z.string().max(200).optional(),
   linkedPurchaseToken: z.string().max(4096).optional(),
+  externalAccountIdentifiers: z
+    .object({
+      obfuscatedExternalAccountId: z.string().max(64).optional(),
+      obfuscatedExternalProfileId: z.string().max(64).optional(),
+    })
+    .optional(),
+  outOfAppPurchaseContext: z
+    .object({ expiredPurchaseToken: z.string().max(4096).optional() })
+    .optional(),
   testPurchase: z.object({}).passthrough().optional(),
   lineItems: z.array(lineItem).min(1).max(8),
 });
@@ -138,6 +157,9 @@ export interface PlaySubscriptionSnapshot {
   autoRenewing: boolean;
   latestOrderId: string | null;
   linkedPurchaseToken: string | null;
+  expiredPurchaseToken?: string | null;
+  obfuscatedAccountId?: string | null;
+  obfuscatedProfileId?: string | null;
   testPurchase: boolean;
   acknowledged: boolean;
   currency: string | null;
@@ -180,8 +202,11 @@ export function normalizePlaySubscription(raw: unknown): PlaySubscriptionSnapsho
     state,
     expiry,
     autoRenewing: item.autoRenewingPlan?.autoRenewEnabled === true,
-    latestOrderId: data.latestOrderId ?? item.latestSuccessfulOrderId ?? null,
+    latestOrderId: item.latestSuccessfulOrderId ?? data.latestOrderId ?? null,
     linkedPurchaseToken: data.linkedPurchaseToken ?? null,
+    expiredPurchaseToken: data.outOfAppPurchaseContext?.expiredPurchaseToken ?? null,
+    obfuscatedAccountId: data.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null,
+    obfuscatedProfileId: data.externalAccountIdentifiers?.obfuscatedExternalProfileId ?? null,
     testPurchase: data.testPurchase !== undefined,
     acknowledged: data.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
     currency: item.autoRenewingPlan?.recurringPrice?.currencyCode ?? null,
@@ -199,10 +224,20 @@ async function publisherFetch(path: string, init: RequestInit = {}): Promise<Res
         "Content-Type": "application/json",
       },
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(12000),
     }
   );
   return response;
+}
+
+/** Fail before opening the payment sheet if the isolated Play writer is not provisioned. */
+export async function verifyPlayWriterReady(): Promise<void> {
+  const result = await billingQuery<{ permitted: boolean }>(
+    "SELECT has_function_privilege(current_user,'app_private.record_play_state(text,text,text,text,text,text,timestamptz,boolean,text,text,boolean,boolean,text)','EXECUTE') AND has_function_privilege(current_user,'app_private.mark_play_acknowledged(text)','EXECUTE') AS permitted",
+    []
+  );
+  if (!result.permitted) throw new Error("Google Play billing writer is unavailable");
 }
 
 export async function fetchPlaySubscription(token: string): Promise<PlaySubscriptionSnapshot> {
@@ -267,6 +302,59 @@ export async function lookupPlayPurchase(
   return found as { organizationId: string; product: PlayProduct; state: string };
 }
 
+/** Recover only from a Developer API snapshot, never from the RTDN/client payload. */
+export async function registerVerifiedLegacyPlay(
+  token: string,
+  snapshot: PlaySubscriptionSnapshot,
+  organizationId: string,
+  actorId: string
+): Promise<void> {
+  if (
+    snapshot.obfuscatedProfileId ||
+    snapshot.obfuscatedAccountId !== playOrganizationBinding(organizationId)
+  )
+    throw new ValidationError("Purchase could not be associated with this organization");
+  await billingQuery("SELECT app_private.register_verified_legacy_play($1,$2,$3,$4) AS state", [
+    token,
+    organizationId,
+    snapshot.product,
+    actorId,
+  ]);
+}
+
+export async function recoverVerifiedPlayPurchase(
+  token: string,
+  snapshot: PlaySubscriptionSnapshot,
+  expectedOrganizationId?: string
+): Promise<boolean> {
+  if (!snapshot.obfuscatedAccountId && !snapshot.obfuscatedProfileId) {
+    const previous = snapshot.linkedPurchaseToken ?? snapshot.expiredPurchaseToken;
+    if (!isPlausiblePurchaseToken(previous) || previous === token) return false;
+    const row = await billingQuery<{ found: unknown }>(
+      "SELECT app_private.recover_related_play_purchase($1,$2,$3,$4) AS found",
+      [token, previous, snapshot.product, expectedOrganizationId ?? null]
+    );
+    return Boolean(row.found);
+  }
+  if (!snapshot.obfuscatedAccountId || !/^[a-f0-9]{64}$/.test(snapshot.obfuscatedAccountId))
+    return false;
+  const row = await billingQuery<{ found: unknown }>(
+    snapshot.obfuscatedProfileId
+      ? "SELECT app_private.recover_play_attempt($1,$2,$3,$4,$5,$6,$7) AS found"
+      : "SELECT app_private.recover_play_purchase($1,$2,$3,$4,$5,$6) AS found",
+    [
+      token,
+      snapshot.obfuscatedAccountId,
+      snapshot.product,
+      snapshot.playProductId,
+      snapshot.basePlanId,
+      expectedOrganizationId ?? null,
+      ...(snapshot.obfuscatedProfileId ? [snapshot.obfuscatedProfileId] : []),
+    ]
+  );
+  return Boolean(row.found);
+}
+
 async function writePlayState(
   eventId: string,
   token: string,
@@ -306,6 +394,19 @@ export async function reconcilePlayPurchase(params: {
   token: string;
   revokeIfOrder?: string;
 }): Promise<PlayReconcileResult> {
+  return withPlayReconciliationLock(params.token, () => reconcileLocked(params));
+}
+
+async function reconcileLocked(params: {
+  eventId: string;
+  token: string;
+  revokeIfOrder?: string;
+}): Promise<PlayReconcileResult> {
+  if (params.revokeIfOrder !== undefined)
+    await billingQuery("SELECT app_private.remember_play_void($1,$2) AS recorded", [
+      params.token,
+      params.revokeIfOrder,
+    ]);
   const snapshot = await fetchPlaySubscription(params.token);
   const revoke =
     params.revokeIfOrder !== undefined && snapshot.latestOrderId === params.revokeIfOrder;
@@ -317,10 +418,7 @@ export async function reconcilePlayPurchase(params: {
   );
   if (result.entitled && !snapshot.acknowledged) {
     await acknowledgePlaySubscription(snapshot.playProductId, params.token);
-    await writePlayState(`${params.eventId}:ack`, params.token, {
-      ...snapshot,
-      acknowledged: true,
-    });
+    await billingQuery("SELECT app_private.mark_play_acknowledged($1) AS marked", [params.token]);
   }
   // Kitchen Pro includes Ordering: stop the organization's Play Ordering subscription from renewing.
   // A failure throws so the caller or Pub/Sub retries; every step is idempotent.

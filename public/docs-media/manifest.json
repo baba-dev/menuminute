@@ -336,6 +336,174 @@
       "height": 844,
       "bytes": 25194,
       "sha256": "8a55419aa70da7288e12310d2bffae30bdbeef44e5164f153371444c939343b9"
+    },
+    "tiffin-areas-desktop-dark.webp": {
+      "id": "tiffin-areas",
+      "variant": "desktop-dark",
+      "width": 1200,
+      "height": 750,
+      "bytes": 37752,
+      "sha256": "beb9991af5e0328fb6e36708401df8f73523362c06ffa48bac6cb18a417b0952"
+    },
+    "tiffin-areas-desktop-light.webp": {
+      "id": "tiffin-areas",
+      "variant": "desktop-light",
+      "width": 1200,
+      "height": 750,
+      "bytes": 37192,
+      "sha256": "059b09d009acb9922fbc3d3a202ee759968574f8a598ee9f172ac3668e0da9a7"
+    },
+    "tiffin-areas-mobile-light.webp": {
+      "id": "tiffin-areas",
+      "variant": "mobile-light",
+      "width": 390,
+      "height": 844,
+      "bytes": 25412,
+      "sha256": "a3df59c0673bf0b9387bccb89bcb32b982574f856f5bbf46298b1f9efa079612"
+    },
+    "tiffin-booking-desktop-dark.webp": {
+      "id": "tiffin-booking",
+      "variant": "desktop-dark",
+      "width": 1200,
+      "height": 750,
+      "bytes": 24968,
+      "sha256": "b40e4cdce370176823c13f4dfec47ec2118ebbdb6636b869f0b3b64c37baaea8"
+    },
+    "tiffin-booking-desktop-light.webp": {
+      "id": "tiffin-booking",
+      "variant": "desktop-light",
+      "width": 1200,
+      "height": 750,
+      "bytes": 25730,
+      "sha256": "4defe734dceaa4a64cf85b3e7ee911701b4038a5a6be1cbc43a7672c2e26a474"
+    },
+    "tiffin-booking-mobile-light.webp": {
+      "id": "tiffin-booking",
+      "variant": "mobile-light",
+      "width": 390,
+      "height": 844,
+      "bytes": 26934,
+      "sha256": "f40248af3d3a93a6c5fa17b6b9f9fd372b06fe4ef0b60b4cf7059d4c3004bd0f"
+    },
+    "tiffin-combos-desktop-dark.webp": {
+      "id": "tiffin-combos",
+      "variant": "desktop-dark",
+      "width": 1200,
+      "height": 750,
+      "bytes": 40860,
+      "sha256": "6d91581ba5a7cb330ea4b36de392f210032ae3d8f52e0f0d61b2038234e42fc6"
+    },
+    "tiffin-combos-desktop-light.webp": {
+      "id": "tiffin-combos",
+      "variant": "desktop-light",
+      "width": 1200,
+      "height": 750,
+      "bytes": 40052,
+      "sha256": "c7cadf27a9f3b62d87e1f364cccdd0545e748862a535e2743b45eb83b96098f5"
+    },
+    "tiffin-combos-mobile-light.webp": {
+      "id": "tiffin-combos",
+      "variant": "mobile-light",
+      "width": 390,
+      "height": 844,
+      "bytes": 26312,
+      "sha256": "764a056dda4908b35cf28414650792a939288f105acf41fafb91c86ecc7c80b8"
+    },
+    "tiffin-hub-desktop-dark.webp": {
+      "id": "tiffin-hub",
+      "variant": "desktop-dark",
+      "width": 1200,
+      "height": 750,
+      "bytes": 43022,
+      "sha256": "17aca263d6459078cafba4c0de058455f1f60fb5feaea93380dd5e711635ae70"
+    },
+    "tiffin-hub-desktop-light.webp": {
+      "id": "tiffin-hub",
+      "variant": "desktop-light",
+      "width": 1200,
+      "height": 750,
+      "bytes": 41742,
+      "sha256": "bc6425d5860c39fb8a04ec7844900e47daf2984c7320d79c91c8303a21a887c8"
+    },
+    "tiffin-hub-mobile-light.webp": {
+      "id": "tiffin-hub",
+      "variant": "mobile-light",
+      "width": 390,
+      "height": 844,
+      "bytes": 25680,
+      "sha256": "fe3b55bec1488dd1b78fe05ee7f4cac715de6047bea3f43aa0fdb6c7efe507bb"
+    },
+    "tiffin-job-card-desktop-dark.webp": {
+      "id": "tiffin-job-card",
+      "variant": "desktop-dark",
+      "width": 1200,
+      "height": 750,
+      "bytes": 50866,
+      "sha256": "f68db2f77824c64f00d28159a8fa64d006f5717563b75864f2797e815588e260"
+    },
+    "tiffin-job-card-desktop-light.webp": {
+      "id": "tiffin-job-card",
+      "variant": "desktop-light",
+      "width": 1200,
+      "height": 750,
+      "bytes": 49818,
+      "sha256": "9b56e81294a8baed30443c5b34b67a10cf7066be70c18f77f535d6ab3476452a"
+    },
+    "tiffin-job-card-mobile-light.webp": {
+      "id": "tiffin-job-card",
+      "variant": "mobile-light",
+      "width": 390,
+      "height": 844,
+      "bytes": 22404,
+      "sha256": "0adae7642f31853f7f8f2a5e510d179bd86c4a76d553bf11028b700c1e391803"
+    },
+    "tiffin-route-desktop-dark.webp": {
+      "id": "tiffin-route",
+      "variant": "desktop-dark",
+      "width": 1200,
+      "height": 750,
+      "bytes": 44716,
+      "sha256": "a46190cb16689f18145e1bbd19d59d6202b110d3f5dc5360335db8285c9aae1f"
+    },
+    "tiffin-route-desktop-light.webp": {
+      "id": "tiffin-route",
+      "variant": "desktop-light",
+      "width": 1200,
+      "height": 750,
+      "bytes": 43772,
+      "sha256": "1b08bea9f332962abf89d6959ccde57437842ee0a81a904b7ff31841c35e339a"
+    },
+    "tiffin-route-mobile-light.webp": {
+      "id": "tiffin-route",
+      "variant": "mobile-light",
+      "width": 390,
+      "height": 844,
+      "bytes": 22630,
+      "sha256": "79ea8dda47de1e9fc2a0c5473c17db686f20aa11de0367cb6344548280110ebc"
+    },
+    "tiffin-week-desktop-dark.webp": {
+      "id": "tiffin-week",
+      "variant": "desktop-dark",
+      "width": 1200,
+      "height": 750,
+      "bytes": 54362,
+      "sha256": "14d6bbeb198d8a446a5b67d1e09e84a3a4354f8a18a335b39ca4e02313ce8598"
+    },
+    "tiffin-week-desktop-light.webp": {
+      "id": "tiffin-week",
+      "variant": "desktop-light",
+      "width": 1200,
+      "height": 750,
+      "bytes": 53616,
+      "sha256": "799ef7a5fa9eee8ec4707ec6952d4a69be5fe3badc8921a2a62e47560b1e3d1b"
+    },
+    "tiffin-week-mobile-light.webp": {
+      "id": "tiffin-week",
+      "variant": "mobile-light",
+      "width": 390,
+      "height": 844,
+      "bytes": 24462,
+      "sha256": "3cba10e55d82852cc9e019148650303f9bcd0b7cf2f0c4c946023075323c7b7e"
     }
   }
 }

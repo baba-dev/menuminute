@@ -1218,21 +1218,23 @@ function OutletFields({
         </select>
       </label>
       <div className="oh-options">
-        {["dine_in", "pickup"].map((m) => (
-          <label key={m} className="oh-small">
-            <input
-              type="checkbox"
-              name="modes"
-              value={m}
-              checked={modes.includes(m)}
-              disabled={m === "dine_in" && ["takeout", "cloud_kitchen", "tiffin"].includes(type)}
-              onChange={(e) =>
-                setModes(e.target.checked ? [...modes, m] : modes.filter((value) => value !== m))
-              }
-            />{" "}
-            {m === "dine_in" ? "Dine-in" : "Pickup"}
-          </label>
-        ))}
+        {(type === "tiffin" ? ["dine_in", "pickup", "delivery"] : ["dine_in", "pickup"]).map(
+          (m) => (
+            <label key={m} className="oh-small">
+              <input
+                type="checkbox"
+                name="modes"
+                value={m}
+                checked={modes.includes(m)}
+                disabled={m === "dine_in" && ["takeout", "cloud_kitchen", "tiffin"].includes(type)}
+                onChange={(e) =>
+                  setModes(e.target.checked ? [...modes, m] : modes.filter((value) => value !== m))
+                }
+              />{" "}
+              {m === "dine_in" ? "Dine-in" : m === "delivery" ? "Owner delivery" : "Pickup"}
+            </label>
+          )
+        )}
       </div>
     </>
   );

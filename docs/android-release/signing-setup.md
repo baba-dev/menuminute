@@ -51,9 +51,9 @@ GitHub hides secret values after saving; you can verify the **four secret names*
 
 ## 3. Create a signed internal-release candidate (not a Play submission)
 
-Wait until the intended app changes in [PR #342](https://github.com/baba-dev/menuminute/pull/342) are merged into `main` and exact-head CI/Android build is green. In [GitHub Actions → Android signed internal-release candidate](https://github.com/baba-dev/menuminute/actions/workflows/android-release.yml), choose `Run workflow` with **main**.
+Wait until the intended WebView B8 changes in PR #372 are merged into `main` and exact-head CI, release permission checks, and both emulator lanes are green. In [GitHub Actions → Android signed internal-release candidate](https://github.com/baba-dev/menuminute/actions/workflows/android-release.yml), choose `Run workflow` with **main**.
 
-The workflow checks that all four environment secrets are configured; decodes the JKS in its temporary private directory; builds `:app:bundleRelease` with the upload key; runs `jarsigner -verify -strict`; and uploads an AAB and SHA-256 as a **7-day** Actions artifact. No secrets, passwords, or JKS are uploaded as artifacts. Download the AAB ZIP before expiration and retain the SHA-256 for the release record.
+The workflow checks that all four environment secrets are configured; decodes the JKS in its temporary private directory; builds `:app:bundleRelease` with the upload key; runs `jarsigner -verify -strict`; and uploads an AAB and SHA-256 as a **30-day** Actions artifact. No secrets, passwords, or JKS are uploaded as artifacts. Download the AAB ZIP before expiration and retain the SHA-256 for the release record.
 
 **Never upload an unsigned/debug AAB or APK as the first release.** The package ID is `com.bababuilds.menuminute`. Keep the original upload key for future versions.
 
@@ -61,9 +61,9 @@ The workflow checks that all four environment secrets are configured; decodes th
 
 Upload the signed AAB into a Play **Internal testing** release; enroll in **Play App Signing** with Google-managed app signing where available.
 
-From Play Console's App integrity section obtain **App signing key certificate → SHA-256**; this is distinct from the **Upload key certificate**. The public website's `ANDROID_PLAY_APP_SIGNING_SHA256` must contain the **app signing** fingerprint, never the upload fingerprint. Verify public `/.well-known/assetlinks.json` returns 200 with the matching package and fingerprint before expecting TWA fullscreen.
+From Play Console's App integrity section obtain **App signing key certificate → SHA-256**; this is distinct from the **Upload key certificate**. The public website's `ANDROID_PLAY_APP_SIGNING_SHA256` must contain the **app signing** fingerprint, never the upload fingerprint. Verify public `/.well-known/assetlinks.json` returns 200 with the matching package and fingerprint before expecting Android App Links and external-browser handoff verification. WebView does not require TWA fullscreen trust.
 
-See `docs/android-release/README.md`, `docs/android-release/device-test-matrix.md`, and `docs/android-release/play-billing.md` (after PR #342 is merged) for release gates. Internal testing does not waive actual device checks.
+See `docs/android-release/README.md`, `docs/android-release/device-test-matrix.md`, and `docs/android-release/play-billing.md` for release gates. Internal testing does not waive actual device checks.
 
 ## Security rules
 

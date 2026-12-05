@@ -312,6 +312,91 @@ describe("KitchenBoard accessibility and cues", () => {
     );
     await waitFor(() => expect(document.title.startsWith("(2)")).toBe(true));
   });
+  it("does not treat an SSE heartbeat as a successful ticket reconciliation", async () => {
+    render(
+      <KitchenBoard
+        organizationId="org"
+        outletId="out"
+        outletName="Spice Route"
+        initial={snapshot([work()], 1)}
+        canManage
+        menuDishes={[]}
+      />
+    );
+    await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
+    act(() => {
+      FakeEventSource.last!.emit("snapshot", snapshot([work()], 2));
+    });
+    expect(screen.getByText("Connected")).toBeTruthy();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).endsWith("/expo")
+          ? json({ cursor: 0, overflow: false, orders: [] })
+          : json({ message: "Snapshot unavailable" }, 503)
+      )
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Sync$/ }));
+    await waitFor(() => expect(screen.getByText("Reconnecting")).toBeTruthy());
+
+    // The transport may still deliver heartbeats while its GET endpoint fails.
+    // No fresh authoritative snapshot means the operator must see recovery.
+    act(() => {
+      FakeEventSource.last!.emit("heartbeat", {});
+    });
+    expect(screen.getByText("Reconnecting")).toBeTruthy();
+
+    act(() => {
+      FakeEventSource.last!.emit("snapshot", snapshot([work()], 3));
+    });
+    await waitFor(() => expect(screen.getByText("Connected")).toBeTruthy());
+  });
+
+  it("rejects a malformed stream without rendering an invalid ticket", async () => {
+    render(
+      <KitchenBoard
+        organizationId="org"
+        outletId="out"
+        outletName="Spice Route"
+        initial={snapshot([work()], 1)}
+        canManage
+        menuDishes={[]}
+      />
+    );
+    await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
+    act(() => {
+      FakeEventSource.last!.emit("snapshot", snapshot([work()], 2));
+    });
+    await screen.findByText("Connected");
+    act(() => {
+      FakeEventSource.last!.emit("snapshot", { cursor: 3, work: null });
+    });
+    await screen.findByText("Reconnecting");
+    expect(screen.getByText("Paneer Tikka")).toBeTruthy();
+  });
+
+  it("keeps the kitchen screen awake only after an explicit operator action", async () => {
+    const release = vi.fn(async () => {});
+    const request = vi.fn(async () => ({ release }));
+    vi.stubGlobal("navigator", { ...navigator, onLine: true, wakeLock: { request } });
+    render(
+      <KitchenBoard
+        organizationId="org"
+        outletId="out"
+        outletName="Spice Route"
+        initial={snapshot([work()], 1)}
+        canManage
+        menuDishes={[]}
+      />
+    );
+    const awake = await screen.findByRole("button", { name: /Screen may sleep/ });
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(awake);
+    await waitFor(() => expect(request).toHaveBeenCalledOnce());
+    await screen.findByRole("button", { name: /Screen stays on/ });
+  });
+
   it("warns when the server has been silent too long", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(
@@ -326,17 +411,19 @@ describe("KitchenBoard accessibility and cues", () => {
     );
     await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
     act(() => {
+      FakeEventSource.last!.emit("snapshot", snapshot([work()], 2));
       FakeEventSource.last!.emit("heartbeat", {});
     });
-    // Block the 15s reconciliation poll so only the heartbeat age matters.
+    // Block reconciliation after one verified snapshot; subsequent heartbeats
+    // cannot reset the authoritative freshness timer.
     vi.stubGlobal(
       "fetch",
       vi.fn(() => new Promise(() => {}))
     );
     await act(async () => {
-      vi.advanceTimersByTime(70_000);
+      await vi.advanceTimersByTimeAsync(70_000);
     });
-    expect(await screen.findByText(/Nothing heard from the kitchen server/)).toBeTruthy();
+    expect(await screen.findByText(/No verified ticket snapshot/)).toBeTruthy();
     vi.useRealTimers();
   });
 });
@@ -367,6 +454,25 @@ describe("useWakeLock", () => {
     unmount();
     expect(release).toHaveBeenCalled();
   });
+  it("reports native wake-lock revocation without claiming the screen remains awake", async () => {
+    let revoke = () => {};
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      wakeLock: {
+        request: async () => ({
+          release: async () => {},
+          addEventListener: (_type: string, callback: () => void) => {
+            revoke = callback;
+          },
+        }),
+      },
+    });
+    render(<WakeProbe active />);
+    await screen.findByText("supported:held");
+    act(() => revoke());
+    await screen.findByText("supported:not-held");
+  });
+
   it("degrades silently when unsupported or refused", async () => {
     const { unmount } = render(<WakeProbe active />);
     expect(await screen.findByText("unsupported:not-held")).toBeTruthy();

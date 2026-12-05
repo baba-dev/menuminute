@@ -40,9 +40,9 @@ async function main() {
 
   // 1. Article Registry Validation
   console.log("\n1. Validating Help Article Catalog...");
-  check(allArticles.length === 16, "Must contain exactly 16 articles");
-  check(ownerArticles.length === 10, "Must contain exactly 10 owner articles");
-  check(customerArticles.length === 6, "Must contain exactly 6 customer articles");
+  check(allArticles.length === 19, "Must contain exactly 19 articles");
+  check(ownerArticles.length === 12, "Must contain exactly 12 owner articles");
+  check(customerArticles.length === 7, "Must contain exactly 7 customer articles");
 
   const slugs = new Set<string>();
   for (const article of allArticles) {
@@ -67,14 +67,14 @@ async function main() {
       check(Boolean(found), `Related slug "${related}" in "${article.slug}" must exist in catalog`);
     }
   }
-  console.log("✓ All 16 articles passed schema, relationship, and metadata verification.");
+  console.log("✓ All 19 articles passed schema, relationship, and metadata verification.");
 
   // 2. Audience & Categories
   console.log("\n2. Validating Categories and Audience Filtering...");
   const ownerGuides = getArticlesByAudience("owner");
-  check(ownerGuides.length === 10, "Expected 10 owner guides");
+  check(ownerGuides.length === 12, "Expected 12 owner guides");
   const customerGuides = getArticlesByAudience("customer");
-  check(customerGuides.length === 6, "Expected 6 customer guides");
+  check(customerGuides.length === 7, "Expected 7 customer guides");
 
   const ownerCats = getCategories("owner");
   check(ownerCats.includes("Menu Creation"), "Must include Menu Creation");

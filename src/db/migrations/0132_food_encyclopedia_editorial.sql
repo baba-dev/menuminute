@@ -1,5 +1,5 @@
--- 0118 Food Encyclopedia editorial foundation. Additive / app+worker direct access denied.
--- IMPORTANT: #366 reserves 0115/0116; reconcile migration journal after that PR BEFORE merge.
+-- 0132 Food Encyclopedia editorial foundation. Additive / app+worker direct access denied.
+-- Append after 0131_demo_tiffin_prep_stale; preserve all previously applied migrations.
 -- Public data remains empty until a separately approved human editorial review.
 CREATE TABLE food_entries (
   id text PRIMARY KEY DEFAULT gen_random_uuid()::text,

@@ -1,0 +1,193 @@
+{
+  "source_sha": "REPLACE_WITH_REVIEWED_40_CHARACTER_SOURCE_SHA",
+  "web_sha": "REPLACE_WITH_DEPLOYED_WEB_SHA",
+  "signed_run_id": 0,
+  "version_code": 0,
+  "signed_aab_sha256": "REPLACE_WITH_ACTUAL_SIGNED_BUNDLE_SHA256",
+  "gates": {
+    "play_signed_install": {
+      "status": "pending",
+      "type": "play",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "app_signing_assetlinks": {
+      "status": "pending",
+      "type": "play",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "android_10": {
+      "status": "pending",
+      "type": "device",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "android_13": {
+      "status": "pending",
+      "type": "device",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "android_15": {
+      "status": "pending",
+      "type": "device",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "android_16": {
+      "status": "pending",
+      "type": "device",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "tablet_rotation_accessibility": {
+      "status": "pending",
+      "type": "device",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "login_google_mfa_recovery": {
+      "status": "pending",
+      "type": "device",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "session_switch_revocation": {
+      "status": "pending",
+      "type": "device",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "camera_gallery_download": {
+      "status": "pending",
+      "type": "device",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "pos_lost_response_duplicate_guard": {
+      "status": "pending",
+      "type": "backend",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "kitchen_eight_hour_soak": {
+      "status": "pending",
+      "type": "backend",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": "",
+      "observed_seconds": 0
+    },
+    "pos_eight_hour_soak": {
+      "status": "pending",
+      "type": "backend",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": "",
+      "observed_seconds": 0
+    },
+    "backend_sse_anr_reconciliation": {
+      "status": "pending",
+      "type": "backend",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "classic_printer_58_80mm": {
+      "status": "pending",
+      "type": "hardware",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "usb_printer_58_80mm": {
+      "status": "pending",
+      "type": "hardware",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "interrupted_print_no_replay": {
+      "status": "pending",
+      "type": "hardware",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "b4_license_test_purchase": {
+      "status": "pending",
+      "type": "play",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "b4_pending_purchase_cancel": {
+      "status": "pending",
+      "type": "play",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "b4_renewal_and_restore": {
+      "status": "pending",
+      "type": "play",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "b4_refund_rtdn_revocation": {
+      "status": "pending",
+      "type": "play",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "webview_payment_policy": {
+      "status": "pending",
+      "type": "policy",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "privacy_data_safety": {
+      "status": "pending",
+      "type": "policy",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "account_deletion_live": {
+      "status": "pending",
+      "type": "policy",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "reviewer_access": {
+      "status": "pending",
+      "type": "policy",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    },
+    "store_listing_content": {
+      "status": "pending",
+      "type": "policy",
+      "evidence_sha256": "",
+      "operator_role": "",
+      "reviewed_at_utc": ""
+    }
+  }
+}

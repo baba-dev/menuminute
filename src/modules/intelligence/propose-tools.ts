@@ -207,17 +207,35 @@ export const proposeTools = [
         return empty(
           `Order #${order.orderNumber} is ${order.status}, so it can't go straight to ${TARGET_WORDS[args.targetStatus]}.`
         );
+      if (args.targetStatus === "served" && order.fulfillmentMode === "delivery")
+        return empty(
+          `Order #${order.orderNumber} is a delivery order, so it can be marked delivered.`
+        );
       if (args.targetStatus === "served" && order.fulfillmentMode !== "dine_in")
         return empty(
           `Order #${order.orderNumber} is a pickup order, so it can be marked collected.`
         );
-      if (args.targetStatus === "collected" && order.fulfillmentMode !== "pickup")
+      // Delivery tickets share the pickup lifecycle: ready -> collected, worded as delivered.
+      if (
+        args.targetStatus === "collected" &&
+        order.fulfillmentMode !== "pickup" &&
+        order.fulfillmentMode !== "delivery"
+      )
         return empty(`Order #${order.orderNumber} is a dine-in order, so it can be marked served.`);
       if (order.kitchenManaged && ["preparing", "ready"].includes(args.targetStatus))
         return empty(
           `Order #${order.orderNumber} is run by the kitchen screen, so the kitchen moves it forward.`
         );
-      const mode = order.fulfillmentMode === "dine_in" ? "dine-in" : "pickup";
+      const mode =
+        order.fulfillmentMode === "dine_in"
+          ? "dine-in"
+          : order.fulfillmentMode === "delivery"
+            ? "delivery"
+            : "pickup";
+      const targetWord =
+        order.fulfillmentMode === "delivery" && args.targetStatus === "collected"
+          ? "delivered"
+          : TARGET_WORDS[args.targetStatus];
       const verb = ["rejected", "cancelled"].includes(args.targetStatus)
         ? args.targetStatus === "rejected"
           ? "Reject"
@@ -225,7 +243,7 @@ export const proposeTools = [
         : "Mark";
       const summary =
         verb === "Mark"
-          ? `Mark order #${order.orderNumber} (${mode}) as ${TARGET_WORDS[args.targetStatus]}`
+          ? `Mark order #${order.orderNumber} (${mode}) as ${targetWord}`
           : `${verb} order #${order.orderNumber} (${mode})`;
       const row = await proposeAction(context, {
         conversationId,

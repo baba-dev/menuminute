@@ -94,6 +94,7 @@ export function StepLaunch({ draft, busy, onLaunch, quick = false }: StepLaunchP
               <Package size={14} aria-hidden="true" style={{ display: "inline", marginRight: 6 }} />
               Pickup: {draft.fulfillmentModes.includes("pickup") ? "Selected" : "Off"}
             </div>
+            {draft.fulfillmentModes.includes("delivery") && <div>Owner delivery: Selected</div>}
             {draft.fulfillmentModes.includes("dine_in") && draft.tableCount > 0 && (
               <div>
                 {draft.tableCount} table records will be created. Generate table QR codes in Print
@@ -117,7 +118,7 @@ export function StepLaunch({ draft, busy, onLaunch, quick = false }: StepLaunchP
         </div>
       </div>
       <div className="wizard-content">
-        <label className="wizard-label">
+        <label className="wizard-label wizard-confirm-label">
           <input
             type="checkbox"
             checked={confirmedTimezone}
@@ -125,7 +126,7 @@ export function StepLaunch({ draft, busy, onLaunch, quick = false }: StepLaunchP
           />{" "}
           I confirm the operating timezone ({draft.timezone}) matches my restaurant location.
         </label>
-        <label className="wizard-label">
+        <label className="wizard-label wizard-confirm-label">
           <input
             type="checkbox"
             checked={confirmedCurrency}

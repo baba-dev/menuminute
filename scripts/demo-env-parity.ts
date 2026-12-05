@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { assertDemoModeParity } from "../src/modules/demo/env-parity";
+import { assertAndroidPushParity } from "../src/modules/pwa/android-env-parity";
 
 const [webPath, workerPath] = process.argv.slice(2);
 try {
@@ -8,9 +9,14 @@ try {
   if (!lstatSync(webPath).isFile() || !lstatSync(workerPath).isFile()) {
     throw new Error("Runtime environment files must be regular files");
   }
-  const enabled = assertDemoModeParity(
-    readFileSync(webPath, "utf8"),
-    readFileSync(workerPath, "utf8")
+  const webEnv = readFileSync(webPath, "utf8");
+  const workerEnv = readFileSync(workerPath, "utf8");
+  const enabled = assertDemoModeParity(webEnv, workerEnv);
+  const androidPushEnabled = assertAndroidPushParity(webEnv, workerEnv);
+  process.stdout.write(
+    androidPushEnabled
+      ? "B9_RELEASE_NATIVE_PUSH_PARITY_OK: Identical approved web/worker outlet scope.\n"
+      : "B9_RELEASE_NATIVE_PUSH_DISABLED: Native alerts off in web and worker.\n"
   );
   process.stdout.write(
     enabled
@@ -20,7 +26,7 @@ try {
 } catch {
   // Intentionally log only the flag name, never file contents or raw parsing errors.
   process.stderr.write(
-    "DEPLOYMENT_PREFLIGHT_FAILED: Check DEMO_MODE_ENABLED in both web.env and worker.env; they must be equal.\n"
+    "DEPLOYMENT_PREFLIGHT_FAILED: Check DEMO_MODE_ENABLED and ANDROID_PUSH_ENABLED/ANDROID_PUSH_ALL_OUTLETS/ANDROID_PUSH_OUTLET_IDS parity in web.env and worker.env; no secret values were logged.\n"
   );
   process.exitCode = 1;
 }

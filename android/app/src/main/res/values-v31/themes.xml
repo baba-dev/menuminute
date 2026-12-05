@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MenuMinute.Launcher" parent="@android:style/Theme.Translucent.NoTitleBar">
+    <style name="Theme.MenuMinute.Launcher" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/mm_splash_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#C2410C</item>
         <item name="android:windowSplashScreenBackground">@color/mm_splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
     </style>

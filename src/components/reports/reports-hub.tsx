@@ -141,6 +141,7 @@ export function ReportsHub({ initialData }: { initialData: ReportsWorkspaceData 
           key={`${data.query.range}:${data.query.from ?? ""}:${data.query.to ?? ""}`}
           query={data.query}
           dateLabel={dateRange.label}
+          showDelivery={executive.channelBreakdown.deliveryOrders > 0}
           onChange={updateQuery}
         />
 
@@ -287,6 +288,19 @@ export function ReportsHub({ initialData }: { initialData: ReportsWorkspaceData 
                       {formatMoney(executive.channelBreakdown.pickupSalesMinor, currency)}
                     </div>
                   </div>
+                  {executive.channelBreakdown.deliveryOrders > 0 && (
+                    <div className="flex items-center justify-between border-t border-[var(--rep-line)] pt-3">
+                      <div>
+                        <div className="text-sm font-extrabold text-[var(--rep-ink)]">Delivery</div>
+                        <div className="text-xs text-[var(--rep-muted)]">
+                          {executive.channelBreakdown.deliveryOrders} orders
+                        </div>
+                      </div>
+                      <div className="text-sm font-extrabold text-[var(--rep-ink)]">
+                        {formatMoney(executive.channelBreakdown.deliverySalesMinor, currency)}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

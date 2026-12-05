@@ -1,4 +1,4 @@
-import { DEMO_IDS, demoModeEnabled } from "./ids";
+import { DEMO_IDS, DEMO_TIFFIN_IDS, demoModeEnabled } from "./ids";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const outletScope = `^/api/organizations/${DEMO_IDS.organizationId}/outlets/${DEMO_IDS.outletId}`;
@@ -26,6 +26,15 @@ const ALLOWED: ReadonlyArray<readonly [method: string, pattern: RegExp]> = [
   ["PUT", /^\/api\/floor\/chairs\/[^/]+\/occupancy$/],
   ["POST", /^\/api\/floor\/tables\/[^/]+\/occupancy$/],
   ["DELETE", /^\/api\/floor\/tables\/[^/]+\/occupancy$/],
+  // Tiffin demo outlet (ADR 033): menu authoring, areas and share links only. Customers, subscriptions and
+  // the append-only ledger are never allowed (they cannot be reset). reset_demo_tiffin_outlet undoes these.
+  ["PUT", new RegExp(`^/api/tiffin/${DEMO_TIFFIN_IDS.outletId}/menu$`)],
+  ["POST", new RegExp(`^/api/tiffin/${DEMO_TIFFIN_IDS.outletId}/combos$`)],
+  ["PATCH", new RegExp(`^/api/tiffin/${DEMO_TIFFIN_IDS.outletId}/combos$`)],
+  ["PUT", new RegExp(`^/api/tiffin/${DEMO_TIFFIN_IDS.outletId}/areas$`)],
+  ["DELETE", new RegExp(`^/api/tiffin/${DEMO_TIFFIN_IDS.outletId}/areas$`)],
+  ["POST", new RegExp(`^/api/tiffin/${DEMO_TIFFIN_IDS.outletId}/share-links$`)],
+  ["DELETE", new RegExp(`^/api/tiffin/${DEMO_TIFFIN_IDS.outletId}/share-links$`)],
 ];
 
 export function isDemoActor(userId: string, enabled: boolean = demoModeEnabled()): boolean {

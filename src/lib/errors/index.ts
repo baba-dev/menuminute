@@ -36,6 +36,17 @@ export class ForbiddenError extends AppError {
   }
 }
 
+/** A publish the database refused for a reason the owner can fix; `blockerId` selects the guidance. */
+export class PublishBlockedError extends AppError {
+  public readonly blockerId: string;
+
+  constructor(message: string, blockerId: string) {
+    super(message, "PUBLISH_BLOCKED", 422);
+    this.name = "PublishBlockedError";
+    this.blockerId = blockerId;
+  }
+}
+
 export class ValidationError extends AppError {
   public readonly fields?: Record<string, string[]>;
 
@@ -122,7 +133,11 @@ export class UnavailableError extends AppError {
 export function serializeError(
   err: unknown,
   isDev = process.env["NODE_ENV"] === "development"
-): { message: string; code?: string; fields?: Record<string, string[]> } {
+): { message: string; code?: string; fields?: Record<string, string[]>; blockerId?: string } {
+  if (err instanceof PublishBlockedError) {
+    return { message: err.message, code: err.code, blockerId: err.blockerId };
+  }
+
   if (err instanceof ValidationError) {
     return { message: err.message, code: err.code, fields: err.fields };
   }

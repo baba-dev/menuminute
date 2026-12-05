@@ -1,8 +1,8 @@
 "use client";
-import { UtensilsCrossed, Package, Clock, CalendarDays, HelpCircle } from "lucide-react";
+import { UtensilsCrossed, Package, Truck, Clock, CalendarDays, HelpCircle } from "lucide-react";
 import { OutletTimezonePicker } from "../timezone-picker";
 import { BusinessHoursEditor } from "../business-hours-editor";
-import type { WizardDraft } from "../wizard-types";
+import type { FulfillmentMode, WizardDraft } from "../wizard-types";
 import { useSupportedCurrencies } from "@/lib/use-intl-options";
 
 export function StepOperations({
@@ -14,7 +14,13 @@ export function StepOperations({
 }) {
   const currencies = useSupportedCurrencies(draft.currency || undefined);
   const hasPickup = draft.fulfillmentModes.includes("pickup");
-  const toggle = (mode: "dine_in" | "pickup") => {
+  // Mirrors the database rule: takeout and cloud kitchen outlets are pickup-only.
+  const pickupOnly = draft.outletType === "takeout" || draft.outletType === "cloud_kitchen";
+  // Owner delivery exists for tiffin outlets only (mirrors the delivery_only_tiffin CHECK).
+  const isTiffin = draft.outletType === "tiffin";
+  const toggle = (mode: FulfillmentMode) => {
+    if (pickupOnly && mode === "dine_in") return;
+    if (mode === "delivery" && !isTiffin) return;
     const active = draft.fulfillmentModes.includes(mode);
     if (mode === "dine_in" && draft.outletType === "tiffin") return;
     if (active && draft.fulfillmentModes.length === 1) return;
@@ -51,27 +57,39 @@ export function StepOperations({
                 Icon: Package,
                 desc: "Orders collected at the restaurant.",
               },
+              {
+                id: "delivery",
+                name: "Owner delivery",
+                Icon: Truck,
+                desc: "You deliver meals to the customer's address.",
+              },
             ] as const
-          ).map((mode) => (
-            <label
-              key={mode.id}
-              className={`wizard-mode-card ${draft.fulfillmentModes.includes(mode.id) ? "wizard-mode-card--active" : ""}`}
-            >
-              <input
-                className="wizard-mode-checkbox"
-                type="checkbox"
-                checked={draft.fulfillmentModes.includes(mode.id)}
-                disabled={mode.id === "dine_in" && draft.outletType === "tiffin"}
-                onChange={() => toggle(mode.id)}
-              />
-              <div>
-                <strong>
-                  <mode.Icon size={16} aria-hidden="true" /> {mode.name}
-                </strong>
-                <p>{mode.desc}</p>
-              </div>
-            </label>
-          ))}
+          )
+            .filter((mode) => mode.id !== "delivery" || isTiffin)
+            .map((mode) => (
+              <label
+                key={mode.id}
+                className={`wizard-mode-card ${draft.fulfillmentModes.includes(mode.id) ? "wizard-mode-card--active" : ""}`}
+              >
+                <input
+                  className="wizard-mode-checkbox"
+                  type="checkbox"
+                  checked={draft.fulfillmentModes.includes(mode.id)}
+                  disabled={(pickupOnly || draft.outletType === "tiffin") && mode.id === "dine_in"}
+                  onChange={() => toggle(mode.id)}
+                />
+                <div>
+                  <strong>
+                    <mode.Icon size={16} aria-hidden="true" /> {mode.name}
+                  </strong>
+                  <p>
+                    {pickupOnly && mode.id === "dine_in"
+                      ? "Not available for takeout and cloud kitchen outlets."
+                      : mode.desc}
+                  </p>
+                </div>
+              </label>
+            ))}
         </div>
         <span className="wizard-counter">
           These are initial preferences, not automatic paid-feature activation.

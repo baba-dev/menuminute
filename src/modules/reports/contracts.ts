@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FULFILLMENT_MODES } from "@/modules/orders/contracts";
 
 export const reportRangeSchema = z.enum(["today", "yesterday", "7d", "30d", "month", "custom"]);
 export type ReportRange = z.infer<typeof reportRangeSchema>;
@@ -17,7 +18,7 @@ export const reportQuerySchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
-    fulfillmentMode: z.enum(["all", "dine_in", "pickup"]).default("all"),
+    fulfillmentMode: z.enum(["all", ...FULFILLMENT_MODES]).default("all"),
     tab: reportTabSchema.default("overview"),
   })
   .strict()
@@ -70,6 +71,8 @@ export type ExecutiveSummary = {
     dineInSalesMinor: number;
     pickupOrders: number;
     pickupSalesMinor: number;
+    deliveryOrders: number;
+    deliverySalesMinor: number;
   };
   deltas: {
     grossSales: ComparisonDelta;

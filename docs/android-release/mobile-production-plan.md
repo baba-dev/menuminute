@@ -1,6 +1,6 @@
 # Mobile production-readiness analysis and plan
 
-**Status: proposed plan, 10 November 2026. Nothing here is deployed or proven on a device.** Evidence labelled _verified_ was reproduced or observed in this analysis; everything labelled _unverified_ needs a real-device or Play Console check. This plan extends [`README.md`](README.md) (phases A–F) and [`device-test-matrix.md`](device-test-matrix.md); it does not replace the owner's Play gates in [#340](https://github.com/baba-dev/menuminute/issues/340).
+**ARCHIVED TWA AUDIT (10 November 2026), not current WebView release guidance.** This records historic launcher and browser findings before PR A replaced TWA. Follow [B8 release readiness](b8-release-readiness.md) and the current [Android README](README.md) instead. No on-device evidence is implied. Evidence labelled _verified_ was reproduced or observed in this analysis; everything labelled _unverified_ needs a real-device or Play Console check. This plan extends [`README.md`](README.md) (phases A–F) and [`device-test-matrix.md`](device-test-matrix.md); it does not replace the owner's Play gates in [#340](https://github.com/baba-dev/menuminute/issues/340).
 
 ## 0. Update 10 November 2026 (second pass): owner decisions and what is built
 

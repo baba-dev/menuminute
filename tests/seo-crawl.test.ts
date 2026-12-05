@@ -4,11 +4,13 @@ import sitemap from "@/app/sitemap";
 
 vi.mock("@/db", () => ({
   getPool: () => ({
-    query: async () => ({
-      rows: [
-        { token: "menu-a", updated_at: new Date("2026-11-01T00:00:00Z"), is_demo: false },
-        { token: "demo-menu", updated_at: new Date("2026-11-01T00:00:00Z"), is_demo: true },
-      ],
+    query: async (statement: string) => ({
+      rows: statement.includes("food_public_sitemap")
+        ? []
+        : [
+            { token: "menu-a", updated_at: new Date("2026-11-01T00:00:00Z"), is_demo: false },
+            { token: "demo-menu", updated_at: new Date("2026-11-01T00:00:00Z"), is_demo: true },
+          ],
     }),
   }),
 }));
@@ -34,6 +36,9 @@ describe("crawl policy", () => {
       expect(rule!.allow).toContain("/");
       expect(rule!.disallow).toContain("/api/");
       expect(rule!.disallow).toContain("/dashboard/");
+      // Tiffin bearer-token pages (job-card share links, subscriber pages) are never crawled.
+      expect(rule!.disallow).toContain("/j/");
+      expect(rule!.disallow).toContain("/s/");
     }
   });
 
@@ -48,8 +53,10 @@ describe("crawl policy", () => {
     }
     expect(urls).toContain("https://food.bababuilds.com/free-qr-menu");
     expect(urls).toContain("https://food.bababuilds.com/pricing");
+    expect(urls).toContain("https://food.bababuilds.com/tiffin");
     // Every published store menu is listed; the demo menu follows its kill switch (off in tests).
     expect(urls).toContain("https://food.bababuilds.com/m/menu-a");
     expect(urls).not.toContain("https://food.bababuilds.com/m/demo-menu");
+    expect(urls.some((url) => new URL(url).pathname.startsWith("/explore"))).toBe(false);
   });
 });

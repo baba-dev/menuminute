@@ -12,6 +12,7 @@ import type {
 import { assignBeams, formatClock } from "@/modules/kitchen/presentation";
 import { BorderBeam } from "./fx/border-beam";
 import { DishDetails } from "./dish-details";
+import { fulfillmentLabel } from "@/lib/hospitality-order-status";
 type Props = {
   base: string;
   enabled: boolean;
@@ -238,8 +239,8 @@ export function KitchenExpeditor({ base, enabled, cursor, timezone }: Props) {
                 </span>
               </div>
               <p className="mt-1 text-xs text-stone-600 dark:text-stone-300">
-                {order.fulfillmentMode === "pickup"
-                  ? "Pickup"
+                {order.fulfillmentMode === "pickup" || order.fulfillmentMode === "delivery"
+                  ? fulfillmentLabel(order.fulfillmentMode)
                   : order.tableLabel
                     ? "Table " + order.tableLabel
                     : "Dine in"}{" "}

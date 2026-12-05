@@ -2,8 +2,10 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
+import { nativePort, nativeRequest, type AndroidNativeWindow } from "@/lib/android-native";
 import {
   getResolvedAppearance,
+  getAppearancePreference,
   subscribeToAppearance,
   syncResolvedAppearance,
 } from "./appearance-store";
@@ -43,7 +45,15 @@ export function ThemeControl() {
 export function ThemeSync() {
   useEffect(() => {
     syncResolvedAppearance();
-    return subscribeToAppearance(() => {});
+    const syncNative = () => {
+      const port = nativePort(window as unknown as AndroidNativeWindow);
+      if (port)
+        void nativeRequest(port, "theme.set", { mode: getAppearancePreference() }, 3000).catch(
+          () => undefined
+        );
+    };
+    syncNative();
+    return subscribeToAppearance(syncNative);
   }, []);
   return null;
 }

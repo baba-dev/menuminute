@@ -1181,6 +1181,10 @@
   .wizard-label input[type="checkbox"] {
     width: 22px;
     height: 22px;
+    /* A long confirmation sentence must wrap, not squeeze the box (it shrank to 13px at 375px wide). */
+    flex: 0 0 22px;
+    margin-right: 0.75rem;
+    scroll-margin-block: 7.5rem;
   }
   .wizard-counter-btn {
     flex: 0 0 auto;
@@ -1251,6 +1255,10 @@
 @media (max-width: 640px) {
   .wizard-modes-grid {
     grid-template-columns: 1fr;
+  }
+  /* Scrolling or focusing a confirmation lands it above the sticky launch bar, not under it. */
+  .wizard-confirm-label {
+    scroll-margin-bottom: 7.5rem;
   }
   /* The final action stays reachable on the review step, above the home indicator. */
   .wizard-launch-bar {

@@ -118,9 +118,17 @@ Approved by the owner on 2026-10-31 ([ADR 022](docs/decisions.md), runbook [docs
 This is the **only** permitted production demo data. It supersedes the blanket "no production demo
 seed" rule solely under these conditions; any deviation reverts to the prohibition:
 
-- **One fixed tenant**: user `demo-owner`, `org-demo-outlet`, `demo-outlet`, public id
-  `demo-spice-route-kitchen-v2`, flagged `is_demo_data`. No other tenant is ever flagged, seeded or reset
-  by demo code. Demo identifiers are constants in `src/modules/demo/baseline.ts`, never request input.
+- **Two fixed tenants**: user `demo-owner`, `org-demo-outlet`, `demo-outlet`, public id
+  `demo-spice-route-kitchen-v2`, and (owner-approved 2026-12-04, [ADR 033](docs/decisions.md)) a separate
+  Tiffin demo tenant `org-demo-tiffin`, `demo-tiffin`, public id `demo-annapurna-home-kitchen-tiffin`, owned
+  by the same shared `demo-owner`; both flagged `is_demo_data`. No other tenant is ever flagged, seeded or reset
+  by demo code. Demo identifiers are constants in `src/modules/demo/ids.ts` and `baseline.ts`, never request
+  input. The Tiffin demo is provisioned by `scripts/demo-provision-tiffin.ts` (operator, migration-owner URL,
+  `ALLOW_DEMO_PROVISION=true`, after a verified backup) and reset by `app_private.reset_demo_tiffin_outlet(jsonb)`
+  (migration 0130, worker only, hardcoded ids, refuses unless `is_demo_data`). Its Ordering grant is
+  `provision_demo_tiffin()` (migration-owner only) and covers `org-demo-tiffin` alone. Tiffin customers,
+  subscriptions and the append-only ledger are **never** part of the demo: the guard blocks their routes and the
+  reset fails loudly if the demo outlet ever holds any.
 - **Provisioning** is an explicit operator action: `scripts/demo-provision.ts` with the isolated
   migration-owner URL and `ALLOW_DEMO_PROVISION=true`, after a verified backup. It is never run by
   CI, the web process, the worker or an automatic migration. `scripts/db-seed.ts` remains non-production.
@@ -133,8 +141,9 @@ seed" rule solely under these conditions; any deviation reverts to the prohibiti
   the normal grant control plane. It is hardcoded to the demo ids, refuses unless `is_demo_data`, and
   is executable by the migration owner only (never `menuminute_app`, `menuminute_worker` or
   `menuminute_billing`). No other outlet may ever be activated this way.
-- **Never reset or modified by demo code**: the immutable POS ledger, audit trail, AI spend accounting,
-  identity/sessions, entitlements and billing. The demo outlet never enables POS or billing.
+- **Never reset or modified by demo code**: the immutable POS ledger, the append-only Tiffin ledger, audit
+  trail, AI spend accounting, identity/sessions, entitlements and billing. The demo outlets never enable POS or
+  billing.
 - **Isolation**: the demo actor must not receive a super-admin, other-tenant or billing capability; a new
   outlet/organization-scoped table must be added to the reset function or to the preserved list in
   `tests/demo-reset.test.ts`, which fails otherwise.

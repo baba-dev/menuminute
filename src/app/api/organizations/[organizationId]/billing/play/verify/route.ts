@@ -10,8 +10,12 @@ import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { isPlayClient } from "@/lib/app-distribution";
 import {
   isPlausiblePurchaseToken,
+  fetchPlaySubscription,
+  lookupPlayPurchase,
   playProductForSku,
   reconcilePlayPurchase,
+  recoverVerifiedPlayPurchase,
+  registerVerifiedLegacyPlay,
 } from "@/modules/billing/play";
 import { reservePlayPurchaseCall } from "@/modules/billing/play-rate-limit";
 
@@ -44,12 +48,32 @@ async function observed_POST(
     const product = playProductForSku(sku);
     if (!product) throw new ValidationError("Unknown product");
 
-    // Owner-only binding of this token to this organization (database-enforced, never re-bindable).
+    // Authorization before any privileged lookup or Google request.
     await withActor(actor, async (tx) => {
-      await tx.execute(
-        sql`SELECT app_private.register_play_purchase(${purchaseToken},${organizationId},${product})`
+      const owner = await tx.execute<{ allowed: boolean }>(
+        sql`SELECT app_private.org_admin(${organizationId},true,false) AS allowed`
       );
+      if (!owner.rows[0]?.allowed)
+        throw new ForbiddenError("Only organization owners can manage subscriptions");
     });
+
+    // Restore enumerates purchases for the device's Play account, not the active
+    // restaurant. Never claim an unbound token merely because a user presents it.
+    const existing = await lookupPlayPurchase(purchaseToken);
+    if (existing) {
+      if (existing.organizationId !== organizationId || existing.product !== product)
+        throw new ForbiddenError("Purchase does not belong to this organization.");
+    } else {
+      const verified = await fetchPlaySubscription(purchaseToken);
+      if (verified.product !== product)
+        throw new ForbiddenError("Purchase could not be associated with this organization.");
+      const recovered = await recoverVerifiedPlayPurchase(purchaseToken, verified, organizationId);
+      // PR A purchases opened before the durable mapping shipped can still be
+      // explicitly restored by the owner when the original binding matches.
+      if (!recovered)
+        await registerVerifiedLegacyPlay(purchaseToken, verified, organizationId, actor.userId);
+    }
+
     const result = await reconcilePlayPurchase({
       eventId: `verify:${crypto.randomUUID()}`,
       token: purchaseToken,

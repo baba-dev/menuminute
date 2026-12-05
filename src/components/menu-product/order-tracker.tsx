@@ -33,6 +33,11 @@ const STATUS_ANNOUNCEMENT: Record<string, string> = {
   cancelled: "Your order was cancelled.",
   expired: "Your order request expired.",
 };
+// Delivery tickets reuse the pickup lifecycle; only the wording for ready/collected differs.
+const DELIVERY_ANNOUNCEMENT: Record<string, string> = {
+  ready: "Your order is ready for delivery!",
+  collected: "Your order was delivered. Enjoy!",
+};
 
 export type TrackingData = {
   order: {
@@ -300,12 +305,16 @@ export function OrderTracker({
 
   // Tell the diner when the status moves (screen readers, tab title, a short buzz and tap sound).
   const currentStatus = data?.order.status ?? null;
+  const currentMode = data?.order.fulfillmentMode ?? null;
   useEffect(() => {
     if (!currentStatus) return;
     const previous = lastStatusRef.current;
     lastStatusRef.current = currentStatus;
     if (previous === null || previous === currentStatus) return;
-    const message = STATUS_ANNOUNCEMENT[currentStatus];
+    const message =
+      currentMode === "delivery" && DELIVERY_ANNOUNCEMENT[currentStatus]
+        ? DELIVERY_ANNOUNCEMENT[currentStatus]
+        : STATUS_ANNOUNCEMENT[currentStatus];
     if (!message) return;
     const timer = window.setTimeout(() => {
       setAnnouncement(message);
@@ -320,7 +329,7 @@ export function OrderTracker({
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [currentStatus]);
+  }, [currentStatus, currentMode]);
   async function callService(signal: "call_server" | "water_refill" | "bill_request") {
     if (!capability || callingService) return;
     setCallingService(true);
@@ -417,12 +426,17 @@ export function OrderTracker({
     {
       id: "ready",
       label: "Ready",
-      desc: order.fulfillmentMode === "pickup" ? "Ready at pickup counter" : "Serving to table",
+      desc:
+        order.fulfillmentMode === "delivery"
+          ? "Ready for delivery"
+          : order.fulfillmentMode === "pickup"
+            ? "Ready at pickup counter"
+            : "Serving to table",
       icon: Utensils,
     },
     {
       id: "done",
-      label: "Served",
+      label: order.fulfillmentMode === "delivery" ? "Delivered" : "Served",
       desc: "Complete",
       icon: CheckCircle2,
     },
@@ -481,7 +495,13 @@ export function OrderTracker({
             <ArrowLeft size={15} /> Back to Menu
           </Link>
           <span className="badge">
-            {order.point ? order.point : order.fulfillmentMode === "pickup" ? "Pickup" : "Dine In"}
+            {order.point
+              ? order.point
+              : order.fulfillmentMode === "delivery"
+                ? "Delivery"
+                : order.fulfillmentMode === "pickup"
+                  ? "Pickup"
+                  : "Dine In"}
           </span>
         </div>
 
@@ -563,9 +583,11 @@ export function OrderTracker({
               <div>
                 <strong>Order Ready!</strong>
                 <p>
-                  {order.fulfillmentMode === "pickup"
-                    ? "Your order is ready for pickup. Check the restaurant’s collection instructions."
-                    : "Your order is ready for serving. Please wait for the restaurant team."}
+                  {order.fulfillmentMode === "delivery"
+                    ? "Your order is ready for delivery. The kitchen will bring it to you."
+                    : order.fulfillmentMode === "pickup"
+                      ? "Your order is ready for pickup. Check the restaurant’s collection instructions."
+                      : "Your order is ready for serving. Please wait for the restaurant team."}
                 </p>
               </div>
             </div>
@@ -575,8 +597,14 @@ export function OrderTracker({
             <div className="tracker-status-box done">
               <CheckCircle2 size={20} />
               <div>
-                <strong>Order Complete</strong>
-                <p>We hope you enjoy your meal! Thank you for dining with us.</p>
+                <strong>
+                  {order.fulfillmentMode === "delivery" ? "Order Delivered" : "Order Complete"}
+                </strong>
+                <p>
+                  {order.fulfillmentMode === "delivery"
+                    ? "Your order has been delivered. We hope you enjoy your meal!"
+                    : "We hope you enjoy your meal! Thank you for dining with us."}
+                </p>
               </div>
             </div>
           )}

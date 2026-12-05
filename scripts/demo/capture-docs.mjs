@@ -28,11 +28,15 @@ const previous = existsSync(manifestPath)
   : { shots: {} };
 const manifest = { version: 1, shots: { ...previous.shots } };
 
-async function enterDemo(page) {
+async function enterDemo(page, door) {
   await page.goto(base + "/demo", { waitUntil: "domcontentloaded" });
   await Promise.all([
     page.waitForURL(/\/dashboard/, { timeout: 90000 }),
-    page.click('button:has-text("Enter the Demo Dashboard")'),
+    page.click(
+      door === "tiffin"
+        ? 'button:has-text("Explore the tiffin dashboard")'
+        : 'button:has-text("Enter the Demo Dashboard")'
+    ),
   ]);
 }
 
@@ -41,6 +45,8 @@ for (const variant of VARIANTS) {
     viewport: variant.viewport,
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
+    // A local production-style server uses a throwaway certificate.
+    ignoreHTTPSErrors: base.startsWith("https://localhost"),
     colorScheme: variant.theme,
   });
   await context.addInitScript((theme) => {
@@ -56,13 +62,14 @@ for (const variant of VARIANTS) {
     document.addEventListener("DOMContentLoaded", () => document.head.appendChild(style));
   });
   const page = await context.newPage();
-  let signedIn = false;
+  let signedIn = null; // null | "restaurant" | "tiffin": the door the session last used
   for (const shot of SHOTS) {
     if (only.size && !only.has(shot.id)) continue;
     if (variant.only && !variant.only.includes(shot.id) && variant.only !== "all") continue;
-    if (shot.auth && !signedIn) {
-      await enterDemo(page);
-      signedIn = true;
+    const door = shot.door === "tiffin" ? "tiffin" : "restaurant";
+    if (shot.auth && signedIn !== door) {
+      await enterDemo(page, door);
+      signedIn = door;
     }
     await page.goto(base + shot.path, { waitUntil: "domcontentloaded", timeout: 120000 });
     await page.waitForTimeout(shot.settle ?? 3500);

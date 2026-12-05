@@ -26,6 +26,22 @@ android {
         targetSdk = 36
         versionCode = playVersionCode
         versionName = playVersionName
+        // Public Firebase Android configuration, not the worker service account.
+        val config = mapOf(
+            "google_app_id" to System.getenv("MM_FCM_APP_ID"),
+            "gcm_defaultSenderId" to System.getenv("MM_FCM_SENDER_ID"),
+            "google_api_key" to System.getenv("MM_FCM_API_KEY"),
+            "project_id" to System.getenv("MM_FCM_PROJECT_ID")
+        )
+        require(config.values.all { it.isNullOrBlank() } || config.values.all { !it.isNullOrBlank() }) {
+            "Supply all four Firebase Android configuration values, or none"
+        }
+        config.forEach { (name, value) ->
+            if (!value.isNullOrBlank()) {
+                require(value.matches(Regex("[A-Za-z0-9:_-]{1,200}"))) { "Invalid Firebase Android config" }
+                resValue("string", name, value)
+            }
+        }
     }
 
     // CI creates unsigned bundles. Only a manual, credentialed release can sign.
@@ -60,10 +76,14 @@ android {
 }
 
 dependencies {
-    // Google's documented TWA helper: launcher, browser selection and verified origin.
-    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.7.4")
-    // Digital Goods API bridge to Google Play Billing (billing 1.2.0 = Play Billing Library 8.3.0, which
-    // Google Play requires for app updates after 2026-08-31). The web app never loads a billing SDK; it
-    // only calls navigator Digital Goods / PaymentRequest, and the server verifies every purchase.
-    implementation("com.google.androidbrowserhelper:billing:1.2.0")
+    testImplementation("junit:junit:4.13.2")
+    // Align the stdlib and legacy JDK variants brought by AndroidX/Billing.
+    // Kotlin 1.8 merged these classes into stdlib; older variants cause duplicate dex classes.
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
+    implementation("androidx.core:core:1.15.0")
+    implementation("androidx.browser:browser:1.8.0")
+    implementation("androidx.webkit:webkit:1.14.0")
+    implementation("com.android.billingclient:billing:8.3.0")
+    // Token-based messaging API; isolate it behind NativePush for the FID transition.
+    implementation("com.google.firebase:firebase-messaging:25.1.3")
 }

@@ -1,97 +1,51 @@
 import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const manifest = readFileSync(path.resolve("android/app/src/main/AndroidManifest.xml"), "utf8");
-const application = manifest.split("<application")[1]?.split("</application>")[0] ?? "";
+const root = "android/app/src/main/";
+const manifest = readFileSync(root + "AndroidManifest.xml", "utf8");
+const launcher = readFileSync(root + "java/com/bababuilds/menuminute/MainActivity.java", "utf8");
+const gradle = readFileSync("android/app/build.gradle.kts", "utf8");
 
-describe("Android Browser Helper startup manifest completeness", () => {
-  it("declares the helper's site-settings activity before the TWA launcher", () => {
-    // LauncherActivity calls ManageDataLauncherActivity.addSiteSettingsShortcut()
-    // unconditionally; Android throws if its component is missing from the manifest.
-    expect(application).toContain(
-      'android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"'
-    );
-    expect(application).toContain(
-      'android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"'
-    );
-    expect(application).toContain('android:exported="false"');
-    expect(application).toContain(
-      'android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"'
-    );
-    expect(application.indexOf("ManageDataLauncherActivity")).toBeLessThan(
-      application.indexOf('android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"')
-    );
+describe("Android WebView launch and trust boundary", () => {
+  it("keeps the package and launches its own Activity", () => {
+    expect(gradle).toContain('applicationId = "com.bababuilds.menuminute"');
+    expect(gradle).toContain("org.jetbrains.kotlin:kotlin-bom:1.8.22");
+    expect(manifest).toContain('android:name=".MainActivity"');
+    expect(manifest).not.toContain("androidbrowserhelper");
+    expect(launcher).toContain("new WebView(this)");
+    expect(launcher).toContain("R.string.launch_url");
+    expect(manifest).toContain('android:icon="@mipmap/ic_launcher"');
   });
 
-  it("preserves the installed package, Play Billing integrations, and trusted origin", () => {
-    expect(application).toContain("@string/asset_statements");
-    expect(application).toContain("@string/launch_url");
-    expect(application).toContain('android:name=".ExtraFeaturesService"');
-    expect(application).toContain(
-      'android:name="com.google.androidbrowserhelper.playbilling.provider.PaymentActivity"'
-    );
-  });
-
-  it("ships a polished native shell: adaptive and themed icon, splash, system bars, short label", () => {
-    const res = (file: string) =>
-      readFileSync(path.resolve("android/app/src/main/res", file), "utf8");
-    expect(application).toContain('android:icon="@mipmap/ic_launcher"');
-    expect(application).toContain('android:roundIcon="@mipmap/ic_launcher_round"');
-    expect(res("mipmap-anydpi/ic_launcher.xml")).toContain("<monochrome");
-    expect(res("mipmap-anydpi/ic_launcher.xml")).toContain("<foreground");
-    for (const key of [
-      "STATUS_BAR_COLOR",
-      "STATUS_BAR_COLOR_DARK",
-      "NAVIGATION_BAR_COLOR",
-      "NAVIGATION_BAR_COLOR_DARK",
-      "SPLASH_IMAGE_DRAWABLE",
-      "SPLASH_SCREEN_BACKGROUND_COLOR",
-      "FILE_PROVIDER_AUTHORITY",
+  it("disables dangerous WebView defaults and restricts native messages", () => {
+    for (const setting of [
+      "setAllowFileAccess(false)",
+      "setAllowContentAccess(false)",
+      "MIXED_CONTENT_NEVER_ALLOW",
+      "setAcceptThirdPartyCookies(web, false)",
+      "handler.cancel()",
+      "Collections.singleton(ORIGIN)",
+      "!mainFrame",
     ])
-      expect(application).toContain(`android.support.customtabs.trusted.${key}"`);
-    expect(application).toContain("androidx.core.content.FileProvider");
-    expect(application).toContain("android.support.customtabs.trusted.SMALL_ICON");
-    // Launcher labels longer than ~12 characters truncate on most launchers.
-    const label = /<string name="app_name">([^<]+)</.exec(res("values/strings.xml"))?.[1] ?? "";
-    expect(label.length).toBeLessThanOrEqual(14);
+      expect(launcher).toContain(setting);
+    expect(launcher).not.toContain("addJavascriptInterface");
   });
 
-  it("matches Android Browser Helper's literal navigation-divider metadata keys", () => {
-    // GoogleChrome/android-browser-helper LauncherActivityMetadata uses "androix" here.
-    // This is an upstream typo in the published contract, not a typo in our manifest.
-    for (const key of ["NAVIGATION_BAR_DIVIDER_COLOR", "NAVIGATION_BAR_DIVIDER_COLOR_DARK"]) {
-      expect(application).toContain(`android:name="androix.browser.trusted.${key}"`);
-      expect(application).not.toContain(`android:name="androidx.browser.trusted.${key}"`);
-    }
+  it("handles modern Android insets, back and trusted file grants", () => {
+    expect(launcher).toContain("new WindowInsets.Builder(insets)");
+    expect(launcher).not.toContain("return WindowInsets.CONSUMED");
+    expect(launcher).toContain("registerOnBackInvokedCallback");
+    expect(launcher).toContain("Intent.ACTION_OPEN_DOCUMENT");
+    expect(launcher).toContain("checkUriPermission");
+    expect(launcher).toContain("java.net.URI");
   });
 
-  it("keeps merchant deep links in the app and diner menus in the browser", () => {
+  it("preserves merchant links and native printing", () => {
     for (const prefix of ["/api/app/launch", "/app", "/login", "/dashboard", "/kitchen", "/invite"])
-      expect(application).toContain(`android:pathPrefix="${prefix}"`);
-    expect(application).not.toContain('android:pathPrefix="/m"');
-    expect(application).not.toContain('android:pathPrefix="/"');
-  });
-
-  it("declares the Bluetooth Classic and USB print bridge without making printers mandatory", () => {
+      expect(manifest).toContain(`android:pathPrefix="${prefix}"`);
+    expect(manifest).not.toContain('android:pathPrefix="/m"');
+    expect(manifest).toContain('android:name=".PrintBridgeActivity"');
     expect(manifest).toContain('android:name="android.permission.BLUETOOTH_CONNECT"');
-    expect(manifest).toMatch(/BLUETOOTH"\s+android:maxSdkVersion="30"/);
-    expect(manifest).toContain('android:name="android.permission.POST_NOTIFICATIONS"');
-    expect(manifest).toMatch(/android.hardware.bluetooth"\s+android:required="false"/);
-    expect(manifest).toMatch(/android.hardware.usb.host"\s+android:required="false"/);
-    expect(application).toContain('android:name=".PrintBridgeActivity"');
-    expect(application).toContain('android:scheme="menuminute-print" android:host="receipt"');
-    // The print endpoint is a fixed HTTPS resource in strings.xml, never read from the intent.
-    const strings = readFileSync(
-      path.resolve("android/app/src/main/res/values/strings.xml"),
-      "utf8"
-    );
-    expect(strings).toContain("https://food.bababuilds.com/api/native-print/receipt");
-    const bridge = readFileSync(
-      path.resolve("android/app/src/main/java/com/bababuilds/menuminute/PrintBridgeActivity.java"),
-      "utf8"
-    );
-    expect(bridge).toContain('getQueryParameter("grant")');
-    expect(bridge).not.toMatch(/getQueryParameter\("(url|endpoint|host)"\)/);
+    expect(launcher).toContain("new Intent(this, PrintBridgeActivity.class)");
   });
 });

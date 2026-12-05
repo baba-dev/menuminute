@@ -1,9 +1,10 @@
 import type { Schedule } from "@/modules/menu-product/contracts";
+import type { FulfillmentMode } from "@/modules/orders/contracts";
 
 export type OutletType =
   "restaurant" | "cafe" | "takeout" | "cloud_kitchen" | "hotel" | "mixed" | "tiffin";
 
-export type FulfillmentMode = "dine_in" | "pickup";
+export type { FulfillmentMode };
 
 export interface WizardDraft {
   name: string;

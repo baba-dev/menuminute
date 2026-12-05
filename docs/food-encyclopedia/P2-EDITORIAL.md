@@ -8,8 +8,8 @@ Draft -> Submit for review -> Distinct human superadmin approval -> Publish immu
 
 ## Migration ownership and dependency
 
-- P2 reserves **0118_food_encyclopedia_editorial**. Concurrent Tiffin [PR #366](https://github.com/baba-dev/menuminute/pull/366) contains 0115 and 0116.
-- The migration journal and final SHA **must be reconciled after #366** before merging P2. P2 cannot be merged/deployed against a migration history that skips 0115/0116. Do not force-merge around the ledger.
+- P2 appends **0132_food_encyclopedia_editorial** after main's 0131 migration. Tiffin [PR #366](https://github.com/baba-dev/menuminute/pull/366) is merged; its 0116/0117 entries and all subsequent entries are preserved.
+- Recheck the migration journal against main before merging. Do not force-merge around the ledger.
 - All P2 SQL is additive; app/worker have no direct table privileges. Existing merchant schemas, orders, checkout and ERP remain untouched. The migration owner installs only reviewed SQL after a verified encrypted off-host backup.
 - Reviews use session + active 2FA + one-use step-up via app_private.require_step_up(), with source and actor audit in the same transaction. A reviewer cannot approve their own authored revision.
 
@@ -31,4 +31,4 @@ Use frozen-lockfile install, TypeScript, lint/Prettier, Vitest integration, ARM6
 - Public pages fail closed on missing migration or empty editorial store. Search excludes unapproved data, ad slots remain inactive.
 - The editorial form requires manual explicit Save with step-up; unattended autosave is intentionally not enabled, to avoid bypassing one-use administrator verification.
 - A separate independently approved superadmin is necessary to approve an author's submission; never self-approve.
-- **Migration dependency**: PR #366 has 0115/0116 but another branch added 0115 receipt UPI to current main. Coordinate migration renumbering and journal sequence before merging P2; no merge/deploy until conflict resolved.
+- **Migration dependency**: reconciled with main through 0131. The former 0118 editorial reservation was never deployed; it is now 0132. Final-SHA CI and independent security review remain required.

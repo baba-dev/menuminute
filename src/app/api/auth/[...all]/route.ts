@@ -6,6 +6,7 @@ import { TERMS_VERSION } from "@/content/legal";
 import { env } from "@/lib/config/env";
 import { demoAuthPathAllowed, isDemoActor } from "@/modules/demo/guard";
 import { auth } from "@/lib/auth";
+import { boundedBytes } from "@/lib/bounded-input";
 const handler = toNextJsHandler(authServer);
 export const GET = observedRoute(handler.GET);
 async function observed_POST(request: Request) {
@@ -20,6 +21,15 @@ async function observed_POST(request: Request) {
       { message: "Authentication temporarily unavailable" },
       { status: 503, headers: { "cache-control": "no-store" } }
     );
+  }
+  if (new URL(request.url).pathname.endsWith("/android-handoff")) {
+    try {
+      if (!request.headers.get("content-type")?.startsWith("application/json"))
+        return Response.json({ message: "JSON required" }, { status: 415 });
+      await boundedBytes(request.clone(), 1024);
+    } catch {
+      return Response.json({ message: "Invalid request body" }, { status: 400 });
+    }
   }
   // Public demo: a demo session may not change credentials, email, MFA or delete the account.
   if (env.DEMO_MODE_ENABLED && !demoAuthPathAllowed(new URL(request.url).pathname)) {

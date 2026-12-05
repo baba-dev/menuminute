@@ -1,6 +1,6 @@
 import { processMedia } from "../media/worker";
 import { processImport } from "../menu-import/engine";
-import { demoModeEnabled, resetDemoOutlet } from "../demo/reset";
+import { demoModeEnabled, resetDemoOutlet, resetDemoTiffinOutlet } from "../demo/reset";
 import { startDemoResetScheduler } from "../demo/reset-scheduler";
 import { logger } from "@/lib/logger";
 import { Pool } from "pg";
@@ -12,6 +12,12 @@ import {
   PLAN_OVERFLOW_INTERVAL_MS,
 } from "./schedule-policy";
 import { planOverflowSweepEnabled, reconcilePlanOverflow } from "../plans/overflow";
+import { TIFFIN_ADDRESS_RETENTION_DAYS } from "../tiffin/contracts";
+import { tiffinFlagOn } from "../tiffin/dashboard-access";
+
+/** Subscription meals are booked this many days ahead, every 15 minutes. */
+const TIFFIN_MATERIALIZE_HORIZON_DAYS = 7;
+const TIFFIN_MATERIALIZE_INTERVAL_MS = 15 * 60 * 1000;
 const queueData = z
   .object({
     eventId: z.uuid(),
@@ -390,6 +396,12 @@ export async function startWorker(
       .query("select app_private.kitchen_prune_events()")
       .then(() => pool.query("select app_private.prune_table_signals()"))
       .then(() => pool.query("select app_private.guest_device_prune()"))
+      // Tiffin delivery addresses/notes and guest phone numbers are kept 90 days after the meal date.
+      .then(() =>
+        pool.query("select app_private.tiffin_scrub_addresses($1::integer)", [
+          TIFFIN_ADDRESS_RETENTION_DAYS,
+        ])
+      )
       .catch(() =>
         console.error("Kitchen, table-signal or device retention maintenance unavailable")
       )
@@ -409,7 +421,12 @@ export async function startWorker(
   });
   const demoScheduler = startDemoResetScheduler({
     enabled: demoEnabled,
-    run: () => resetDemoOutlet(pool),
+    run: async () => {
+      const summary = await resetDemoOutlet(pool);
+      // The Tiffin demo outlet (ADR 033) is reset right after; null while it is not provisioned.
+      const tiffin = await resetDemoTiffinOutlet(pool);
+      return tiffin ? { ...summary, tiffinSeededBookings: tiffin["seededBookings"] ?? 0 } : summary;
+    },
     onSuccess: (summary) => {
       logger.info("Public demo reset and kitchen freshness verified", {
         event: "demo.reset.succeeded",
@@ -438,6 +455,34 @@ export async function startWorker(
   };
   const overflowTimer = setInterval(overflowTick, PLAN_OVERFLOW_INTERVAL_MS);
   overflowTick();
+  // Tiffin subscriptions: book each due meal (7 days ahead) before its cutoff. Inert unless TIFFIN_ENABLED.
+  // Idempotent in PostgreSQL (one row per subscription and date, per-meal sub-transactions), so overlapping or
+  // repeated ticks and worker restarts cannot double-book or double-charge. Logs counts only, never customer data.
+  let subscriptionRun: Promise<unknown> | undefined;
+  const subscriptionTick = () => {
+    if (stopping || subscriptionRun || !tiffinFlagOn()) return;
+    subscriptionRun = pool
+      .query<{ r: Record<string, number> }>(
+        "select app_private.tiffin_materialize(clock_timestamp(), $1::integer) as r",
+        [TIFFIN_MATERIALIZE_HORIZON_DAYS]
+      )
+      .then((result) =>
+        logger.info("Tiffin subscription meals materialized", {
+          event: "tiffin.materialize",
+          counts: result.rows[0]?.r ?? {},
+        })
+      )
+      .catch((error: unknown) =>
+        logger.error("Tiffin subscription materialization failed; will retry", error, {
+          event: "tiffin.materialize.failed",
+        })
+      )
+      .finally(() => {
+        subscriptionRun = undefined;
+      });
+  };
+  const subscriptionTimer = setInterval(subscriptionTick, TIFFIN_MATERIALIZE_INTERVAL_MS);
+  subscriptionTick();
   return {
     pool,
     worker,
@@ -450,8 +495,9 @@ export async function startWorker(
       clearInterval(mediaTimer);
       clearInterval(maintenanceTimer);
       clearInterval(overflowTimer);
+      clearInterval(subscriptionTimer);
       await demoScheduler.close();
-      await Promise.all([pending, mediaPending, maintenance, overflowSweep]);
+      await Promise.all([pending, mediaPending, maintenance, overflowSweep, subscriptionRun]);
       await Promise.all([worker.close(), importWorker.close()]);
       await Promise.all([producer.close(), importProducer.close()]);
       await pool.end();
