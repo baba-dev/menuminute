@@ -11,6 +11,7 @@
 - POS unknown-order submissions can be checked by original key through a scoped read-only ledger lookup; a second sale is blocked while in-memory recovery is pending. Kitchen rejects malformed/stale data and prevents new commands during recovery.
 - B7 adds bounded single-flight reads and one-attempt mutation timeouts, private anonymous native startup timing markers, and an isolated eight-hour telemetry sampler with non-certifying summary.
 - B8 adds release-source, merged APK permission and privacy checks, signed-artifact provenance requirements, protected exact-run internal-draft approval and a private operator QA evidence manifest.
+- The native error screen now offers **Show technical details**: failing request (path only), HTTP status/reason, an allow-list of response headers including `cf-ray`, whether the response carried the app's own security headers (distinguishes an edge-generated 5xx from an app error), recent sub-resource failures and page script errors, plus app/Android/WebView versions. Nothing is uploaded or persisted; text leaves the device only through Copy or Share, with queries, long identifiers and cookies stripped.
 
 ## Not implied by a successful build
 
