@@ -995,6 +995,13 @@
       "when": 1798463200058,
       "tag": "0142_food_menu_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1798463200059,
+      "tag": "0143_food_aggregate_analytics",
+      "breakpoints": true
     }
   ]
 }

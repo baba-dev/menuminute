@@ -24,6 +24,8 @@ import {
   getPublicFoodRedirect,
   listRelatedPublishedFood,
 } from "@/modules/food-encyclopedia/editorial-service";
+import { atlasAnalyticsEnabled } from "@/modules/food-encyclopedia/analytics";
+import { AtlasArticleView } from "@/components/encyclopedia/atlas-events";
 import { safeJsonLd, PUBLIC_ORIGIN } from "@/lib/marketing/seo";
 
 export const dynamic = "force-dynamic";
@@ -128,6 +130,7 @@ export default async function AtlasEditorialArticle({ params }: { params: Params
         ]}
       />
       {!indexed && <AtlasPreviewNotice />}
+      {indexed && atlasAnalyticsEnabled() && <AtlasArticleView key={entry.id} kind={entry.kind} slug={entry.slug} />}
       <AtlasArticleHero entry={entry} />
       <AtlasFacts entry={entry} />
       <section className="atlas-quick-answer" aria-label="Quick answer">
@@ -135,7 +138,7 @@ export default async function AtlasEditorialArticle({ params }: { params: Params
         <h2>What to know</h2>
         <p>{entry.description}</p>
       </section>
-      <AtlasArticleSections entry={entry} related={related} />
+      <AtlasArticleSections entry={entry} related={related} analytics={atlasAnalyticsEnabled()} />
       {(kind === "cuisines" || kind === "ingredients") && related.length > 0 && (
         <section className="atlas-content-section">
           <AtlasSectionHeading

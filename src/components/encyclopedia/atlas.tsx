@@ -1,3 +1,5 @@
+import { AtlasSearchInput } from "./atlas-search-input";
+import { AtlasSignupLink } from "./atlas-events";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -124,14 +126,7 @@ export function AtlasSearchForm({
       <label htmlFor={compact ? "atlas-search-compact" : "atlas-search-main"} className="sr-only">
         Search food guides
       </label>
-      <input
-        id={compact ? "atlas-search-compact" : "atlas-search-main"}
-        name="q"
-        type="search"
-        maxLength={100}
-        placeholder="Search dishes, ingredients, cuisines..."
-        defaultValue={defaultValue}
-      />
+      <AtlasSearchInput id={compact ? "atlas-search-compact" : "atlas-search-main"} defaultValue={defaultValue} />
       <button type="submit" aria-label="Search the encyclopedia">
         <ArrowRight size={23} aria-hidden="true" />
       </button>
@@ -262,19 +257,14 @@ export function AtlasFacts({ entry }: { entry: FoodEntry }) {
     </div>
   );
 }
-export function AtlasArticleCTA() {
+export function AtlasArticleCTA({ entry, analytics = false }: { entry?: FoodEntry; analytics?: boolean } = {}) {
   return (
     <div className="atlas-owner-cta">
       <div>
         <span className="atlas-kicker">MADE FOR RESTAURANTS TOO</span>
         <h3>Make your menu just as easy to understand.</h3>
       </div>
-      <Link
-        className="atlas-button"
-        href="/register?utm_source=atlas&utm_medium=editorial&utm_campaign=food_encyclopedia"
-      >
-        Create free menu <ArrowRight size={19} aria-hidden="true" />
-      </Link>
+      {entry?.status === "published" ? <AtlasSignupLink kind={entry.kind} slug={entry.slug} enabled={analytics}>Create free menu <ArrowRight size={19} aria-hidden="true" /></AtlasSignupLink> : <Link className="atlas-button" href="/register">Create free menu <ArrowRight size={19} aria-hidden="true" /></Link>}
     </div>
   );
 }
@@ -294,9 +284,11 @@ export function AtlasAdReservation({ kind }: { kind: "inline" | "sidebar" | "hor
 export function AtlasArticleSections({
   entry,
   related,
+  analytics = false,
 }: {
   entry: FoodEntry;
   related?: FoodEntry[];
+  analytics?: boolean;
 }) {
   return (
     <div className="atlas-article-layout">
@@ -360,7 +352,7 @@ export function AtlasArticleSections({
             Editorial demonstration only. This guide is not independently reviewed.
           </p>
         )}
-        <AtlasArticleCTA />
+        <AtlasArticleCTA entry={entry} analytics={analytics} />
       </article>
       <aside className="atlas-article-aside" aria-label="Related reading">
         <div className="atlas-aside-card">

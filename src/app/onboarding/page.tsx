@@ -1,3 +1,4 @@
+import { recordAtlasAccount } from "@/modules/food-encyclopedia/analytics";
 import { auth } from "@/lib/auth";
 import Link from "next/link";
 import { listOrganizations } from "@/modules/organizations/service";
@@ -13,11 +14,12 @@ export const metadata = { title: "Set up your outlet — MenuMinute" };
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ quick?: string }>;
+  searchParams: Promise<{ quick?: string; atlas?: string }>;
 }) {
-  const { quick } = await searchParams;
+  const { quick, atlas } = await searchParams;
   const session = await auth();
   if (!session?.user.id) redirect("/login?next=%2Fonboarding");
+  if (atlas === "1") await recordAtlasAccount({ userId: session.user.id, sessionId: session.session.id }).catch(() => undefined);
   const memberships = await listOrganizations({ userId: session.user.id });
   if (memberships.some((org) => org.isActive && org.role === "owner"))
     redirect("/dashboard/organization");
