@@ -180,10 +180,10 @@ def exact_new_snapshot(before, after, stage):
 
 
 def verify_snapshot_payload(snapshot_id, stage):
-    # Restic ls with the exact small staging path avoids enumerating all media
-    # and detects a wrapper exclusion that only stores an empty root directory.
-    raw = command([str(WRAPPER), "ls", "--json", snapshot_id, str(stage)],
-                  env=restic_env(), timeout=300)
+    # --recursive includes nested config/web.env and config/worker.env.
+    # Keep the exact staging path filter to avoid enumerating all private media.
+    raw = command([str(WRAPPER), "ls", "--json", "--recursive",
+                   snapshot_id, str(stage)], env=restic_env(), timeout=300)
     stored_paths = set()
     for line in (raw or "").splitlines():
         try:
