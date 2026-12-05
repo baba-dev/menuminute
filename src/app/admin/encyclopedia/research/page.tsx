@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { verifySuperAdmin } from "@/lib/admin-guard";
+import { verifyEditorialActor } from "@/modules/food-encyclopedia/role-service";
+import { editorialCan } from "@/modules/food-encyclopedia/roles";
 import { listResearch } from "@/modules/food-encyclopedia/research-service";
 import { foodKinds } from "@/modules/food-encyclopedia/contracts";
 import { requestResearch } from "./actions";
@@ -10,16 +11,18 @@ const field =
   "w-full rounded-xl border border-stone-300 bg-white p-3 text-sm dark:border-stone-700 dark:bg-stone-950";
 export default async function ResearchDesk({
   searchParams,
+  basePath = "/admin/encyclopedia",
 }: {
   searchParams: Promise<{ error?: string }>;
+  basePath?: "/admin/encyclopedia" | "/editorial";
 }) {
-  const actor = await verifySuperAdmin();
+  const actor = await verifyEditorialActor();
   const params = await searchParams;
   const enabled = process.env["FOOD_RESEARCH_ENABLED"] === "true";
   const jobs = await listResearch(actor).catch(() => null);
   return (
     <div className="space-y-6">
-      <Link href="/admin/encyclopedia" className="text-sm font-semibold underline">
+      <Link href={basePath} className="text-sm font-semibold underline">
         All guides
       </Link>
       <header>
@@ -44,10 +47,10 @@ export default async function ResearchDesk({
       </p>
       {!jobs && <p role="alert">Research storage is unavailable.</p>}
       <form
-        action={requestResearch}
+        action={requestResearch.bind(null, basePath)}
         className="space-y-4 rounded-2xl border border-stone-200 p-5 dark:border-stone-800"
       >
-        <fieldset disabled={!enabled || !jobs} className="space-y-4">
+        <fieldset disabled={!enabled || !jobs || !editorialCan(actor.roles, "research")} className="space-y-4">
           <label className="block">
             Topic
             <input className={field} name="title" required maxLength={100} />
@@ -110,10 +113,10 @@ export default async function ResearchDesk({
               <strong>{job.title}</strong>
               <p className="text-sm capitalize">{job.status}</p>
             </div>
-            {job.status === "completed" && (
+            {job.status === "completed" && editorialCan(actor.roles, "create") && (
               <Link
                 className="underline"
-                href={"/admin/encyclopedia/new?research=" + encodeURIComponent(job.id)}
+                href={basePath + "/new?research=" + encodeURIComponent(job.id)}
               >
                 Open candidate
               </Link>

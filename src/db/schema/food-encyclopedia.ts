@@ -146,3 +146,14 @@ export const foodResearchJobs = pgTable(
   },
   (t) => [unique("food_research_jobs_actor_id_request_key_key").on(t.actorId, t.requestKey)]
 );
+
+export const foodEditorialRoles = pgTable(
+  "food_editorial_roles",
+  {
+    userId: text("user_id").notNull(),
+    role: text("role").notNull(),
+    grantedBy: text("granted_by").notNull(),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [unique("food_editorial_roles_user_id_role_key").on(t.userId, t.role)]
+);

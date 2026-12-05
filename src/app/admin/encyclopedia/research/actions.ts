@@ -1,12 +1,15 @@
 "use server";
 
-import { verifySuperAdmin } from "@/lib/admin-guard";
+import { verifyEditorialActor } from "@/modules/food-encyclopedia/role-service";
+import { editorialCan } from "@/modules/food-encyclopedia/roles";
 import { enqueueResearch } from "@/modules/food-encyclopedia/research-service";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-export async function requestResearch(form: FormData) {
-  const actor = await verifySuperAdmin();
+export async function requestResearch(base: "/admin/encyclopedia" | "/editorial", form: FormData) {
+  const actor = await verifyEditorialActor();
+  const basePath = base === "/editorial" ? base : "/admin/encyclopedia";
+  if (!editorialCan(actor.roles, "research")) redirect(basePath + "/research?error=1");
   try {
     await enqueueResearch(
       actor,
@@ -19,8 +22,8 @@ export async function requestResearch(form: FormData) {
       crypto.randomUUID()
     );
   } catch {
-    redirect("/admin/encyclopedia/research?error=1");
+    redirect(basePath + "/research?error=1");
   }
-  revalidatePath("/admin/encyclopedia/research");
-  redirect("/admin/encyclopedia/research");
+  revalidatePath(basePath + "/research");
+  redirect(basePath + "/research");
 }

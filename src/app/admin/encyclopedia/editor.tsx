@@ -26,6 +26,7 @@ import {
   type FoodWorkflowStatus,
 } from "@/modules/food-encyclopedia/editorial-contracts";
 import { submitEditorialAction, type EditorialActionRequest } from "./actions";
+import { editorialCan, type EditorialRole } from "@/modules/food-encyclopedia/roles";
 
 type History = {
   id: string;
@@ -43,6 +44,8 @@ type Props = {
   status: FoodWorkflowStatus;
   versions: History[];
   publishedRevisionId: string | null;
+  basePath?: "/admin/encyclopedia" | "/editorial";
+  roles?: EditorialRole[];
 };
 const field =
   "rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-offset-2 focus-visible:outline-orange-500 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100";
@@ -69,8 +72,12 @@ export function EditorialEditor({
   status,
   versions,
   publishedRevisionId,
+  basePath = "/admin/encyclopedia",
+  roles = ["administrator"],
 }: Props) {
   const router = useRouter();
+  const can = (action: string) => editorialCan(roles, action);
+  const canEdit = can("save");
   const [draft, setDraft] = useState<FoodDraft>(initial);
   const [savedDraft, setSavedDraft] = useState(initial);
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
@@ -87,7 +94,7 @@ export function EditorialEditor({
   const [currentStatus, setStatus] = useState(status);
   const [busy, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; value: string } | null>(null);
-  const [view, setView] = useState<"edit" | "preview">("edit");
+  const [view, setView] = useState<"edit" | "preview">(canEdit ? "edit" : "preview");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [license, setLicense] = useState<"owned" | "commissioned" | "cc0" | "cc-by" | "licensed">(
     "owned"
@@ -105,7 +112,7 @@ export function EditorialEditor({
     action: EditorialActionRequest["action"],
     extra: Partial<EditorialActionRequest> = {}
   ) {
-    if (busy) return;
+    if (busy || !can(action)) return;
     setMessage(null);
     const isContent = ["create", "save", "import"].includes(action);
     const parsed = isContent ? FoodDraftSchema.safeParse(draft) : null;
@@ -154,7 +161,7 @@ export function EditorialEditor({
       if (result.version !== undefined) setActualVersion(result.version);
       if (result.status) setStatus(result.status as FoodWorkflowStatus);
       if (!id) {
-        router.push("/admin/encyclopedia/" + result.id);
+        router.push(basePath + "/" + result.id);
         return;
       }
       router.refresh();
@@ -165,7 +172,7 @@ export function EditorialEditor({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/admin/encyclopedia"
+          href={basePath}
           onClick={(event) => {
             if (dirty && !window.confirm("Discard unsaved editorial changes?"))
               event.preventDefault();
@@ -198,6 +205,7 @@ export function EditorialEditor({
         <div className="flex gap-2">
           <button
             type="button"
+            disabled={!canEdit}
             onClick={() => setView("edit")}
             aria-pressed={view === "edit"}
             className={`rounded-xl px-4 py-2 text-sm font-bold ${view === "edit" ? "bg-orange-600 text-white" : "bg-stone-200 dark:bg-stone-800"}`}
@@ -233,7 +241,7 @@ export function EditorialEditor({
         </div>
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-        {view === "edit" ? (
+        {view === "edit" && canEdit ? (
           <div className="space-y-6">
             <section className={panel}>
               <h2 className="font-display mb-5 flex items-center gap-2 text-xl font-bold">
@@ -552,48 +560,7 @@ export function EditorialEditor({
                   onChange={(e) => update("imageAlt", e.target.value || undefined)}
                 />
               </label>
-              {id && draft.imagePath && (
-                <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
-                  <h3 className="font-semibold">Verify rights before approval</h3>
-                  <p className="my-2 text-xs">
-                    The operator must verify original asset provenance or a valid license. This
-                    control records an accountable rights attestation; it does not obtain a license.
-                  </p>
-                  <label className={subtle + " block"}>
-                    License category
-                    <select
-                      value={license}
-                      className={field + " mt-1 w-full"}
-                      onChange={(e) => setLicense(e.target.value as typeof license)}
-                    >
-                      {["owned", "commissioned", "cc0", "cc-by", "licensed"].map((k) => (
-                        <option value={k} key={k}>
-                          {k}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={subtle + " mt-3 block"}>
-                    Attribution or license reference
-                    <input
-                      value={attribution}
-                      className={field + " mt-1 w-full"}
-                      onChange={(e) => setAttribution(e.target.value)}
-                      maxLength={240}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      run("media.approve", { path: draft.imagePath, license, attribution })
-                    }
-                    className="mt-3 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Attest artwork rights
-                  </button>
-                </div>
-              )}
+
             </section>
           </div>
         ) : (
@@ -659,11 +626,58 @@ export function EditorialEditor({
               <div className="my-8 border-t border-stone-300 pt-4 text-xs">
                 <strong>References:</strong> {draft.sourceUrls.length} sources submitted for
                 editorial review.
+                <ul className="mt-3 space-y-1">
+                  {draft.sourceUrls.map((url, index) => (
+                    <li key={index} className="break-all">{url}</li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>
         )}
         <aside className="space-y-5">
+              {id && draft.imagePath && can("media.approve") && (
+                <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+                  <h3 className="font-semibold">Verify rights before approval</h3>
+                  <p className="my-2 text-xs">
+                    The operator must verify original asset provenance or a valid license. This
+                    control records an accountable rights attestation; it does not obtain a license.
+                  </p>
+                  <label className={subtle + " block"}>
+                    License category
+                    <select
+                      value={license}
+                      className={field + " mt-1 w-full"}
+                      onChange={(e) => setLicense(e.target.value as typeof license)}
+                    >
+                      {["owned", "commissioned", "cc0", "cc-by", "licensed"].map((k) => (
+                        <option value={k} key={k}>
+                          {k}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className={subtle + " mt-3 block"}>
+                    Attribution or license reference
+                    <input
+                      value={attribution}
+                      className={field + " mt-1 w-full"}
+                      onChange={(e) => setAttribution(e.target.value)}
+                      maxLength={240}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy || dirty}
+                    onClick={() =>
+                      run("media.approve", { path: draft.imagePath, license, attribution })
+                    }
+                    className="mt-3 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    Attest artwork rights
+                  </button>
+                </div>
+              )}
           <section className={panel}>
             <h2 className="font-display flex items-center gap-2 text-lg font-bold">
               <ShieldCheck size={19} className="text-orange-600" />
@@ -703,7 +717,7 @@ export function EditorialEditor({
             <div className="mt-4 grid gap-2">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !can(id ? "save" : "create")}
                 onClick={() => run(id ? "save" : "create")}
                 className="rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
               >
@@ -713,7 +727,7 @@ export function EditorialEditor({
                 <>
                   <button
                     type="button"
-                    disabled={busy || dirty || currentStatus !== "draft" || issues.length > 0}
+                    disabled={busy || dirty || !can("submit") || currentStatus !== "draft" || issues.length > 0}
                     onClick={() => run("submit")}
                     className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700"
                   >
@@ -721,7 +735,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || dirty || currentStatus !== "in_review"}
+                    disabled={busy || dirty || !can("approve") || currentStatus !== "in_review"}
                     onClick={() => run("approve")}
                     className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700"
                   >
@@ -729,7 +743,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || dirty || currentStatus !== "approved"}
+                    disabled={busy || dirty || !can("publish") || currentStatus !== "approved"}
                     onClick={() => run("publish")}
                     className="rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
                   >
@@ -737,7 +751,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || dirty || !publishedRevisionId}
+                    disabled={busy || dirty || !can("unpublish") || !publishedRevisionId}
                     onClick={() => run("unpublish")}
                     className="rounded-xl border border-rose-400 px-4 py-3 text-sm font-semibold text-rose-700 disabled:opacity-40"
                   >
@@ -776,7 +790,7 @@ export function EditorialEditor({
                         <button
                           type="button"
                           onClick={() => run("restore", { revisionId: v.id })}
-                          disabled={busy || dirty || v.id === publishedRevisionId}
+                          disabled={busy || dirty || !can("restore") || v.id === publishedRevisionId}
                           className="mt-2 text-orange-700 underline disabled:opacity-40 dark:text-orange-300"
                         >
                           Restore this approved version
