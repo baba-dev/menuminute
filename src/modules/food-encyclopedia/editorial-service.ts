@@ -140,3 +140,18 @@ export async function listPublishedFoodSitemap(
     return [];
   }
 }
+
+export async function listRelatedPublishedFood(kind: FoodKind, slug: string): Promise<FoodEntry[]> {
+  try {
+    const result = await getPool().query<{ entry: unknown }>(
+      "select entry from app_private.food_public_related($1,$2,$3)",
+      [kind, slug, 6]
+    );
+    return result.rows.flatMap(({ entry }) => {
+      const parsed = parseFoodRow(entry);
+      return parsed ? [parsed] : [];
+    });
+  } catch {
+    return [];
+  }
+}

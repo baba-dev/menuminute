@@ -30,6 +30,20 @@ export default async function AtlasSearch({
       </section>
       <AtlasSearchForm defaultValue={q} compact />
       {q && (
+        <nav className="atlas-filter-nav" aria-label="Filter search results">
+          {["", ...foodKinds].map((filter) => (
+            <Link
+              key={filter}
+              className="atlas-filter"
+              aria-current={(kind ?? "") === filter ? "page" : undefined}
+              href={"/explore/search?q=" + encodeURIComponent(q) + (filter ? "&kind=" + filter : "")}
+            >
+              {filter || "All topics"}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {q && (
         <p className="atlas-result-summary">
           {items.length} reviewed guides matching <strong>{q}</strong>
         </p>
@@ -54,7 +68,7 @@ export default async function AtlasSearch({
         {page > 1 && (
           <Link
             className="atlas-filter"
-            href={"/explore/search?q=" + encodeURIComponent(q) + "&page=" + (page - 1)}
+            href={"/explore/search?q=" + encodeURIComponent(q) + "&page=" + (page - 1) + (kind ? "&kind=" + kind : "")}
           >
             Previous
           </Link>
@@ -62,7 +76,7 @@ export default async function AtlasSearch({
         {hasNext && (
           <Link
             className="atlas-filter"
-            href={"/explore/search?q=" + encodeURIComponent(q) + "&page=" + (page + 1)}
+            href={"/explore/search?q=" + encodeURIComponent(q) + "&page=" + (page + 1) + (kind ? "&kind=" + kind : "")}
           >
             Next
           </Link>

@@ -1401,3 +1401,21 @@ html[data-theme="dark"] .atlas-root,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* P3 editorial answer card: readable in both Atlas palettes. */
+.atlas-quick-answer {
+  margin: 2rem 0;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border: 1px solid var(--atlas-line);
+  border-inline-start: 4px solid var(--atlas-ember-strong);
+  border-radius: 1rem;
+  background: var(--atlas-surface);
+}
+.atlas-quick-answer h2 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: clamp(1.4rem, 3vw, 2.2rem);
+}
+.atlas-quick-answer p {
+  max-width: 65ch;
+  font-size: 1.05rem;
+}
