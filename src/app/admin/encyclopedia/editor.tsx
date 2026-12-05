@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -72,6 +72,17 @@ export function EditorialEditor({
 }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<FoodDraft>(initial);
+  const [savedDraft, setSavedDraft] = useState(initial);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
+  useEffect(() => {
+    if (!dirty) return;
+    const protect = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [dirty]);
   const [actualVersion, setActualVersion] = useState(version);
   const [currentStatus, setStatus] = useState(status);
   const [busy, startTransition] = useTransition();
@@ -110,6 +121,10 @@ export function EditorialEditor({
       });
       return;
     }
+    if (!isContent && dirty) {
+      setMessage({ ok: false, value: "Save your changes before acting on a stored revision." });
+      return;
+    }
     if (action === "submit" && issues.length) {
       setMessage({
         ok: false,
@@ -135,6 +150,7 @@ export function EditorialEditor({
         ok: true,
         value: "Recorded. Review the updated workflow state before the next action.",
       });
+      if (isContent) setSavedDraft(draft);
       if (result.version !== undefined) setActualVersion(result.version);
       if (result.status) setStatus(result.status as FoodWorkflowStatus);
       if (!id) {
@@ -150,12 +166,18 @@ export function EditorialEditor({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/admin/encyclopedia"
+          onClick={(event) => {
+            if (dirty && !window.confirm("Discard unsaved editorial changes?")) event.preventDefault();
+          }}
           className="inline-flex items-center gap-2 text-sm font-semibold text-stone-600 hover:text-orange-700 dark:text-stone-300"
         >
           <ArrowLeft size={18} />
           All guides
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          <span role="status" className="text-xs font-medium text-stone-600 dark:text-stone-400">
+            {dirty ? "Unsaved changes" : id ? "Saved revision" : "New draft"}
+          </span>
           <Status status={currentStatus} />
           <span className="font-mono text-xs text-stone-500">v{actualVersion}</span>
         </div>
@@ -690,7 +712,7 @@ export function EditorialEditor({
                 <>
                   <button
                     type="button"
-                    disabled={busy || currentStatus !== "draft" || issues.length > 0}
+                    disabled={busy || dirty || currentStatus !== "draft" || issues.length > 0}
                     onClick={() => run("submit")}
                     className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700"
                   >
@@ -698,7 +720,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || currentStatus !== "in_review"}
+                    disabled={busy || dirty || currentStatus !== "in_review"}
                     onClick={() => run("approve")}
                     className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700"
                   >
@@ -706,7 +728,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || currentStatus !== "approved"}
+                    disabled={busy || dirty || currentStatus !== "approved"}
                     onClick={() => run("publish")}
                     className="rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
                   >
@@ -714,7 +736,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || !publishedRevisionId}
+                    disabled={busy || dirty || !publishedRevisionId}
                     onClick={() => run("unpublish")}
                     className="rounded-xl border border-rose-400 px-4 py-3 text-sm font-semibold text-rose-700 disabled:opacity-40"
                   >
@@ -753,7 +775,7 @@ export function EditorialEditor({
                         <button
                           type="button"
                           onClick={() => run("restore", { revisionId: v.id })}
-                          disabled={busy || v.id === publishedRevisionId}
+                          disabled={busy || dirty || v.id === publishedRevisionId}
                           className="mt-2 text-orange-700 underline disabled:opacity-40 dark:text-orange-300"
                         >
                           Restore this approved version
