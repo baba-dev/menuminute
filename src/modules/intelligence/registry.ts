@@ -5,7 +5,8 @@ const nvidiaModel = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/i;
 const cloudflareModel = /^@cf\/[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/i;
 
 /** Only explicitly reviewed, entitled and configured models enter the registry. */
-export function buildRegistry(config: Env): ReadonlyArray<ProviderModel> {
+export type RegistryConfig = Pick<Env, "AI_FEATURES_ENABLED" | "AI_ORCHESTRATOR_ENABLED" | "AI_NVIDIA_ENABLED" | "AI_NVIDIA_COMMERCIAL_APPROVED" | "AI_NVIDIA_TOOLS_VERIFIED" | "AI_CLOUDFLARE_ENABLED" | "AI_CLOUDFLARE_TOOLS_VERIFIED" | "NVIDIA_API_KEY" | "AI_NVIDIA_MODEL" | "CLOUDFLARE_API_TOKEN" | "CLOUDFLARE_ACCOUNT_ID" | "AI_CLOUDFLARE_MODEL">;
+export function buildRegistry(config: RegistryConfig): ReadonlyArray<ProviderModel> {
   if (!config.AI_FEATURES_ENABLED || !config.AI_ORCHESTRATOR_ENABLED) return [];
   const models: ProviderModel[] = [];
   if (config.AI_NVIDIA_ENABLED) {

@@ -61,3 +61,13 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION app_private.food_atlas_analytics() FROM PUBLIC,menuminute_worker;
 GRANT EXECUTE ON FUNCTION app_private.food_atlas_analytics() TO menuminute_app;
+
+-- Retention runs regardless of whether optional collection is enabled.
+CREATE FUNCTION app_private.food_atlas_prune()
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+BEGIN
+ DELETE FROM food_atlas_account_receipts WHERE created_at<clock_timestamp()-interval '2 days';
+ DELETE FROM food_daily_events WHERE day<(clock_timestamp() AT TIME ZONE 'UTC')::date-365;
+END $fn$;
+REVOKE ALL ON FUNCTION app_private.food_atlas_prune() FROM PUBLIC,menuminute_app;
+GRANT EXECUTE ON FUNCTION app_private.food_atlas_prune() TO menuminute_worker;

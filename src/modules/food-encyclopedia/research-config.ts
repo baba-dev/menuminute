@@ -1,4 +1,3 @@
-import { env } from "@/lib/config/env";
 import { buildRegistry, selectProvider } from "@/modules/intelligence/registry";
 
 function positiveInteger(value: string | undefined): number | null {
@@ -17,7 +16,20 @@ export function getResearchConfig() {
   const dailyCap = positiveInteger(process.env["FOOD_RESEARCH_DAILY_CAP_MICROUSD"]);
   if (!inputPrice || !outputPrice || !dailyCap) return null;
   try {
-    const model = selectProvider(buildRegistry(env), "text", provider);
+    const model = selectProvider(buildRegistry({
+      AI_FEATURES_ENABLED: process.env["AI_FEATURES_ENABLED"] === "true",
+      AI_ORCHESTRATOR_ENABLED: process.env["AI_ORCHESTRATOR_ENABLED"] === "true",
+      AI_NVIDIA_ENABLED: process.env["AI_NVIDIA_ENABLED"] === "true",
+      AI_NVIDIA_COMMERCIAL_APPROVED: process.env["AI_NVIDIA_COMMERCIAL_APPROVED"] === "true",
+      AI_NVIDIA_TOOLS_VERIFIED: process.env["AI_NVIDIA_TOOLS_VERIFIED"] === "true",
+      AI_CLOUDFLARE_ENABLED: process.env["AI_CLOUDFLARE_ENABLED"] === "true",
+      AI_CLOUDFLARE_TOOLS_VERIFIED: process.env["AI_CLOUDFLARE_TOOLS_VERIFIED"] === "true",
+      NVIDIA_API_KEY: process.env["NVIDIA_API_KEY"],
+      AI_NVIDIA_MODEL: process.env["AI_NVIDIA_MODEL"],
+      CLOUDFLARE_API_TOKEN: process.env["CLOUDFLARE_API_TOKEN"],
+      CLOUDFLARE_ACCOUNT_ID: process.env["CLOUDFLARE_ACCOUNT_ID"],
+      AI_CLOUDFLARE_MODEL: process.env["AI_CLOUDFLARE_MODEL"],
+    }), "text", provider);
     return { model, inputPrice, outputPrice, dailyCap };
   } catch {
     return null;

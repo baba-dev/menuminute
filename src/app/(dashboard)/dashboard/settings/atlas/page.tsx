@@ -24,7 +24,7 @@ export default async function AtlasSettingsPage() {
         <h1 className="font-display text-3xl font-bold">A little more food knowledge.</h1>
         <p className="text-sm leading-relaxed">Allow guests to open independently reviewed general food guides from matching dishes on your browse-only menu. No links are shown in ordering flows.</p>
       </header>
-      <AtlasPreferenceForm initial={preference} rollout={atlasSelfServiceEnabled()} />
+      <AtlasPreferenceForm key={outlet.id} outletId={outlet.id} initial={preference} rollout={atlasSelfServiceEnabled()} />
       <section className="rounded-xl border border-stone-200 p-5 text-sm dark:border-stone-800">
         <h2 className="font-bold">Your menu remains yours.</h2>
         <p className="mt-2">The Atlas does not modify ingredients, prices, nutrition or allergens. Guests should ask you about the actual serving. Only exact, unambiguous published title or alias matches are eligible.</p>

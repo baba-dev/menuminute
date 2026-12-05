@@ -15,7 +15,7 @@ END $owner$;
 CREATE FUNCTION app_private.food_menu_preference_get(p_outlet text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
 BEGIN
- IF NOT app_private.can_outlet(p_outlet,'outlet.manage')
+ IF NOT app_private.can_outlet(p_outlet,'outlet.manage') OR EXISTS(SELECT 1 FROM restaurants WHERE id=p_outlet AND is_demo_data)
  THEN RAISE EXCEPTION 'Outlet unavailable' USING ERRCODE='42501'; END IF;
  RETURN coalesce((SELECT jsonb_build_object('enabled',p.enabled,'version',p.version) FROM food_menu_preferences p WHERE p.outlet_id=p_outlet),
  '{"enabled":false,"version":0}'::jsonb);
@@ -31,7 +31,7 @@ BEGIN
  IF actor IS NULL OR p_enabled IS NULL OR p_version IS NULL OR p_version<0
  OR NOT app_private.can_outlet(p_outlet,'outlet.manage')
  THEN RAISE EXCEPTION 'Outlet unavailable' USING ERRCODE='42501'; END IF;
- PERFORM 1 FROM restaurants WHERE id=p_outlet AND is_active FOR UPDATE;
+ PERFORM 1 FROM restaurants WHERE id=p_outlet AND is_active AND NOT is_demo_data FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Outlet unavailable' USING ERRCODE='42501'; END IF;
  SELECT version INTO current_version FROM food_menu_preferences WHERE outlet_id=p_outlet;
  IF coalesce(current_version,0)<>p_version THEN RAISE EXCEPTION 'Preference changed' USING ERRCODE='40001'; END IF;
@@ -49,7 +49,7 @@ CREATE FUNCTION app_private.food_menu_preference_public(p_outlet text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
  SELECT p.enabled FROM food_menu_preferences p JOIN restaurants r ON r.id=p.outlet_id
  JOIN organizations o ON o.id=r.organization_id
- WHERE p.outlet_id=p_outlet AND r.is_active AND o.is_active;
+ WHERE p.outlet_id=p_outlet AND r.is_active AND NOT r.is_demo_data AND o.is_active;
 $fn$;
 REVOKE ALL ON FUNCTION app_private.food_menu_preference_public(text) FROM PUBLIC,menuminute_worker;
 GRANT EXECUTE ON FUNCTION app_private.food_menu_preference_public(text) TO menuminute_app;

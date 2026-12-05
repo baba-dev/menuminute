@@ -397,6 +397,7 @@ export async function startWorker(
       .query("select app_private.kitchen_prune_events()")
       .then(() => pool.query("select app_private.prune_table_signals()"))
       .then(() => pool.query("select app_private.guest_device_prune()"))
+      .then(() => pool.query("select app_private.food_atlas_prune()"))
       // Tiffin delivery addresses/notes and guest phone numbers are kept 90 days after the meal date.
       .then(() =>
         pool.query("select app_private.tiffin_scrub_addresses($1::integer)", [

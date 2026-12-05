@@ -42,6 +42,7 @@ const PRESERVED: Record<string, string> = {
   support_tickets: "never written for the demo outlet (blocked in support_create_ticket)",
   assistant_org_daily_budget: "spend accounting",
   audit_logs: "audit trail",
+  food_menu_preferences: "outlet configuration; demo outlets cannot read, write or expose Atlas preferences",
   brand_outlets: "tenant structure",
   brands: "tenant structure",
   dining_floor_plans: "legacy floor layout configuration (no longer read)",

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { AtlasPreference } from "@/modules/food-encyclopedia/menu-preference";
 import { saveAtlasPreference } from "./actions";
 
-export function AtlasPreferenceForm({ initial, rollout }: { initial: AtlasPreference; rollout: boolean }) {
+export function AtlasPreferenceForm({ initial, rollout, outletId }: { initial: AtlasPreference; rollout: boolean; outletId: string }) {
   const router = useRouter();
   const [saved, setSaved] = useState(initial);
   const [enabled, setEnabled] = useState(initial.enabled);
@@ -20,7 +20,7 @@ export function AtlasPreferenceForm({ initial, rollout }: { initial: AtlasPrefer
       </label>
       {!rollout && <p role="status" className="text-sm">The platform rollout is disabled. You can still opt out.</p>}
       <button type="button" disabled={!dirty || pending || (!rollout && enabled)} onClick={()=>startTransition(async ()=>{
-        const result = await saveAtlasPreference({version:saved.version,enabled});
+        const result = await saveAtlasPreference({outletId,version:saved.version,enabled});
         if (!result.ok) { setMessage(result.message); return; }
         setSaved(result.preference);
         setMessage("Preference saved.");
