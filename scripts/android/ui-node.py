@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Query an Android uiautomator dump (pure text analysis; no emulator needed).
 
-  ui-node.py center <ui.xml> <exact text>   -> prints "x y" of the first node with that text/desc, else exit 1
-  ui-node.py text   <ui.xml> <substring>    -> exit 0 when any node text/desc contains the substring (case-sensitive)
+  ui-node.py center <ui.xml> <exact text>   -> prints "x y" of the first node with that text/desc (case-insensitive), else exit 1
+  ui-node.py text   <ui.xml> <substring>    -> exit 0 when any node text/desc contains the substring (case-insensitive)
   ui-node.py dump   <ui.xml>                -> prints every non-empty text/desc, one per line
 """
 import re
@@ -28,7 +28,7 @@ def main(argv):
     mode, path = argv[1], argv[2]
     if mode == "center" and len(argv) == 4:
         for node in nodes(path):
-            if argv[3] in values(node):
+            if argv[3].lower() in (v.lower() for v in values(node)):
                 m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds") or "")
                 if m:
                     l, t, r, b = map(int, m.groups())
@@ -36,7 +36,8 @@ def main(argv):
                     return 0
         return 1
     if mode == "text" and len(argv) == 4:
-        return 0 if any(argv[3] in v for n in nodes(path) for v in values(n)) else 1
+        needle = argv[3].lower()  # Android buttons render their labels in capitals
+        return 0 if any(needle in v.lower() for n in nodes(path) for v in values(n)) else 1
     if mode == "dump":
         for node in nodes(path):
             for v in values(node):
