@@ -167,7 +167,8 @@ export function EditorialEditor({
         <Link
           href="/admin/encyclopedia"
           onClick={(event) => {
-            if (dirty && !window.confirm("Discard unsaved editorial changes?")) event.preventDefault();
+            if (dirty && !window.confirm("Discard unsaved editorial changes?"))
+              event.preventDefault();
           }}
           className="inline-flex items-center gap-2 text-sm font-semibold text-stone-600 hover:text-orange-700 dark:text-stone-300"
         >

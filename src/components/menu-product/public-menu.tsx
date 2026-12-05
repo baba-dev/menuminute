@@ -925,7 +925,11 @@ export function PublicMenu({
               key={(customizingDish?.id ?? "empty") + ":" + customizerSequence}
               dish={customizingDish}
               reviewsToken={reviewsEnabled && token ? token : undefined}
-              atlasLink={!preview && browseOnly && customizingDish ? atlasLinks[customizingDish.id] : undefined}
+              atlasLink={
+                !preview && browseOnly && customizingDish
+                  ? atlasLinks[customizingDish.id]
+                  : undefined
+              }
               visual={
                 customizingDish ? dishVisual(customizingDish, customizingCategory, preview) : null
               }

@@ -36,7 +36,9 @@ export default async function AtlasSearch({
               key={filter}
               className="atlas-filter"
               aria-current={(kind ?? "") === filter ? "page" : undefined}
-              href={"/explore/search?q=" + encodeURIComponent(q) + (filter ? "&kind=" + filter : "")}
+              href={
+                "/explore/search?q=" + encodeURIComponent(q) + (filter ? "&kind=" + filter : "")
+              }
             >
               {filter || "All topics"}
             </Link>
@@ -68,7 +70,13 @@ export default async function AtlasSearch({
         {page > 1 && (
           <Link
             className="atlas-filter"
-            href={"/explore/search?q=" + encodeURIComponent(q) + "&page=" + (page - 1) + (kind ? "&kind=" + kind : "")}
+            href={
+              "/explore/search?q=" +
+              encodeURIComponent(q) +
+              "&page=" +
+              (page - 1) +
+              (kind ? "&kind=" + kind : "")
+            }
           >
             Previous
           </Link>
@@ -76,7 +84,13 @@ export default async function AtlasSearch({
         {hasNext && (
           <Link
             className="atlas-filter"
-            href={"/explore/search?q=" + encodeURIComponent(q) + "&page=" + (page + 1) + (kind ? "&kind=" + kind : "")}
+            href={
+              "/explore/search?q=" +
+              encodeURIComponent(q) +
+              "&page=" +
+              (page + 1) +
+              (kind ? "&kind=" + kind : "")
+            }
           >
             Next
           </Link>

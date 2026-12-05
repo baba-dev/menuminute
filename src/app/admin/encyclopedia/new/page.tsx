@@ -23,7 +23,14 @@ export default async function NewFoodGuidePage({
   if (params.research && !research) notFound();
   return (
     <EditorialEditor
-      initial={research ?? (brief ? draftFromLaunchBrief(brief) : candidate ? draftFromCandidate(candidate) : newEditorialDraft())}
+      initial={
+        research ??
+        (brief
+          ? draftFromLaunchBrief(brief)
+          : candidate
+            ? draftFromCandidate(candidate)
+            : newEditorialDraft())
+      }
       id={null}
       version={0}
       status="draft"

@@ -67,7 +67,8 @@ export default async function AtlasEditorialArticle({ params }: { params: Params
       permanentRedirect("/explore/" + kind + "/" + encodeURIComponent(redirect));
     notFound();
   }
-  const related = entry.status === "published" ? await listRelatedPublishedFood(entry.kind, entry.slug) : [];
+  const related =
+    entry.status === "published" ? await listRelatedPublishedFood(entry.kind, entry.slug) : [];
   const indexed = isEditoriallyIndexable(entry);
   return (
     <main id="atlas-main" className="atlas-wrap">

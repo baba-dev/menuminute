@@ -6,41 +6,120 @@ import { requestResearch } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Research desk", robots: { index: false, follow: false } };
-const field = "w-full rounded-xl border border-stone-300 bg-white p-3 text-sm dark:border-stone-700 dark:bg-stone-950";
-export default async function ResearchDesk({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+const field =
+  "w-full rounded-xl border border-stone-300 bg-white p-3 text-sm dark:border-stone-700 dark:bg-stone-950";
+export default async function ResearchDesk({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const actor = await verifySuperAdmin();
   const params = await searchParams;
   const enabled = process.env["FOOD_RESEARCH_ENABLED"] === "true";
   const jobs = await listResearch(actor).catch(() => null);
   return (
     <div className="space-y-6">
-      <Link href="/admin/encyclopedia" className="text-sm font-semibold underline">All guides</Link>
+      <Link href="/admin/encyclopedia" className="text-sm font-semibold underline">
+        All guides
+      </Link>
       <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-orange-700 dark:text-orange-300">Atlas / Research lab</p>
+        <p className="text-xs font-bold tracking-widest text-orange-700 uppercase dark:text-orange-300">
+          Atlas / Research lab
+        </p>
         <h1 className="font-display mt-2 text-3xl font-bold">Evidence before prose.</h1>
-        <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">Supply your own verified source notes. AI creates a candidate only; independent editorial approval remains mandatory.</p>
+        <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+          Supply your own verified source notes. AI creates a candidate only; independent editorial
+          approval remains mandatory.
+        </p>
       </header>
-      {params.error && <p role="alert">Request rejected. Verify step-up, input, provider configuration and daily budget.</p>}
+      {params.error && (
+        <p role="alert">
+          Request rejected. Verify step-up, input, provider configuration and daily budget.
+        </p>
+      )}
       {!enabled && <p role="status">Research generation is disabled by the operator.</p>}
-      <p className="text-sm text-stone-600 dark:text-stone-400">One-time step-up required for each job. Maximum ten queued requests per rolling 24 hours; failed jobs are not automatically retried.</p>
+      <p className="text-sm text-stone-600 dark:text-stone-400">
+        One-time step-up required for each job. Maximum ten queued requests per rolling 24 hours;
+        failed jobs are not automatically retried.
+      </p>
       {!jobs && <p role="alert">Research storage is unavailable.</p>}
-      <form action={requestResearch} className="space-y-4 rounded-2xl border border-stone-200 p-5 dark:border-stone-800">
+      <form
+        action={requestResearch}
+        className="space-y-4 rounded-2xl border border-stone-200 p-5 dark:border-stone-800"
+      >
         <fieldset disabled={!enabled || !jobs} className="space-y-4">
-          <label className="block">Topic<input className={field} name="title" required maxLength={100} /></label>
-          <label className="block">Canonical slug<input className={field} name="slug" required maxLength={90} pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
-          <label className="block">Kind<select className={field} name="kind">{foodKinds.map((kind) => <option key={kind}>{kind}</option>)}</select></label>
-          {[1, 2].map((i) => <fieldset key={i} className="space-y-2 rounded-xl border border-stone-200 p-3 dark:border-stone-800">
-            <legend className="font-semibold">Source {i}</legend>
-            <label className="block">HTTPS reference<input className={field} name={"url"+i} type="url" required maxLength={1000} /></label>
-            <label className="block">Original research notes (not private data)<textarea className={field} name={"notes"+i} required minLength={80} maxLength={3000} rows={5} /></label>
-          </fieldset>)}
-          <button className="rounded-xl bg-orange-700 px-5 py-3 font-semibold text-white">Queue one generation</button>
+          <label className="block">
+            Topic
+            <input className={field} name="title" required maxLength={100} />
+          </label>
+          <label className="block">
+            Canonical slug
+            <input
+              className={field}
+              name="slug"
+              required
+              maxLength={90}
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+            />
+          </label>
+          <label className="block">
+            Kind
+            <select className={field} name="kind">
+              {foodKinds.map((kind) => (
+                <option key={kind}>{kind}</option>
+              ))}
+            </select>
+          </label>
+          {[1, 2].map((i) => (
+            <fieldset
+              key={i}
+              className="space-y-2 rounded-xl border border-stone-200 p-3 dark:border-stone-800"
+            >
+              <legend className="font-semibold">Source {i}</legend>
+              <label className="block">
+                HTTPS reference
+                <input className={field} name={"url" + i} type="url" required maxLength={1000} />
+              </label>
+              <label className="block">
+                Original research notes (not private data)
+                <textarea
+                  className={field}
+                  name={"notes" + i}
+                  required
+                  minLength={80}
+                  maxLength={3000}
+                  rows={5}
+                />
+              </label>
+            </fieldset>
+          ))}
+          <button className="rounded-xl bg-orange-700 px-5 py-3 font-semibold text-white">
+            Queue one generation
+          </button>
         </fieldset>
       </form>
       <section className="space-y-3">
         <h2 className="text-xl font-bold">Recent jobs</h2>
         {jobs?.length === 0 && <p>No research jobs yet.</p>}
-        {jobs?.map((job) => <div key={job.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 p-4 dark:border-stone-800"><div><strong>{job.title}</strong><p className="text-sm capitalize">{job.status}</p></div>{job.status === "completed" && <Link className="underline" href={"/admin/encyclopedia/new?research="+encodeURIComponent(job.id)}>Open candidate</Link>}</div>)}
+        {jobs?.map((job) => (
+          <div
+            key={job.id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 p-4 dark:border-stone-800"
+          >
+            <div>
+              <strong>{job.title}</strong>
+              <p className="text-sm capitalize">{job.status}</p>
+            </div>
+            {job.status === "completed" && (
+              <Link
+                className="underline"
+                href={"/admin/encyclopedia/new?research=" + encodeURIComponent(job.id)}
+              >
+                Open candidate
+              </Link>
+            )}
+          </div>
+        ))}
       </section>
     </div>
   );

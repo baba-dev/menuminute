@@ -8,12 +8,16 @@ import { redirect } from "next/navigation";
 export async function requestResearch(form: FormData) {
   const actor = await verifySuperAdmin();
   try {
-    await enqueueResearch(actor, {
-      title: form.get("title"),
-      slug: form.get("slug"),
-      kind: form.get("kind"),
-      evidence: [1, 2].map((i) => ({ url: form.get("url" + i), notes: form.get("notes" + i) })),
-    }, crypto.randomUUID());
+    await enqueueResearch(
+      actor,
+      {
+        title: form.get("title"),
+        slug: form.get("slug"),
+        kind: form.get("kind"),
+        evidence: [1, 2].map((i) => ({ url: form.get("url" + i), notes: form.get("notes" + i) })),
+      },
+      crypto.randomUUID()
+    );
   } catch {
     redirect("/admin/encyclopedia/research?error=1");
   }

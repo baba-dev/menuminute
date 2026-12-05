@@ -1,6 +1,14 @@
 import Link from "next/link";
 
-export function AtlasPolicy({ title, lead, sections }: { title: string; lead: string; sections: readonly (readonly [string, string])[] }) {
+export function AtlasPolicy({
+  title,
+  lead,
+  sections,
+}: {
+  title: string;
+  lead: string;
+  sections: readonly (readonly [string, string])[];
+}) {
   return (
     <main id="atlas-main" className="atlas-wrap">
       <section className="atlas-page-intro">
@@ -16,8 +24,16 @@ export function AtlasPolicy({ title, lead, sections }: { title: string; lead: st
           </section>
         ))}
         <nav aria-label="Editorial information" className="atlas-filter-nav">
-          {["about","editorial-policy","contributors","corrections","image-policy"].map((slug) => <Link className="atlas-filter" key={slug} href={"/explore/"+slug}>{slug.replaceAll("-"," ")}</Link>)}
-          <Link className="atlas-filter" href="/contact">Contact MenuMinute</Link>
+          {["about", "editorial-policy", "contributors", "corrections", "image-policy"].map(
+            (slug) => (
+              <Link className="atlas-filter" key={slug} href={"/explore/" + slug}>
+                {slug.replaceAll("-", " ")}
+              </Link>
+            )
+          )}
+          <Link className="atlas-filter" href="/contact">
+            Contact MenuMinute
+          </Link>
         </nav>
       </article>
     </main>

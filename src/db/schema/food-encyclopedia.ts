@@ -131,7 +131,9 @@ export const foodRedirects = pgTable("food_redirects", {
 export const foodResearchJobs = pgTable(
   "food_research_jobs",
   {
-    id: text("id").primaryKey().default(sql`gen_random_uuid()::text`),
+    id: text("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()::text`),
     actorId: text("actor_id").notNull(),
     requestKey: text("request_key").notNull(),
     input: jsonb("input").$type<Record<string, unknown>>().notNull(),

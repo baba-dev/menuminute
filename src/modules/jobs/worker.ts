@@ -489,7 +489,9 @@ export async function startWorker(
     if (stopping || researchRun || !researchEnabled()) return;
     researchRun = processResearchJob(pool)
       .catch(() => console.error("Editorial research queue unavailable"))
-      .finally(() => { researchRun = undefined; });
+      .finally(() => {
+        researchRun = undefined;
+      });
   };
   const researchTimer = setInterval(researchTick, 15000);
   researchTick();
