@@ -1,4 +1,5 @@
 import { processMedia } from "../media/worker";
+import { processResearchJob, researchEnabled } from "../food-encyclopedia/research-worker";
 import { processImport } from "../menu-import/engine";
 import { demoModeEnabled, resetDemoOutlet, resetDemoTiffinOutlet } from "../demo/reset";
 import { startDemoResetScheduler } from "../demo/reset-scheduler";
@@ -483,6 +484,15 @@ export async function startWorker(
   };
   const subscriptionTimer = setInterval(subscriptionTick, TIFFIN_MATERIALIZE_INTERVAL_MS);
   subscriptionTick();
+  let researchRun: Promise<unknown> | undefined;
+  const researchTick = () => {
+    if (stopping || researchRun || !researchEnabled()) return;
+    researchRun = processResearchJob(pool)
+      .catch(() => console.error("Editorial research queue unavailable"))
+      .finally(() => { researchRun = undefined; });
+  };
+  const researchTimer = setInterval(researchTick, 15000);
+  researchTick();
   return {
     pool,
     worker,
@@ -496,6 +506,8 @@ export async function startWorker(
       clearInterval(maintenanceTimer);
       clearInterval(overflowTimer);
       clearInterval(subscriptionTimer);
+      clearInterval(researchTimer);
+      await researchRun;
       await demoScheduler.close();
       await Promise.all([pending, mediaPending, maintenance, overflowSweep, subscriptionRun]);
       await Promise.all([worker.close(), importWorker.close()]);

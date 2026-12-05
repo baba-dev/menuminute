@@ -925,6 +925,13 @@
       "when": 1798463200048,
       "tag": "0132_food_encyclopedia_editorial",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798463200049,
+      "tag": "0133_food_research_jobs",
+      "breakpoints": true
     }
   ]
 }
