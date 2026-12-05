@@ -4,7 +4,7 @@
 
 P2 PR #368 is merged. This branch is deliberately a draft release candidate with seven reviewable commits.
 
-- A: protect unsaved edits and label filtered counts. The dedicated /editorial workspace has scoped research, author, reviewer, publisher and administrator roles, with SQL live-session/MFA checks and superadmin-only role grants. The platform admin guard is unchanged. Revision diff and scheduling are still outstanding.
+- A: protect unsaved edits and label filtered counts. The dedicated /editorial workspace has scoped research, author, reviewer, publisher and administrator roles, with SQL live-session/MFA checks and superadmin-only role grants. The platform admin guard is unchanged. Immutable revision comparison is read-only and role-gated. Scheduled publishing remains outstanding.
 - B: explicit, bounded research jobs. Operators supply source URLs and original research notes; the worker does not fetch arbitrary URLs or perform autonomous research. The existing configured provider registry is used. No silent fallback/retry; a stale lease fails instead of risking a duplicate bill. No provider calls unless enabled. Claim-level evidence, deduplication beyond URL checks, metered monetary spend and live provider acceptance remain outstanding.
 - C: published related-article gateway, quick answer and search filters. No unapproved preview in production. Typed relation authoring, autocomplete and fuzzy ranking remain outstanding.
 - D: optional exact-title/alias links on browse-only menus plus a manual Studio lookup. Operator maintains an allowlist after merchant consent; self-service preference and persisted attribution remain outstanding.

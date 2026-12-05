@@ -767,6 +767,7 @@ export function EditorialEditor({
                 <FileClock size={19} />
                 Revision history
               </h2>
+              <Link href={basePath + "/" + id + "/compare"} className="mt-3 inline-block text-sm font-semibold text-orange-700 underline dark:text-orange-300">Compare stored revisions</Link>
               <div className="mt-3 space-y-3">
                 {versions.length ? (
                   versions.map((v) => (
