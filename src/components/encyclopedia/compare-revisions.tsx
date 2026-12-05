@@ -5,8 +5,8 @@ import { getEditorialDetail } from "@/modules/food-encyclopedia/editorial-servic
 import { getStoredRevision } from "@/modules/food-encyclopedia/revisions";
 import type { FoodDraft } from "@/modules/food-encyclopedia/editorial-contracts";
 
-const fields = ["title", "description", "facts", "sections", "sourceUrls", "aliases", "relatedSlugs", "imagePath", "imageAlt", "caution", "eyebrow", "tint"] as const satisfies readonly (keyof FoodDraft)[];
-const labels: Record<(typeof fields)[number], string> = {title:"Title",description:"Short answer",facts:"Facts",sections:"Article sections",sourceUrls:"Sources",aliases:"Aliases",relatedSlugs:"Related topics",imagePath:"Artwork",imageAlt:"Image alternative text",caution:"Dietary caution",eyebrow:"Eyebrow",tint:"Artwork tint"};
+const fields = ["title", "description", "facts", "sections", "sourceUrls", "aliases", "relatedSlugs", "relatedEntries", "imagePath", "imageAlt", "caution", "eyebrow", "tint"] as const satisfies readonly (keyof FoodDraft)[];
+const labels: Record<(typeof fields)[number], string> = {title:"Title",description:"Short answer",facts:"Facts",sections:"Article sections",sourceUrls:"Sources",aliases:"Aliases",relatedSlugs:"Related topics",relatedEntries:"Typed relationships",imagePath:"Artwork",imageAlt:"Image alternative text",caution:"Dietary caution",eyebrow:"Eyebrow",tint:"Artwork tint"};
 function FieldValue({ value }: { value: unknown }) {
   if (typeof value === "string") return <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{value}</p>;
   if (value === undefined || value === null) return <p className="text-sm text-stone-500">Not supplied</p>;

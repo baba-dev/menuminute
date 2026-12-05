@@ -314,7 +314,13 @@ export function AtlasArticleSections({
             <span className="atlas-kicker">{section.eyebrow}</span>
             <h2>{section.title}</h2>
             {section.body.map((paragraph, paragraphIndex) => (
-              <p key={paragraphIndex}>{paragraph}</p>
+              <p key={paragraphIndex}>
+                {paragraph}
+                {entry.status === "published" && section.citations?.[paragraphIndex]?.map((url, refIndex) => {
+                  const number = entry.sourceUrls.indexOf(url) + 1;
+                  return number > 0 ? <sup key={url + refIndex}> <a href={"#atlas-source-" + number} aria-label={"Source " + number}>[{number}]</a></sup> : null;
+                })}
+              </p>
             ))}
             {index === 0 && <AtlasAdReservation kind="inline" />}
             {index === 2 && <AtlasAdReservation kind="inline" />}
@@ -340,8 +346,8 @@ export function AtlasArticleSections({
               . Food preparation varies between restaurants.
             </p>
             <ol>
-              {entry.sourceUrls.map((url) => (
-                <li key={url}>
+              {entry.sourceUrls.map((url, index) => (
+                <li key={url} id={"atlas-source-" + (index + 1)}>
                   <a href={url} target="_blank" rel="nofollow noopener noreferrer">
                     {new URL(url).hostname}
                   </a>

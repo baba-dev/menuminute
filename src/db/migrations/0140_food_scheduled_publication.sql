@@ -1,4 +1,6 @@
 -- An explicitly approved, immutable revision may be published at a future instant.
+ALTER TABLE food_editorial_events DROP CONSTRAINT food_editorial_events_action_check;
+ALTER TABLE food_editorial_events ADD CONSTRAINT food_editorial_events_action_check CHECK(action IN ('create','save','submit','approve','publish','unpublish','restore','media.approve','import','schedule.create','schedule.cancel','schedule.invalidated','schedule.published'));
 -- The worker receives no arbitrary article mutation capability.
 CREATE TABLE food_publication_schedules (
  id text PRIMARY KEY DEFAULT gen_random_uuid()::text,

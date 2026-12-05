@@ -27,6 +27,7 @@ export const FoodEntrySchema = z
           eyebrow: z.string().max(80),
           title: z.string().max(150),
           body: z.array(z.string().min(25).max(1800)).min(1).max(6),
+          citations: z.array(z.array(z.string().url()).max(5)).max(6).optional(),
         })
       )
       .min(1)

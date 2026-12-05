@@ -485,6 +485,7 @@ export function EditorialEditor({
                                 x === i
                                   ? {
                                       ...s,
+                                      citations: undefined,
                                       body: e.target.value
                                         .split(/\n\s*\n/)
                                         .map((x) => x.trim())
@@ -497,6 +498,29 @@ export function EditorialEditor({
                           }
                         />
                       </label>
+                      <div className="space-y-3 sm:col-span-2">
+                        <p className={subtle}>Paragraph evidence · select sources added below</p>
+                        {section.body.map((paragraph, paragraphIndex) => (
+                          <fieldset key={paragraphIndex} className="space-y-2 rounded-lg border border-stone-200 p-3 dark:border-stone-700">
+                            <legend className="text-xs font-semibold">Paragraph {paragraphIndex + 1}</legend>
+                            <p className="line-clamp-2 text-xs text-stone-500">{paragraph}</p>
+                            {draft.sourceUrls.map((url, sourceIndex) => (
+                              <label key={url + sourceIndex} className="flex items-start gap-2 text-xs">
+                                <input type="checkbox" checked={section.citations?.[paragraphIndex]?.includes(url) ?? false}
+                                  onChange={(event) => update("sections", draft.sections.map((item, index) => {
+                                    if (index !== i) return item;
+                                    const citations = item.body.map((_, position) => item.citations?.[position] ?? []);
+                                    const refs = citations[paragraphIndex] ?? [];
+                                    citations[paragraphIndex] = event.target.checked ? [...refs, url].slice(0, 5) : refs.filter((ref) => ref !== url);
+                                    return { ...item, citations };
+                                  }))} />
+                                <span className="break-all">{url}</span>
+                              </label>
+                            ))}
+                            {!draft.sourceUrls.length && <p className="text-xs text-stone-500">Add source URLs in Evidence and relationships.</p>}
+                          </fieldset>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -515,7 +539,16 @@ export function EditorialEditor({
                   className={field + " w-full"}
                   rows={5}
                   value={draft.sourceUrls.join("\n")}
-                  onChange={(e) => update("sourceUrls", removeEmpty(e.target.value).slice(0, 20))}
+                  onChange={(event) => {
+                    const sourceUrls = removeEmpty(event.target.value).slice(0, 20);
+                    setDraft((value) => ({
+                      ...value, sourceUrls,
+                      sections: value.sections.map((section) => ({
+                        ...section,
+                        ...(section.citations ? { citations: section.citations.map((refs) => refs.filter((url) => sourceUrls.includes(url))) } : {}),
+                      })),
+                    }));
+                  }}
                   placeholder="https://..."
                 />
               </label>
@@ -528,6 +561,20 @@ export function EditorialEditor({
                   onChange={(e) => update("relatedSlugs", removeEmpty(e.target.value).slice(0, 20))}
                 />
               </label>
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className={subtle}>Typed relationships</p>
+                  <button type="button" disabled={(draft.relatedEntries?.length ?? 0) >= 20} className="text-sm font-semibold underline" onClick={() => update("relatedEntries", [...(draft.relatedEntries ?? []), { kind: "ingredients", slug: "", relation: "ingredient" }])}>Add relationship</button>
+                </div>
+                {(draft.relatedEntries ?? []).map((edge, index) => (
+                  <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+                    <label className={subtle}>Kind<select className={field + " w-full"} value={edge.kind} onChange={(event) => update("relatedEntries", draft.relatedEntries?.map((item, position) => position === index ? { ...item, kind: event.target.value as typeof edge.kind } : item))}>{["dishes","ingredients","cuisines","terms","compare"].map((kind) => <option key={kind}>{kind}</option>)}</select></label>
+                    <label className={subtle}>Slug<input className={field + " w-full"} value={edge.slug} maxLength={90} onChange={(event) => update("relatedEntries", draft.relatedEntries?.map((item, position) => position === index ? { ...item, slug: event.target.value } : item))} /></label>
+                    <label className={subtle}>Relation<select className={field + " w-full"} value={edge.relation} onChange={(event) => update("relatedEntries", draft.relatedEntries?.map((item, position) => position === index ? { ...item, relation: event.target.value as typeof edge.relation } : item))}>{["related","ingredient","cuisine","comparison"].map((relation) => <option key={relation}>{relation}</option>)}</select></label>
+                    <button type="button" aria-label={"Remove relationship " + (index + 1)} className="self-end p-3 text-rose-700" onClick={() => update("relatedEntries", draft.relatedEntries?.filter((_, position) => position !== index))}><Trash2 size={17} /></button>
+                  </div>
+                ))}
+              </div>
               <label className={subtle + " mt-4 block space-y-2"}>
                 <span>Dietary and allergen caveat</span>
                 <textarea
