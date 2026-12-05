@@ -62,6 +62,7 @@ export default async function EditorialDashboard({
         >
           Launch library
         </Link>
+        <Link href="/admin/encyclopedia/roles" className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold dark:border-stone-700">Editorial access</Link>
         <Link
           href="/admin/encyclopedia/new"
           className="inline-flex items-center gap-2 rounded-xl bg-orange-700 px-5 py-3 text-sm font-bold text-white hover:bg-orange-800"
