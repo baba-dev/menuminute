@@ -84,6 +84,9 @@ export function AtlasFooter() {
             <Link href="/explore/browse">Browse all guides</Link>
             <Link href="/explore/browse?kind=ingredients">Ingredients</Link>
             <Link href="/explore/browse?kind=cuisines">Cuisines</Link>
+            <Link href="/explore/about">About the Atlas</Link>
+            <Link href="/explore/editorial-policy">Editorial policy</Link>
+            <Link href="/explore/corrections">Corrections</Link>
           </div>
           <div>
             <h3>MenuMinute</h3>
