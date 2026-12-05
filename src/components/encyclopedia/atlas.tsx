@@ -266,7 +266,7 @@ export function AtlasArticleCTA() {
         <span className="atlas-kicker">MADE FOR RESTAURANTS TOO</span>
         <h3>Make your menu just as easy to understand.</h3>
       </div>
-      <Link className="atlas-button" href="/register">
+      <Link className="atlas-button" href="/register?utm_source=atlas&utm_medium=editorial&utm_campaign=food_encyclopedia">
         Create free menu <ArrowRight size={19} aria-hidden="true" />
       </Link>
     </div>

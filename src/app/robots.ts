@@ -71,7 +71,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: DISALLOW,
       })),
     ],
-    sitemap: PUBLIC_ORIGIN + "/sitemap.xml",
+    sitemap: [PUBLIC_ORIGIN + "/sitemap.xml", PUBLIC_ORIGIN + "/explore/sitemap.xml"],
     host: PUBLIC_ORIGIN,
   };
 }

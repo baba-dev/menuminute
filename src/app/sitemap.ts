@@ -6,8 +6,6 @@ import { industrySolutions } from "@/content/marketing/solutions";
 
 import { PUBLIC_ORIGIN as BASE_URL } from "@/lib/marketing/seo";
 import { demoModeEnabled } from "@/modules/demo/ids";
-import { listPublishedFoodSitemap } from "@/modules/food-encyclopedia/editorial-service";
-import { foodPath } from "@/modules/food-encyclopedia/contracts";
 
 // Never prerendered at build time: the public menu list comes from PostgreSQL.
 export const dynamic = "force-dynamic";
@@ -162,41 +160,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "monthly",
     priority: 0.6,
   }));
-  // Only independently reviewed, explicitly published editorial guides are indexable.
-  // Preview/design profiles are NEVER promoted into the sitemap.
   const menuRoutes = await publicMenuEntries();
-  const remaining = Math.max(
-    0,
-    50000 -
-      staticRoutes.length -
-      helpHubs.length -
-      ownerGuideRoutes.length -
-      customerGuideRoutes.length -
-      docsRoutes.length -
-      menuRoutes.length -
-      2
-  );
-  const verifiedFood = await listPublishedFoodSitemap(remaining);
-  const foodRoutes: MetadataRoute.Sitemap = verifiedFood.map((entry) => ({
-    url: BASE_URL + foodPath(entry),
-    lastModified: entry.reviewed_at,
-    changeFrequency: "monthly",
-    priority: 0.65,
-  }));
-  const foodHubs: MetadataRoute.Sitemap = foodRoutes.length
-    ? [
-        { url: BASE_URL + "/explore", changeFrequency: "weekly", priority: 0.8 },
-        { url: BASE_URL + "/explore/browse", changeFrequency: "weekly", priority: 0.65 },
-      ]
-    : [];
   return [
     ...staticRoutes,
     ...helpHubs,
     ...ownerGuideRoutes,
     ...customerGuideRoutes,
     ...docsRoutes,
-    ...foodHubs,
-    ...foodRoutes,
     ...menuRoutes,
   ];
 }
