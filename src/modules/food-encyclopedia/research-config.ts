@@ -34,3 +34,15 @@ export function reserveMicroUsd(
   const inputUpper = Buffer.byteLength(JSON.stringify(messages), "utf8") + 4096;
   return Math.max(1, Math.ceil((inputUpper * inputPrice + maxOutputTokens * outputPrice) / 1_000_000));
 }
+
+/** Search is optional, explicitly metered, and restricted to an operator-approved host list. */
+export function getDiscoveryConfig() {
+  if (process.env["FOOD_RESEARCH_DISCOVERY_ENABLED"] !== "true" || !getResearchConfig()) return null;
+  const key = process.env["FOOD_RESEARCH_BRAVE_API_KEY"]?.trim();
+  const price = positiveInteger(process.env["FOOD_RESEARCH_SEARCH_MICROUSD"]);
+  const dailyCap = positiveInteger(process.env["FOOD_RESEARCH_DAILY_CAP_MICROUSD"]);
+  const hosts = [...new Set((process.env["FOOD_RESEARCH_SOURCE_HOSTS"] ?? "").split(",").map((host)=>host.trim().toLowerCase()).filter(Boolean))];
+  if (!key || !price || !dailyCap || price>dailyCap || hosts.length<2 || hosts.length>30 ||
+    hosts.some((host)=>! /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(host))) return null;
+  return {key,price,dailyCap,hosts};
+}

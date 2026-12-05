@@ -17,7 +17,7 @@ export async function requestResearch(base: "/admin/encyclopedia" | "/editorial"
         title: form.get("title"),
         slug: form.get("slug"),
         kind: form.get("kind"),
-        evidence: [1, 2].map((i) => ({ url: form.get("url" + i), notes: form.get("notes" + i) })),
+        ...(form.get("mode") === "discover" ? {mode:"discover"} : {evidence:[1,2].map((i)=>({url:form.get("url"+i),notes:form.get("notes"+i)}))}),
       },
       crypto.randomUUID()
     );
