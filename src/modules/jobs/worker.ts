@@ -493,6 +493,15 @@ export async function startWorker(
         researchRun = undefined;
       });
   };
+  let publicationRun: Promise<unknown> | undefined;
+  const publicationTick = () => {
+    if (stopping || publicationRun) return;
+    publicationRun = pool.query("select app_private.food_publication_schedule_tick()")
+      .catch(() => console.error("Editorial publication scheduler unavailable"))
+      .finally(() => { publicationRun = undefined; });
+  };
+  const publicationTimer = setInterval(publicationTick, 15000);
+  publicationTick();
   const researchTimer = setInterval(researchTick, 15000);
   researchTick();
   return {
@@ -509,6 +518,8 @@ export async function startWorker(
       clearInterval(overflowTimer);
       clearInterval(subscriptionTimer);
       clearInterval(researchTimer);
+      clearInterval(publicationTimer);
+      await publicationRun;
       await researchRun;
       await demoScheduler.close();
       await Promise.all([pending, mediaPending, maintenance, overflowSweep, subscriptionRun]);

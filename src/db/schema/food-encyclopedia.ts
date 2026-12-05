@@ -162,3 +162,15 @@ export const foodEditorialRoles = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.role] })]
 );
+
+export const foodPublicationSchedules = pgTable("food_publication_schedules", {
+  id: text("id").primaryKey().default(sql`gen_random_uuid()::text`),
+  entryId: text("entry_id").notNull(),
+  revisionId: text("revision_id").notNull(),
+  entryVersion: integer("entry_version").notNull(),
+  actorId: text("actor_id").notNull(),
+  dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: clock(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+});
