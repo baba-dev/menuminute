@@ -107,7 +107,7 @@ describe("Food Encyclopedia P2 database isolation", () => {
 });
 
 describe("Food Encyclopedia P2 publishing workflow", () => {
-  it("attests artwork, rejects self-review and preserves an immutable public revision", async () => {
+  it("attests artwork and preserves independently reviewed public revisions", async () => {
     const authorId = crypto.randomUUID();
     const reviewerId = crypto.randomUUID();
     const authorSession = crypto.randomUUID();
