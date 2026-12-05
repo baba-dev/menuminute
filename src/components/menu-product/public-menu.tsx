@@ -63,6 +63,7 @@ export function PublicMenu({
   deviceMemory = false,
   ratings = {},
   reviewsEnabled = false,
+  atlasLinks = {},
 }: {
   initial: PublicProduct;
   token?: string;
@@ -71,6 +72,7 @@ export function PublicMenu({
   /** Verified dish ratings keyed by dish id; only dishes above the public threshold appear. */
   ratings?: Record<string, { count: number; average: number }>;
   reviewsEnabled?: boolean;
+  atlasLinks?: Record<string, string>;
 }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
@@ -923,6 +925,7 @@ export function PublicMenu({
               key={(customizingDish?.id ?? "empty") + ":" + customizerSequence}
               dish={customizingDish}
               reviewsToken={reviewsEnabled && token ? token : undefined}
+              atlasLink={!preview && browseOnly && customizingDish ? atlasLinks[customizingDish.id] : undefined}
               visual={
                 customizingDish ? dishVisual(customizingDish, customizingCategory, preview) : null
               }

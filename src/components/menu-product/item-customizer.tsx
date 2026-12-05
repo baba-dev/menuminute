@@ -116,6 +116,7 @@ export function ItemCustomizer({
   visual,
   readOnly = false,
   reviewsToken,
+  atlasLink,
   isOpen,
   companionDishes = [],
   onSelectCompanion,
@@ -128,6 +129,7 @@ export function ItemCustomizer({
   readOnly?: boolean;
   /** Menu token when approved diner comments should be listed for this dish. */
   reviewsToken?: string;
+  atlasLink?: string;
   isOpen: boolean;
   companionDishes?: CustomizerDish[];
   onSelectCompanion?: (companion: CustomizerDish) => void;
@@ -334,6 +336,11 @@ export function ItemCustomizer({
             </div>
           )}
           {activeDish.description && <p className="dining-dish-desc">{activeDish.description}</p>}
+          {readOnly && atlasLink && (
+            <a href={atlasLink} target="_blank" rel="noopener noreferrer" className="dining-dish-desc underline">
+              Learn about this dish in the Atlas (opens a new tab)
+            </a>
+          )}
 
           {activeDish.dietary.length > 0 && (
             <div className="dining-dietary-row" aria-label="Restaurant dietary labels">
