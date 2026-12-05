@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { admin, fixture } from "./helpers";
+import { newEditorialDraft } from "@/modules/food-encyclopedia/editorial-template";
+import {
+  getPublishedFoodEntry,
+  listPublishedFood,
+  runEditorialCommand,
+} from "@/modules/food-encyclopedia/editorial-service";
 
 // Every test uses the isolated CI database after the ordered migration ledger.
 const tables = [
@@ -97,5 +103,113 @@ describe("Food Encyclopedia P2 database isolation", () => {
         ])
       ).rejects.toMatchObject({ code: "42501" });
     });
+  });
+});
+
+describe("Food Encyclopedia P2 publishing workflow", () => {
+  it("attests artwork, rejects self-review and preserves an immutable public revision", async () => {
+    const authorId = crypto.randomUUID();
+    const reviewerId = crypto.randomUUID();
+    const authorSession = crypto.randomUUID();
+    const reviewerSession = crypto.randomUUID();
+    const actor = (id: string, sessionId: string) => ({
+      id,
+      sessionId,
+      email: `${id}@test.invalid`,
+      name: "Synthetic editorial reviewer",
+      twoFactorEnabled: true,
+    });
+    const author = actor(authorId, authorSession);
+    const reviewer = actor(reviewerId, reviewerSession);
+    const proof = async (who: typeof author) =>
+      admin(async (_db, pool) => {
+        await pool.query(
+          "insert into auth_step_up(session_id,user_id,expires_at) values($1,$2,now()+interval '5 minutes') on conflict(session_id) do update set expires_at=excluded.expires_at",
+          [who.sessionId, who.id]
+        );
+      });
+    await admin(async (_db, pool) => {
+      await pool.query(
+        `insert into users(id,name,email,email_verified,two_factor_enabled,is_super_admin)
+         values($1,'Synthetic editorial author',$2,true,true,true),
+               ($3,'Synthetic editorial reviewer',$4,true,true,true)`,
+        [author.id, author.email, reviewer.id, reviewer.email]
+      );
+      await pool.query(
+        "insert into sessions(id,token,user_id,expires_at) values($1,$2,$3,now()+interval '1 hour'),($4,$5,$6,now()+interval '1 hour')",
+        [
+          authorSession,
+          crypto.randomUUID(),
+          authorId,
+          reviewerSession,
+          crypto.randomUUID(),
+          reviewerId,
+        ]
+      );
+    });
+    const slug = "synthetic-editorial-" + crypto.randomUUID().slice(0, 8);
+    const draft = {
+      ...newEditorialDraft("dishes", slug),
+      imagePath: "/assets/food/dishes/synthetic.webp",
+      imageAlt: "Synthetic illustration used only for an isolated integration test",
+      aliases: ["synthetic-original-alias"],
+      sourceUrls: ["https://example.test/source-one", "https://example.test/source-two"],
+    };
+    const command = async (
+      who: typeof author,
+      action: Parameters<typeof runEditorialCommand>[1],
+      target: string,
+      data: Parameters<typeof runEditorialCommand>[3]
+    ) => {
+      await proof(who);
+      return runEditorialCommand(who, action, target, data);
+    };
+    try {
+      const created = await command(author, "create", "new", { content: draft });
+      const id = created.id;
+      const revisionId = created.revisionId!;
+      expect(await getPublishedFoodEntry("dishes", slug)).toBeNull();
+      await command(author, "submit", id, { expectedVersion: 1 });
+      await expect(command(author, "approve", id, { expectedVersion: 1 })).rejects.toThrow();
+      await expect(command(reviewer, "approve", id, { expectedVersion: 1 })).rejects.toThrow();
+      await command(author, "media.approve", id, {
+        path: draft.imagePath,
+        license: "owned",
+        attribution: "Synthetic test asset",
+      });
+      await command(reviewer, "approve", id, { expectedVersion: 1 });
+      await command(author, "publish", id, { expectedVersion: 1 });
+      expect(await getPublishedFoodEntry("dishes", slug)).toMatchObject({
+        title: draft.title,
+        status: "published",
+      });
+      await command(author, "save", id, {
+        expectedVersion: 1,
+        content: { ...draft, title: "An unpublished correction", aliases: ["new-draft-alias"] },
+      });
+      expect(await getPublishedFoodEntry("dishes", slug)).toMatchObject({ title: draft.title });
+      expect(await listPublishedFood("dishes", "new-draft-alias")).toEqual([]);
+      await command(author, "restore", id, { expectedVersion: 2, revisionId });
+      expect(await listPublishedFood("dishes", "synthetic-original-alias")).toEqual(
+        expect.arrayContaining([expect.objectContaining({ slug })])
+      );
+      await command(author, "unpublish", id, { expectedVersion: 2 });
+      expect(await getPublishedFoodEntry("dishes", slug)).toBeNull();
+      await admin(async (_db, pool) => {
+        const events = await pool.query<{ action: string }>(
+          "select action from food_editorial_events where entry_id=$1",
+          [id]
+        );
+        expect(events.rows.map((row) => row.action)).toContain("media.approve");
+      });
+    } finally {
+      // Keep synthetic editorial content out of every later public test, even on failure.
+      await admin(async (_db, pool) => {
+        await pool.query(
+          "update food_entries set published_revision_id=null,published_at=null,status='archived',search_text='' where kind='dishes' and slug=$1",
+          [slug]
+        );
+      });
+    }
   });
 });

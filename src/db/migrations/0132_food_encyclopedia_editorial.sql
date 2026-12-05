@@ -102,7 +102,7 @@ CREATE TABLE food_editorial_events (
   id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
   entry_id text NOT NULL REFERENCES food_entries(id) ON DELETE RESTRICT,
   revision_id text REFERENCES food_revisions(id) ON DELETE RESTRICT,
-  action text NOT NULL CHECK (action IN ('create','save','submit','approve','publish','unpublish','restore','import')),
+  action text NOT NULL CHECK (action IN ('create','save','submit','approve','publish','unpublish','restore','media.approve','import')),
   actor_id text NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   details jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
@@ -304,7 +304,7 @@ DECLARE
  reason text;
 BEGIN
  IF actor IS NULL OR session_id IS NULL OR NOT app_private.is_super_admin(actor)
-   OR p_action NOT IN ('create','save','submit','approve','publish','unpublish','restore','media.approve','import')
+   OR p_action IS NULL OR p_action NOT IN ('create','save','submit','approve','publish','unpublish','restore','media.approve','import')
    OR p_key IS NULL OR p_key !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
    OR p_target IS NULL OR length(p_target) NOT BETWEEN 1 AND 100
    OR p_data IS NULL OR jsonb_typeof(p_data)<>'object'
@@ -375,6 +375,7 @@ BEGIN
    SELECT * INTO e FROM food_entries WHERE id=p_target FOR UPDATE;
    IF NOT FOUND OR p_data->>'path' IS NULL
      OR length(coalesce(p_data->>'attribution',''))>240
+     OR p_data->>'license' IS NULL
      OR p_data->>'license' NOT IN ('owned','commissioned','cc0','cc-by','licensed')
    THEN RAISE EXCEPTION 'Invalid media verification' USING ERRCODE='22023'; END IF;
    UPDATE food_media SET rights_approved=true,license=p_data->>'license',
@@ -457,6 +458,7 @@ BEGIN
        status='archived',search_text='',updated_by=actor,updated_at=clock_timestamp()
        WHERE id=e.id;
      DELETE FROM food_aliases WHERE entry_id=e.id;
+     DELETE FROM food_relations WHERE entry_id=e.id;
      result:=jsonb_build_object('id',e.id,'status','archived');
    ELSIF p_action='restore' THEN
      target_revision:=p_data->>'revisionId';
@@ -465,8 +467,23 @@ BEGIN
      THEN RAISE EXCEPTION 'Only a previously approved revision can be restored' USING ERRCODE='22023'; END IF;
      UPDATE food_entries SET published_revision_id=r.id,published_at=clock_timestamp(),
        status='published',search_text=coalesce(r.content->>'title','')||' '||
-         coalesce(r.content->>'description','')||' '||coalesce(r.content->>'slug',''),
+         coalesce(r.content->>'description','')||' '||coalesce(r.content->>'slug','')||' '||
+         coalesce((SELECT string_agg(value,' ') FROM jsonb_array_elements_text(r.content->'aliases')),''),
        updated_by=actor,updated_at=clock_timestamp() WHERE id=e.id;
+     DELETE FROM food_aliases WHERE entry_id=e.id;
+     INSERT INTO food_aliases(entry_id,alias,normalized)
+     SELECT DISTINCT ON (lower(btrim(alias))) e.id,alias,lower(btrim(alias))
+       FROM jsonb_array_elements_text(r.content->'aliases') x(alias)
+       WHERE length(btrim(alias)) BETWEEN 2 AND 90
+       ORDER BY lower(btrim(alias)),alias;
+     DELETE FROM food_relations WHERE entry_id=e.id;
+     INSERT INTO food_relations(entry_id,related_entry_id,relation)
+       SELECT e.id,target.id,'related'
+       FROM food_entries target
+       JOIN jsonb_array_elements_text(r.content->'relatedSlugs') related(slug)
+         ON target.slug=related.slug AND target.id<>e.id
+       WHERE target.published_revision_id IS NOT NULL
+       ON CONFLICT DO NOTHING;
      rev_id:=r.id;
      result:=jsonb_build_object('id',e.id,'status','published','revisionId',rev_id);
    END IF;

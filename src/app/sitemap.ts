@@ -164,7 +164,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
   // Only independently reviewed, explicitly published editorial guides are indexable.
   // Preview/design profiles are NEVER promoted into the sitemap.
-  const verifiedFood = await listPublishedFoodSitemap();
+  const menuRoutes = await publicMenuEntries();
+  const remaining = Math.max(
+    0,
+    50000 -
+      staticRoutes.length -
+      helpHubs.length -
+      ownerGuideRoutes.length -
+      customerGuideRoutes.length -
+      docsRoutes.length -
+      menuRoutes.length -
+      2
+  );
+  const verifiedFood = await listPublishedFoodSitemap(remaining);
   const foodRoutes: MetadataRoute.Sitemap = verifiedFood.map((entry) => ({
     url: BASE_URL + foodPath(entry),
     lastModified: entry.reviewed_at,
@@ -177,7 +189,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         { url: BASE_URL + "/explore/browse", changeFrequency: "weekly", priority: 0.65 },
       ]
     : [];
-  const menuRoutes = await publicMenuEntries();
   return [
     ...staticRoutes,
     ...helpHubs,
