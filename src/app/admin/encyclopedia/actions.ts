@@ -35,7 +35,8 @@ export async function submitEditorialAction(
   if (!parsed.success)
     return { ok: false, error: "Invalid editorial fields. Review the form and retry." };
   const p = parsed.data;
-  if (!editorialCan(actor.roles, p.action)) return { ok: false, error: "Your editorial role does not allow this action." };
+  if (!editorialCan(actor.roles, p.action))
+    return { ok: false, error: "Your editorial role does not allow this action." };
   try {
     const receipt = await runEditorialCommand(
       actor,

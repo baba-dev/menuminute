@@ -23,8 +23,16 @@ describe("Atlas launch and research boundaries", () => {
       expect(draft?.kind).toBe(brief.kind);
       expect(draft?.title).toBe(brief.title);
       expect(editorialQualityIssues(draft!)).toEqual([]);
-      expect(new Set(draft!.sourceUrls.map((url) => new URL(url).hostname)).size).toBeGreaterThanOrEqual(2);
-      expect(draft!.sections.every((section) => section.citations?.length === section.body.length && section.citations.every((refs) => refs.length > 0))).toBe(true);
+      expect(
+        new Set(draft!.sourceUrls.map((url) => new URL(url).hostname)).size
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        draft!.sections.every(
+          (section) =>
+            section.citations?.length === section.body.length &&
+            section.citations.every((refs) => refs.length > 0)
+        )
+      ).toBe(true);
       expect(draft!.imagePath).toBeUndefined();
     }
   });

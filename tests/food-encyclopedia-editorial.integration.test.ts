@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { admin, fixture } from "./helpers";
-import { getPublicationSchedule, setPublicationSchedule } from "@/modules/food-encyclopedia/scheduling";
+import {
+  getPublicationSchedule,
+  setPublicationSchedule,
+} from "@/modules/food-encyclopedia/scheduling";
 import { newEditorialDraft } from "@/modules/food-encyclopedia/editorial-template";
 import {
   getPublishedFoodEntry,
@@ -190,10 +193,15 @@ describe("Food Encyclopedia P2 publishing workflow", () => {
       await proof(author);
       await setPublicationSchedule(author, id, 1, due, crypto.randomUUID());
       await app(async (pool) => {
-        await expect(pool.query("select app_private.food_publication_schedule_tick()")).rejects.toMatchObject({ code: "42501" });
+        await expect(
+          pool.query("select app_private.food_publication_schedule_tick()")
+        ).rejects.toMatchObject({ code: "42501" });
       });
       await admin(async (_, pool) => {
-        await pool.query("update food_publication_schedules set due_at=clock_timestamp()-interval '1 second' where entry_id=$1 and status='pending'", [id]);
+        await pool.query(
+          "update food_publication_schedules set due_at=clock_timestamp()-interval '1 second' where entry_id=$1 and status='pending'",
+          [id]
+        );
       });
       const worker = new Pool({ connectionString: process.env["WORKER_DATABASE_URL"], max: 1 });
       try {

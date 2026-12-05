@@ -701,10 +701,20 @@ export function OutletAtelier({
               </section>
               <section className="os-panel" aria-labelledby="os-atlas-title">
                 <div className="os-panel-head">
-                  <span className="os-panel-icon"><ClipboardList size={20} aria-hidden="true" /></span>
-                  <div><span className="os-eyebrow">GUEST KNOWLEDGE</span><h2 id="os-atlas-title">Food Atlas.</h2><p>Manage optional reviewed food references on browse-only menus.</p></div>
+                  <span className="os-panel-icon">
+                    <ClipboardList size={20} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span className="os-eyebrow">GUEST KNOWLEDGE</span>
+                    <h2 id="os-atlas-title">Food Atlas.</h2>
+                    <p>Manage optional reviewed food references on browse-only menus.</p>
+                  </div>
                 </div>
-                {canManage && <Link href="/dashboard/settings/atlas" className="os-action os-action-primary">Manage Atlas preferences</Link>}
+                {canManage && (
+                  <Link href="/dashboard/settings/atlas" className="os-action os-action-primary">
+                    Manage Atlas preferences
+                  </Link>
+                )}
               </section>
               <section id="branding" className="os-panel" aria-labelledby="os-brand-title">
                 <div className="os-panel-head">

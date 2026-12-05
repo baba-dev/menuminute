@@ -13,5 +13,25 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const entry = await getEditorialDetail(actor, id);
   if (!entry) notFound();
   const schedule = await getPublicationSchedule(actor, id);
-  return <><PublicationScheduler id={id} version={entry.version} approved={entry.status === "approved"} canPublish={editorialCan(actor.roles,"publish")} schedule={schedule} /><EditorialEditor initial={entry.draft ?? newEditorialDraft(entry.kind, entry.slug)} id={id} version={entry.version} status={entry.status} versions={entry.versions} publishedRevisionId={entry.publishedRevisionId} basePath="/editorial" roles={actor.roles} /></>;
+  return (
+    <>
+      <PublicationScheduler
+        id={id}
+        version={entry.version}
+        approved={entry.status === "approved"}
+        canPublish={editorialCan(actor.roles, "publish")}
+        schedule={schedule}
+      />
+      <EditorialEditor
+        initial={entry.draft ?? newEditorialDraft(entry.kind, entry.slug)}
+        id={id}
+        version={entry.version}
+        status={entry.status}
+        versions={entry.versions}
+        publishedRevisionId={entry.publishedRevisionId}
+        basePath="/editorial"
+        roles={actor.roles}
+      />
+    </>
+  );
 }

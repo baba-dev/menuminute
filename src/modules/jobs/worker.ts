@@ -497,9 +497,12 @@ export async function startWorker(
   let publicationRun: Promise<unknown> | undefined;
   const publicationTick = () => {
     if (stopping || publicationRun) return;
-    publicationRun = pool.query("select app_private.food_publication_schedule_tick()")
+    publicationRun = pool
+      .query("select app_private.food_publication_schedule_tick()")
       .catch(() => console.error("Editorial publication scheduler unavailable"))
-      .finally(() => { publicationRun = undefined; });
+      .finally(() => {
+        publicationRun = undefined;
+      });
   };
   const publicationTimer = setInterval(publicationTick, 15000);
   publicationTick();

@@ -158,13 +158,17 @@ export const foodEditorialRoles = pgTable(
     userId: text("user_id").notNull(),
     role: text("role").notNull(),
     grantedBy: text("granted_by").notNull(),
-    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+    grantedAt: timestamp("granted_at", { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
   },
   (t) => [primaryKey({ columns: [t.userId, t.role] })]
 );
 
 export const foodPublicationSchedules = pgTable("food_publication_schedules", {
-  id: text("id").primaryKey().default(sql`gen_random_uuid()::text`),
+  id: text("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()::text`),
   entryId: text("entry_id").notNull(),
   revisionId: text("revision_id").notNull(),
   entryVersion: integer("entry_version").notNull(),
@@ -180,5 +184,7 @@ export const foodMenuPreferences = pgTable("food_menu_preferences", {
   enabled: boolean("enabled").notNull().default(false),
   version: integer("version").notNull().default(1),
   updatedBy: text("updated_by"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .default(sql`clock_timestamp()`),
 });

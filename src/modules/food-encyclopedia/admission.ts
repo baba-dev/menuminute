@@ -17,7 +17,10 @@ export async function admitAtlasRequest(request: Request, lane: "suggest" | "eve
          if n==1 then redis.call('EXPIRE',KEYS[i],60) end
        end
        return 1`,
-      { keys: ["atlas:"+lane+":"+hash,"atlas:"+lane+":global"], arguments: ["60","2000"] }
+      {
+        keys: ["atlas:" + lane + ":" + hash, "atlas:" + lane + ":global"],
+        arguments: ["60", "2000"],
+      }
     );
     return Number(decision) === 1;
   } catch {

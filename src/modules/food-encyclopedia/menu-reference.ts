@@ -23,7 +23,10 @@ export async function publicMenuAtlasLinks(data: PublicProduct): Promise<Record<
     .slice(0, 100);
   if (!dishes.length) return {};
   try {
-    const preference = await getPool().query<{ enabled: boolean | null }>("select app_private.food_menu_preference_public($1) as enabled", [data.outlet.id]);
+    const preference = await getPool().query<{ enabled: boolean | null }>(
+      "select app_private.food_menu_preference_public($1) as enabled",
+      [data.outlet.id]
+    );
     const explicit = preference.rows[0]?.enabled;
     if (explicit === false || !(operatorOptIn || (selfService && explicit === true))) return {};
     const { rows } = await getPool().query<{ name: string; slug: string }>(

@@ -20,7 +20,13 @@ export async function enqueueResearch(actor: AdminActor, input: unknown, key: st
 export async function listResearch(actor: AdminActor) {
   return withActor({ userId: actor.id, sessionId: actor.sessionId }, async (tx) => {
     const response = await tx.execute<{
-      item: { id: string; title: string; status: string; createdAt: string; mode: "draft" | "discover" };
+      item: {
+        id: string;
+        title: string;
+        status: string;
+        createdAt: string;
+        mode: "draft" | "discover";
+      };
     }>(sql`select item from app_private.food_research_list()`);
     return response.rows.map((row) => row.item);
   });
@@ -36,9 +42,11 @@ export async function getResearchDraft(actor: AdminActor, id: string) {
 }
 
 export async function getResearchSources(actor: AdminActor, id: string) {
-  return withActor({userId:actor.id,sessionId:actor.sessionId},async(tx)=>{
-    const response=await tx.execute<{result:unknown}>(sql`select app_private.food_research_result(${id}) as result`);
-    const parsed=DiscoveryResult.safeParse(response.rows[0]?.result);
-    return parsed.success?parsed.data:null;
+  return withActor({ userId: actor.id, sessionId: actor.sessionId }, async (tx) => {
+    const response = await tx.execute<{ result: unknown }>(
+      sql`select app_private.food_research_result(${id}) as result`
+    );
+    const parsed = DiscoveryResult.safeParse(response.rows[0]?.result);
+    return parsed.success ? parsed.data : null;
   });
 }

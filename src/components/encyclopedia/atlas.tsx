@@ -126,7 +126,10 @@ export function AtlasSearchForm({
       <label htmlFor={compact ? "atlas-search-compact" : "atlas-search-main"} className="sr-only">
         Search food guides
       </label>
-      <AtlasSearchInput id={compact ? "atlas-search-compact" : "atlas-search-main"} defaultValue={defaultValue} />
+      <AtlasSearchInput
+        id={compact ? "atlas-search-compact" : "atlas-search-main"}
+        defaultValue={defaultValue}
+      />
       <button type="submit" aria-label="Search the encyclopedia">
         <ArrowRight size={23} aria-hidden="true" />
       </button>
@@ -257,14 +260,25 @@ export function AtlasFacts({ entry }: { entry: FoodEntry }) {
     </div>
   );
 }
-export function AtlasArticleCTA({ entry, analytics = false }: { entry?: FoodEntry; analytics?: boolean } = {}) {
+export function AtlasArticleCTA({
+  entry,
+  analytics = false,
+}: { entry?: FoodEntry; analytics?: boolean } = {}) {
   return (
     <div className="atlas-owner-cta">
       <div>
         <span className="atlas-kicker">MADE FOR RESTAURANTS TOO</span>
         <h3>Make your menu just as easy to understand.</h3>
       </div>
-      {entry?.status === "published" ? <AtlasSignupLink kind={entry.kind} slug={entry.slug} enabled={analytics}>Create free menu <ArrowRight size={19} aria-hidden="true" /></AtlasSignupLink> : <Link className="atlas-button" href="/register">Create free menu <ArrowRight size={19} aria-hidden="true" /></Link>}
+      {entry?.status === "published" ? (
+        <AtlasSignupLink kind={entry.kind} slug={entry.slug} enabled={analytics}>
+          Create free menu <ArrowRight size={19} aria-hidden="true" />
+        </AtlasSignupLink>
+      ) : (
+        <Link className="atlas-button" href="/register">
+          Create free menu <ArrowRight size={19} aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }
@@ -308,10 +322,18 @@ export function AtlasArticleSections({
             {section.body.map((paragraph, paragraphIndex) => (
               <p key={paragraphIndex}>
                 {paragraph}
-                {entry.status === "published" && section.citations?.[paragraphIndex]?.map((url, refIndex) => {
-                  const number = entry.sourceUrls.indexOf(url) + 1;
-                  return number > 0 ? <sup key={url + refIndex}> <a href={"#atlas-source-" + number} aria-label={"Source " + number}>[{number}]</a></sup> : null;
-                })}
+                {entry.status === "published" &&
+                  section.citations?.[paragraphIndex]?.map((url, refIndex) => {
+                    const number = entry.sourceUrls.indexOf(url) + 1;
+                    return number > 0 ? (
+                      <sup key={url + refIndex}>
+                        {" "}
+                        <a href={"#atlas-source-" + number} aria-label={"Source " + number}>
+                          [{number}]
+                        </a>
+                      </sup>
+                    ) : null;
+                  })}
               </p>
             ))}
             {index === 0 && <AtlasAdReservation kind="inline" />}

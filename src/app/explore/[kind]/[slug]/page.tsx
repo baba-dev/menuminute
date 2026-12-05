@@ -130,7 +130,9 @@ export default async function AtlasEditorialArticle({ params }: { params: Params
         ]}
       />
       {!indexed && <AtlasPreviewNotice />}
-      {indexed && atlasAnalyticsEnabled() && <AtlasArticleView key={entry.id} kind={entry.kind} slug={entry.slug} />}
+      {indexed && atlasAnalyticsEnabled() && (
+        <AtlasArticleView key={entry.id} kind={entry.kind} slug={entry.slug} />
+      )}
       <AtlasArticleHero entry={entry} />
       <AtlasFacts entry={entry} />
       <section className="atlas-quick-answer" aria-label="Quick answer">

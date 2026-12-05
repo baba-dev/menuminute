@@ -20,7 +20,9 @@ export default async function LaunchLibrary() {
         <p className="text-xs font-bold tracking-widest text-orange-700 uppercase dark:text-orange-300">
           Atlas / First edition
         </p>
-        <h1 className="font-display mt-2 text-3xl font-bold">30 stories ready for editorial review.</h1>
+        <h1 className="font-display mt-2 text-3xl font-bold">
+          30 stories ready for editorial review.
+        </h1>
         <p className="mt-2 max-w-2xl text-sm text-stone-600 dark:text-stone-400">
           These source-linked candidate drafts are not approved articles. Check every claim against
           the original sources, verify rights and obtain independent review before publishing.

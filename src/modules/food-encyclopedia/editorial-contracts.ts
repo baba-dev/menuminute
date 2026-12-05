@@ -62,18 +62,42 @@ export const FoodDraftSchema = z
       .max(12),
     sourceUrls: z.array(httpsUrl).max(20).default([]),
     relatedSlugs: z.array(slug).max(20).default([]),
-    relatedEntries: z.array(z.object({ kind: z.enum(foodKinds), slug, relation: z.enum(["related", "ingredient", "cuisine", "comparison"]) }).strict()).max(20).optional(),
+    relatedEntries: z
+      .array(
+        z
+          .object({
+            kind: z.enum(foodKinds),
+            slug,
+            relation: z.enum(["related", "ingredient", "cuisine", "comparison"]),
+          })
+          .strict()
+      )
+      .max(20)
+      .optional(),
     caution: z.string().trim().min(20).max(650).optional(),
   })
   .strict()
   .superRefine((draft, ctx) => {
     const allowed = new Set(draft.sourceUrls);
     draft.sections.forEach((section, index) => {
-      if (section.citations && (section.citations.length !== section.body.length || section.citations.some((refs) => refs.some((ref) => !allowed.has(ref))))) {
-        ctx.addIssue({ code: "custom", path: ["sections", index, "citations"], message: "Each citation must belong to the article source list and map to a paragraph" });
+      if (
+        section.citations &&
+        (section.citations.length !== section.body.length ||
+          section.citations.some((refs) => refs.some((ref) => !allowed.has(ref))))
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sections", index, "citations"],
+          message: "Each citation must belong to the article source list and map to a paragraph",
+        });
       }
     });
-    if (draft.relatedEntries?.some((edge) => edge.kind === draft.kind && edge.slug === draft.slug)) ctx.addIssue({ code: "custom", path: ["relatedEntries"], message: "A guide cannot relate to itself" });
+    if (draft.relatedEntries?.some((edge) => edge.kind === draft.kind && edge.slug === draft.slug))
+      ctx.addIssue({
+        code: "custom",
+        path: ["relatedEntries"],
+        message: "A guide cannot relate to itself",
+      });
   });
 export type FoodDraft = z.infer<typeof FoodDraftSchema>;
 export const FoodEditorialActionSchema = z.enum([
@@ -132,8 +156,16 @@ export function editorialQualityIssues(draft: FoodDraft): QualityIssue[] {
     issues.push({ field: "sections", detail: "Section IDs must be unique" });
   if (new Set(draft.aliases.map((a) => a.toLocaleLowerCase())).size !== draft.aliases.length)
     issues.push({ field: "aliases", detail: "Aliases must be unique" });
-  if (draft.sections.some((section) => section.citations) && draft.sections.some((section) => !section.citations || section.citations.some((refs) => refs.length === 0))) {
-    issues.push({ field: "sections", detail: "Map every paragraph to at least one source before review" });
+  if (
+    draft.sections.some((section) => section.citations) &&
+    draft.sections.some(
+      (section) => !section.citations || section.citations.some((refs) => refs.length === 0)
+    )
+  ) {
+    issues.push({
+      field: "sections",
+      detail: "Map every paragraph to at least one source before review",
+    });
   }
   const copy = draft.sections.flatMap((s) => s.body).join(" ");
   if (copy.trim().split(/\s+/u).length < 110)

@@ -30,14 +30,21 @@ export async function verifyEditorialActor(): Promise<EditorialActor> {
 }
 export async function listEditorialRoleGrants(actor: AdminActor) {
   return withActor({ userId: actor.id, sessionId: actor.sessionId }, async (tx) => {
-    const response = await tx.execute<{ item: { userId: string; email: string; name: string; role: EditorialRole } }>(
-      sql`select item from app_private.food_editorial_role_list()`
-    );
+    const response = await tx.execute<{
+      item: { userId: string; email: string; name: string; role: EditorialRole };
+    }>(sql`select item from app_private.food_editorial_role_list()`);
     return response.rows.map((row) => row.item);
   });
 }
-export async function changeEditorialRole(actor: AdminActor, email: string, role: EditorialRole, enabled: boolean) {
+export async function changeEditorialRole(
+  actor: AdminActor,
+  email: string,
+  role: EditorialRole,
+  enabled: boolean
+) {
   return withActor({ userId: actor.id, sessionId: actor.sessionId }, async (tx) => {
-    await tx.execute(sql`select app_private.food_editorial_role_set(${email},${role},${enabled},${crypto.randomUUID()})`);
+    await tx.execute(
+      sql`select app_private.food_editorial_role_set(${email},${role},${enabled},${crypto.randomUUID()})`
+    );
   });
 }

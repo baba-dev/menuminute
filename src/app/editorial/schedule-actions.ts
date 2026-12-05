@@ -6,12 +6,14 @@ import { verifyEditorialActor } from "@/modules/food-encyclopedia/role-service";
 import { editorialCan } from "@/modules/food-encyclopedia/roles";
 import { setPublicationSchedule } from "@/modules/food-encyclopedia/scheduling";
 
-const input = z.object({
-  id: z.uuid(),
-  version: z.number().int().positive(),
-  due: z.iso.datetime().nullable(),
-  key: z.uuid(),
-}).strict();
+const input = z
+  .object({
+    id: z.uuid(),
+    version: z.number().int().positive(),
+    due: z.iso.datetime().nullable(),
+    key: z.uuid(),
+  })
+  .strict();
 
 export async function schedulePublication(raw: z.infer<typeof input>) {
   const actor = await verifyEditorialActor();

@@ -19,7 +19,10 @@ export default async function OnboardingPage({
   const { quick, atlas } = await searchParams;
   const session = await auth();
   if (!session?.user.id) redirect("/login?next=%2Fonboarding");
-  if (atlas === "1") await recordAtlasAccount({ userId: session.user.id, sessionId: session.session.id }).catch(() => undefined);
+  if (atlas === "1")
+    await recordAtlasAccount({ userId: session.user.id, sessionId: session.session.id }).catch(
+      () => undefined
+    );
   const memberships = await listOrganizations({ userId: session.user.id });
   if (memberships.some((org) => org.isActive && org.role === "owner"))
     redirect("/dashboard/organization");

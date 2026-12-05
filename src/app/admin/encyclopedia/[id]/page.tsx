@@ -19,15 +19,21 @@ export default async function FoodEditorialPage({ params }: { params: Promise<{ 
   const schedule = await getPublicationSchedule(actor, id);
   return (
     <>
-      <PublicationScheduler id={id} version={entry.version} approved={entry.status === "approved"} canPublish={true} schedule={schedule} />
-    <EditorialEditor
-      initial={entry.draft ?? newEditorialDraft(entry.kind, entry.slug)}
-      id={id}
-      version={entry.version}
-      status={entry.status}
-      versions={entry.versions}
-      publishedRevisionId={entry.publishedRevisionId}
-    />
+      <PublicationScheduler
+        id={id}
+        version={entry.version}
+        approved={entry.status === "approved"}
+        canPublish={true}
+        schedule={schedule}
+      />
+      <EditorialEditor
+        initial={entry.draft ?? newEditorialDraft(entry.kind, entry.slug)}
+        id={id}
+        version={entry.version}
+        status={entry.status}
+        versions={entry.versions}
+        publishedRevisionId={entry.publishedRevisionId}
+      />
     </>
   );
 }
