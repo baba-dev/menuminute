@@ -1,0 +1,79 @@
+name: Android navigation diagnostics (public demo)
+
+on:
+  pull_request:
+    paths:
+      - scripts/android/navigation-diagnostics.mjs
+      - .github/workflows/android-navigation-diagnostics.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-navigation-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  navigate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    env:
+      DIAGNOSTIC_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      DIAGNOSTIC_API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.0"
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Enable inspection only in this disposable diagnostic APK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/java/com/bababuilds/menuminute/MainActivity.java')
+          source = p.read_text()
+          target = 'WebView.setWebContentsDebuggingEnabled(false);'
+          assert source.count(target) == 1
+          p.write_text(source.replace(target, 'WebView.setWebContentsDebuggingEnabled(true);'))
+          PY
+      - name: Compile diagnostic debug APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Launch and exercise real WebView navigation
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_7
+          script: |
+            bash scripts/android/launch-smoke.sh
+            node scripts/android/navigation-diagnostics.mjs
+      - name: Preserve sanitized public-demo evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-navigation-diagnostics-api-${{ matrix.api }}
+          path: |
+            android-navigation-diagnostics/
+            android-launch-smoke/
+          if-no-files-found: warn
+          retention-days: 7
