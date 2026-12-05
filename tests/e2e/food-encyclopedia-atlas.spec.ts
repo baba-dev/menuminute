@@ -58,7 +58,7 @@ test("Atlas public homepage has no serious WCAG A/AA violations", async ({ page 
 });
 
 test("No draft or sample page is emitted in the public sitemap", async ({ request }) => {
-  const response = await request.get("/sitemap.xml");
+  const response = await request.get("/explore/sitemap.xml");
   expect(response.status()).toBe(200);
   const xml = await response.text();
   expect(xml).not.toContain("/explore/dishes/paneer-tikka");
@@ -68,4 +68,18 @@ test("No draft or sample page is emitted in the public sitemap", async ({ reques
 test("Editorial admin requires authenticated privileged session", async ({ request }) => {
   const response = await request.get("/admin/encyclopedia", { maxRedirects: 0 });
   expect([302, 303, 307, 308, 404]).toContain(response.status());
+});
+
+test("Atlas trust pages explain the review and food safety boundary", async ({ page }) => {
+  await page.goto("/explore/editorial-policy");
+  await expect(page.getByRole("heading", { name: "Editorial standards" })).toBeVisible();
+  await expect(page.getByText(/do not establish the ingredients/)).toBeVisible();
+  await page.getByRole("link", { name: "corrections", exact: true }).last().click();
+  await expect(page.getByRole("heading", { name: "Corrections" })).toBeVisible();
+});
+test("P3 research, launch and metrics routes deny anonymous access", async ({ request }) => {
+  for (const path of ["research", "launch", "analytics"]) {
+    const response = await request.get("/admin/encyclopedia/" + path, { maxRedirects: 0 });
+    expect([302, 303, 307, 308, 404]).toContain(response.status());
+  }
 });

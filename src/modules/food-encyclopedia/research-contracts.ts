@@ -4,8 +4,12 @@ import { FoodDraftSchema, editorialQualityIssues } from "./editorial-contracts";
 
 const evidence = z.object({
   url: z.string().url().max(1000).refine((value) => {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch {
+      return false;
+    }
   }),
   notes: z.string().trim().min(80).max(3000),
 }).strict();

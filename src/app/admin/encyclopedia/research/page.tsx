@@ -22,6 +22,7 @@ export default async function ResearchDesk({ searchParams }: { searchParams: Pro
       </header>
       {params.error && <p role="alert">Request rejected. Verify step-up, input, provider configuration and daily budget.</p>}
       {!enabled && <p role="status">Research generation is disabled by the operator.</p>}
+      <p className="text-sm text-stone-600 dark:text-stone-400">One-time step-up required for each job. Maximum ten queued requests per rolling 24 hours; failed jobs are not automatically retried.</p>
       {!jobs && <p role="alert">Research storage is unavailable.</p>}
       <form action={requestResearch} className="space-y-4 rounded-2xl border border-stone-200 p-5 dark:border-stone-800">
         <fieldset disabled={!enabled || !jobs} className="space-y-4">

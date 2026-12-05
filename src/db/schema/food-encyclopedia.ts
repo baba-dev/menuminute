@@ -1,5 +1,5 @@
 // Platform-owned editorial storage; no merchant tenancy scope or runtime table grants.
-// Migration 0118 is authoritative; access only through narrow SECURITY DEFINER functions.
+// The ordered SQL migration ledger is authoritative; access only through narrow SECURITY DEFINER functions.
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -127,3 +127,20 @@ export const foodRedirects = pgTable("food_redirects", {
   oldSlug: text("old_slug").notNull(),
   entryId: text("entry_id").notNull(),
 });
+
+export const foodResearchJobs = pgTable(
+  "food_research_jobs",
+  {
+    id: text("id").primaryKey().default(sql`gen_random_uuid()::text`),
+    actorId: text("actor_id").notNull(),
+    requestKey: text("request_key").notNull(),
+    input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+    status: text("status").notNull().default("queued"),
+    lease: text("lease"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    result: jsonb("result").$type<Record<string, unknown>>(),
+    usage: jsonb("usage").$type<Record<string, unknown>>(),
+    createdAt: clock(),
+  },
+  (t) => [unique("food_research_jobs_actor_id_request_key_key").on(t.actorId, t.requestKey)]
+);

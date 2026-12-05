@@ -1,0 +1,31 @@
+# P3 — Atlas verified-launch engineering
+
+## Scope and review order
+
+P2 PR #368 is merged. This branch is deliberately a draft release candidate with seven reviewable commits.
+
+- A: protect unsaved edits and label filtered counts. Existing superadmin and one-use step-up remain mandatory. Dedicated editorial-only roles, revision diff and scheduling are still outstanding; do not widen the platform admin guard.
+- B: explicit, bounded research jobs. Operators supply source URLs and original research notes; the worker does not fetch arbitrary URLs or perform autonomous research. The existing configured provider registry is used. No silent fallback/retry; a stale lease fails instead of risking a duplicate bill. No provider calls unless enabled. Claim-level evidence, deduplication beyond URL checks, metered monetary spend and live provider acceptance remain outstanding.
+- C: published related-article gateway, quick answer and search filters. No unapproved preview in production. Typed relation authoring, autocomplete and fuzzy ranking remain outstanding.
+- D: optional exact-title/alias links on browse-only menus plus a manual Studio lookup. Operator maintains an allowlist after merchant consent; self-service preference and persisted attribution remain outstanding.
+- E: separate Atlas sitemap and operational editorial metrics. No new tracking cookies or third-party analytics. Search Console integration, traffic/conversion reporting and pagination beyond 45,000 articles require follow-up.
+- F: 30 private launch briefs and public editorial policies. No fabricated citations, rights verification, contributors or human approvals. Actual researched content and publication remain outstanding.
+- G: automated acceptance coverage and operational handoff. CI and independent security review must pass; no live deployment is authorized by this branch.
+
+## Configuration (default off)
+
+- FOOD_RESEARCH_ENABLED=true enables the private generation desk and worker polling only when approved AI registry models are already configured. Set consistently on web and worker. Platform cap: ten requests per rolling day, five queued/running, 3,000 output tokens per call, 30 second provider timeout. User-provided research notes go to the configured provider; never paste private customer data.
+- FOOD_ATLAS_MENU_OUTLETS is a comma-separated list of explicit outlet IDs with merchant approval. Leave unset by default. Ordering-enabled outlets are excluded even if listed.
+- Never enable AdSense as part of P3.
+
+## Release checks
+
+1. Reconcile migration journal with main; all migrations append-only, no destructive rollback. Back up and verify the release before automatic activation.
+2. CI: formatting, typecheck, ARM64 production build, all PostgreSQL/Redis and browser shards; inspect the exact SHA.
+3. Independent SQL review: worker cannot publish or read private article tables; actor and session checks; step-up consumed; budget and lease concurrency; only published relations and menu matches.
+4. Run a live approved-provider smoke test with disposable research notes; check usage and failure state. Inspect web/worker configuration parity.
+5. Review mobile, dark/light and keyboard workflows, verify sitemap/robots and live Core Web Vitals. Register the domain in Search Console manually.
+6. Research and independently review each launch guide and media license. Publish only via existing P2 gateway; do not seed public articles from the brief manifest.
+7. Use the established release helper backup/health/ERP coexistence gates. Verify no change to orders, checkout, POS or KDS.
+
+Rollback: disable research and clear the outlet allowlist; previous web/worker releases ignore the additive schema. Keep the ledger and data intact. Emergency unpublish uses the existing step-up command.
