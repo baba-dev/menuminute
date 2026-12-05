@@ -941,7 +941,10 @@
   }
 }
 
-/* Product-details sheet */
+/* Product-details sheet: never fade the readable dialog with its backdrop. */
+.dining-modal.customizer-overlay {
+  animation: none;
+}
 .dining-modal .customizer-sheet {
   max-width: 690px;
   max-height: min(92dvh, 970px);

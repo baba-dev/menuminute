@@ -36,7 +36,21 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto(MENU);
     await page.getByRole("button", { name: "View Paneer Tikka details" }).first().click();
-    await expect(page.getByRole("dialog", { name: "Paneer Tikka" })).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "Paneer Tikka" });
+    await expect(dialog).toBeVisible();
+    // Visibility alone does not mean the sheet has finished its entrance motion.
+    // Audit the final painted state without disabling or filtering axe rules.
+    await dialog.evaluate(async (element) => {
+      await Promise.all(
+        element
+          .getAnimations({ subtree: true })
+          .filter((animation) => {
+            const timing = animation.effect?.getComputedTiming();
+            return timing && Number.isFinite(timing.endTime);
+          })
+          .map((animation) => animation.finished.catch(() => undefined))
+      );
+    });
     await audit(page, `dialog ${colorScheme}`);
   });
 }

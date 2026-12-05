@@ -245,7 +245,7 @@ html[data-theme="dark"] .atlas-root,
 }
 .atlas-hero h1 em {
   font-style: normal;
-  color: var(--atlas-ember);
+  color: var(--atlas-ember-strong);
 }
 .atlas-hero-lead {
   font-size: 21px;

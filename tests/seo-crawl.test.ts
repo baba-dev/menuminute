@@ -2,13 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 
+const foodRows = vi.hoisted(() => ({
+  rows: [] as Array<{ kind: string; slug: string; reviewed_at: Date }>,
+}));
+
 vi.mock("@/db", () => ({
   getPool: () => ({
-    query: async () => ({
-      rows: [
-        { token: "menu-a", updated_at: new Date("2026-11-01T00:00:00Z"), is_demo: false },
-        { token: "demo-menu", updated_at: new Date("2026-11-01T00:00:00Z"), is_demo: true },
-      ],
+    query: async (statement: string) => ({
+      rows: statement.includes("food_public_sitemap")
+        ? foodRows.rows
+        : [
+            { token: "menu-a", updated_at: new Date("2026-11-01T00:00:00Z"), is_demo: false },
+            { token: "demo-menu", updated_at: new Date("2026-11-01T00:00:00Z"), is_demo: true },
+          ],
     }),
   }),
 }));
@@ -55,5 +61,22 @@ describe("crawl policy", () => {
     // Every published store menu is listed; the demo menu follows its kill switch (off in tests).
     expect(urls).toContain("https://food.bababuilds.com/m/menu-a");
     expect(urls).not.toContain("https://food.bababuilds.com/m/demo-menu");
+    expect(urls.some((url) => new URL(url).pathname.startsWith("/explore"))).toBe(false);
+  });
+
+  it("adds only the published editorial projection and its indexable hubs", async () => {
+    foodRows.rows = [
+      { kind: "dishes", slug: "reviewed-guide", reviewed_at: new Date("2026-11-01T00:00:00Z") },
+    ];
+    try {
+      const urls = (await sitemap()).map((entry) => entry.url);
+      expect(urls.filter((url) => new URL(url).pathname.startsWith("/explore")).sort()).toEqual([
+        "https://food.bababuilds.com/explore",
+        "https://food.bababuilds.com/explore/browse",
+        "https://food.bababuilds.com/explore/dishes/reviewed-guide",
+      ]);
+    } finally {
+      foodRows.rows = [];
+    }
   });
 });
