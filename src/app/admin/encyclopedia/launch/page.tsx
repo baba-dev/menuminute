@@ -20,10 +20,10 @@ export default async function LaunchLibrary() {
         <p className="text-xs font-bold tracking-widest text-orange-700 uppercase dark:text-orange-300">
           Atlas / First edition
         </p>
-        <h1 className="font-display mt-2 text-3xl font-bold">30 stories worth researching.</h1>
+        <h1 className="font-display mt-2 text-3xl font-bold">30 stories ready for editorial review.</h1>
         <p className="mt-2 max-w-2xl text-sm text-stone-600 dark:text-stone-400">
-          These are research briefs, not approved articles. Confirm sources, rights and an
-          independent reviewer before publishing.
+          These source-linked candidate drafts are not approved articles. Check every claim against
+          the original sources, verify rights and obtain independent review before publishing.
         </p>
       </header>
       {!entries && (
@@ -43,7 +43,7 @@ export default async function LaunchLibrary() {
                     className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-950"
                   >
                     <p className="text-xs font-medium text-stone-600 dark:text-stone-400">
-                      {entry ? entry.status.replace("_", " ") : "Research brief"}
+                      {entry ? entry.status.replace("_", " ") : "Source-linked candidate"}
                     </p>
                     <h3 className="mt-2 text-lg font-bold">{brief.title}</h3>
                     <p className="my-3 text-sm leading-relaxed">{brief.research}</p>
@@ -55,7 +55,7 @@ export default async function LaunchLibrary() {
                           : "/admin/encyclopedia/new?brief=" + brief.slug
                       }
                     >
-                      Open editorial workspace
+                      Open draft and citations
                     </Link>
                   </article>
                 );

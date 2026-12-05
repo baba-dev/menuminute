@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { launchBriefs, draftFromLaunchBrief } from "./launch-briefs";
+import { getLaunchDraft } from "./launch-drafts";
 import { ResearchInput, validateResearchDraft } from "./research-contracts";
 import { editorialQualityIssues } from "./editorial-contracts";
 import { editorialCan } from "./roles";
@@ -14,6 +15,17 @@ describe("Atlas launch and research boundaries", () => {
       expect(editorialQualityIssues(draft).some((issue) => issue.field === "sourceUrls")).toBe(
         true
       );
+    }
+  });
+  it("provides a complete, independently reviewable draft for every launch topic", () => {
+    for (const brief of launchBriefs) {
+      const draft = getLaunchDraft(brief.slug);
+      expect(draft?.kind).toBe(brief.kind);
+      expect(draft?.title).toBe(brief.title);
+      expect(editorialQualityIssues(draft!)).toEqual([]);
+      expect(new Set(draft!.sourceUrls.map((url) => new URL(url).hostname)).size).toBeGreaterThanOrEqual(2);
+      expect(draft!.sections.every((section) => section.citations?.length === section.body.length && section.citations.every((refs) => refs.length > 0))).toBe(true);
+      expect(draft!.imagePath).toBeUndefined();
     }
   });
   it("rejects malformed and duplicate evidence", () => {

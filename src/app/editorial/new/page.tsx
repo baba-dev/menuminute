@@ -3,6 +3,7 @@ import { verifyEditorialActor } from "@/modules/food-encyclopedia/role-service";
 import { editorialCan } from "@/modules/food-encyclopedia/roles";
 import { EditorialEditor } from "@/app/admin/encyclopedia/editor";
 import { launchBriefs, draftFromLaunchBrief } from "@/modules/food-encyclopedia/launch-briefs";
+import { getLaunchDraft } from "@/modules/food-encyclopedia/launch-drafts";
 import { getResearchDraft } from "@/modules/food-encyclopedia/research-service";
 import { notFound } from "next/navigation";
 import { newEditorialDraft } from "@/modules/food-encyclopedia/editorial-template";
@@ -28,7 +29,7 @@ export default async function NewFoodGuidePage({
       initial={
         research ??
         (brief
-          ? draftFromLaunchBrief(brief)
+          ? (getLaunchDraft(brief.slug) ?? draftFromLaunchBrief(brief))
           : candidate
             ? draftFromCandidate(candidate)
             : newEditorialDraft())
