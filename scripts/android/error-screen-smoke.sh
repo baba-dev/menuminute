@@ -66,7 +66,9 @@ if grep -Eiq "set-cookie|authorization|bearer " "$out/after-toggle-text.txt"; th
   exit 1
 fi
 adb logcat -d -v threadtime -b crash > "$out/crash-buffer.txt" 2>&1 || true
-if grep -Eq "(Process: $pkg|FATAL EXCEPTION)" "$out/crash-buffer.txt"; then
+# Only the app's own process counts: uiautomator itself can log "FATAL EXCEPTION: UiAutomation"
+# (a test-tool binder error) while the app is healthy.
+if grep -Eq "(Process: $pkg|Process $pkg .* has died)" "$out/crash-buffer.txt"; then
   echo "::error::App crashed while showing the error details."
   sed -n '1,60p' "$out/crash-buffer.txt"
   exit 1
