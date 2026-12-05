@@ -83,3 +83,10 @@ test("P3 research, launch and metrics routes deny anonymous access", async ({ re
     expect([302, 303, 307, 308, 404]).toContain(response.status());
   }
 });
+
+test("The independent editorial workspace is not public", async ({ request }) => {
+  for (const path of ["/editorial", "/editorial/new", "/editorial/research"]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect([302, 303, 307, 308, 404]).toContain(response.status());
+  }
+});

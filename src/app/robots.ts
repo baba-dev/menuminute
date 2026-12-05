@@ -9,7 +9,7 @@ import { PUBLIC_ORIGIN } from "@/lib/marketing/seo";
 const DISALLOW = [
   "/api/",
   "/admin/",
-  "/editorial/",
+  "/editorial",
   "/dashboard/",
   "/kitchen/",
   "/account/",

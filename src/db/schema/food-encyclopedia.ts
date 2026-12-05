@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -155,5 +156,5 @@ export const foodEditorialRoles = pgTable(
     grantedBy: text("granted_by").notNull(),
     grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
   },
-  (t) => [unique("food_editorial_roles_user_id_role_key").on(t.userId, t.role)]
+  (t) => [primaryKey({ columns: [t.userId, t.role] })]
 );

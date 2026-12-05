@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { launchBriefs, draftFromLaunchBrief } from "./launch-briefs";
 import { ResearchInput, validateResearchDraft } from "./research-contracts";
 import { editorialQualityIssues } from "./editorial-contracts";
+import { editorialCan } from "./roles";
 
 describe("Atlas launch and research boundaries", () => {
   it("keeps all 30 proposed topics unique and ineligible for publication", () => {
@@ -49,5 +50,20 @@ describe("Atlas launch and research boundaries", () => {
         imagePath: "/assets/food/dishes/example.webp",
       })
     ).toThrow();
+  });
+});
+
+describe("Editorial roles", () => {
+  it("separates research, drafting, review and publication capabilities", () => {
+    expect(editorialCan(["researcher"], "research")).toBe(true);
+    expect(editorialCan(["researcher"], "create")).toBe(false);
+    expect(editorialCan(["author"], "save")).toBe(true);
+    expect(editorialCan(["author"], "approve")).toBe(false);
+    expect(editorialCan(["reviewer"], "approve")).toBe(true);
+    expect(editorialCan(["reviewer"], "publish")).toBe(false);
+    expect(editorialCan(["publisher"], "publish")).toBe(true);
+    expect(editorialCan(["publisher"], "save")).toBe(false);
+    expect(editorialCan(["administrator"], "grant-platform-admin")).toBe(false);
+    expect(editorialCan([], "read")).toBe(false);
   });
 });

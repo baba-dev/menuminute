@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { admin } from "./helpers";
+import { withActor } from "@/modules/tenancy/service";
+import { sql } from "drizzle-orm";
+import { runEditorialCommand } from "@/modules/food-encyclopedia/editorial-service";
+import { newEditorialDraft } from "@/modules/food-encyclopedia/editorial-template";
 
 describe("P3 editorial research and public isolation", () => {
   it("grants no direct research or article table access to web or worker", async () => {
@@ -53,6 +57,55 @@ describe("P3 editorial research and public isolation", () => {
       expect(matched.rows).toEqual([]);
     } finally {
       await pool.end();
+    }
+  });
+});
+
+describe("Delegated editorial capability isolation", () => {
+  it("permits scoped draft commands without platform admin elevation and rejects reviewer/publisher bypass", async () => {
+    const id = crypto.randomUUID();
+    const sessionId = crypto.randomUUID();
+    const email = id + "@test.invalid";
+    await admin(async (_db, pool) => {
+      await pool.query(
+        "insert into users(id,name,email,email_verified,two_factor_enabled,is_super_admin) values($1,'Scoped author',$2,true,true,false)",
+        [id,email]
+      );
+      await pool.query(
+        "insert into sessions(id,token,user_id,expires_at) values($1,$2,$3,now()+interval '1 hour')",
+        [sessionId,crypto.randomUUID(),id]
+      );
+      await pool.query("insert into food_editorial_roles(user_id,role,granted_by) values($1,'author',$1)",[id]);
+    });
+    const actor = { id, sessionId, email, name: "Scoped author", twoFactorEnabled: true };
+    const proof = () => admin(async (_db,pool) => {
+      await pool.query(
+        "insert into auth_step_up(session_id,user_id,expires_at) values($1,$2,now()+interval '5 minutes') on conflict(session_id) do update set expires_at=excluded.expires_at",
+        [sessionId,id]
+      );
+    });
+    const slug = "scoped-" + crypto.randomUUID().slice(0,8);
+    try {
+      const auth = await withActor({userId:id,sessionId},async (tx) => tx.execute<{ roles: string[]; root: boolean }>(
+        sql`select app_private.food_editorial_current_roles() as roles,app_private.is_super_admin(${id}) as root`
+      ));
+      expect(auth.rows[0]).toEqual({roles:["author"],root:false});
+      await proof();
+      const draft = await runEditorialCommand(actor,"create","new",{content:newEditorialDraft("dishes",slug)});
+      expect(draft.status).toBe("draft");
+      await proof();
+      await expect(runEditorialCommand(actor,"approve",draft.id,{expectedVersion:1})).rejects.toThrow();
+      await expect(runEditorialCommand(actor,"publish",draft.id,{expectedVersion:1})).rejects.toThrow();
+      await admin(async (_db,pool) => {
+        await pool.query("delete from food_editorial_roles where user_id=$1",[id]);
+      });
+      await expect(runEditorialCommand(actor,"save",draft.id,{expectedVersion:1,content:newEditorialDraft("dishes",slug)})).rejects.toThrow();
+    } finally {
+      await admin(async (_db,pool) => {
+        await pool.query("delete from food_editorial_roles where user_id=$1",[id]);
+        await pool.query("delete from auth_step_up where session_id=$1",[sessionId]);
+        await pool.query("delete from sessions where id=$1",[sessionId]);
+      });
     }
   });
 });
