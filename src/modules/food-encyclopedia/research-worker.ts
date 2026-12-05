@@ -1,24 +1,18 @@
 import type { Pool } from "pg";
-import { env } from "@/lib/config/env";
-import { buildRegistry, selectProvider } from "@/modules/intelligence/registry";
+import { getResearchConfig, reserveMicroUsd } from "./research-config";
 import { inferenceRequest } from "@/modules/intelligence/contracts";
 import { chatCompletion } from "@/modules/intelligence/providers/chat-http";
 import { ResearchInput, validateResearchDraft } from "./research-contracts";
 
 export function researchEnabled() {
-  return process.env["FOOD_RESEARCH_ENABLED"] === "true";
+  return getResearchConfig() !== null;
 }
 
 /** One bounded, non-retrying call per durable claim. No publication capability. */
 export async function processResearchJob(pool: Pool) {
-  if (!researchEnabled()) return;
-  const models = buildRegistry(env);
-  if (!models.length) return;
-  const model = selectProvider(
-    models,
-    "text",
-    models.some((m) => m.provider === "nvidia") ? "nvidia" : undefined
-  );
+  const config = getResearchConfig();
+  if (!config) return;
+  const { model } = config;
   const { rows } = await pool.query<{ id: string; lease: string; input: unknown }>(
     "select * from app_private.food_research_claim()"
   );
@@ -28,9 +22,7 @@ export async function processResearchJob(pool: Pool) {
   let usage: string | null = null;
   try {
     const input = ResearchInput.parse(job.input);
-    const response = await chatCompletion(
-      model,
-      inferenceRequest.parse({
+    const request = inferenceRequest.parse({
         messages: [
           {
             role: "system",
@@ -42,9 +34,16 @@ export async function processResearchJob(pool: Pool) {
         responseFormat: { type: "json_object" },
         maxOutputTokens: 3000,
         temperature: 0.2,
-      })
+    });
+    const reservation = reserveMicroUsd(request.messages, config.inputPrice, config.outputPrice, 3000);
+    const { rows: reservations } = await pool.query<{ allowed: boolean }>(
+      "select app_private.food_research_reserve($1,$2,$3,$4,$5,$6) as allowed",
+      [job.id, job.lease, model.provider, model.model, reservation, config.dailyCap]
     );
+    if (!reservations[0]?.allowed) throw new Error("Research spend limit");
+    const response = await chatCompletion(model, request);
     usage = JSON.stringify({
+      reservedMicroUsd: reservation,
       provider: response.provider,
       model: response.model,
       ...response.usage,

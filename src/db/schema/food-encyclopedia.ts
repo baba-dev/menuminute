@@ -2,6 +2,7 @@
 // The ordered SQL migration ledger is authoritative; access only through narrow SECURITY DEFINER functions.
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -143,6 +144,9 @@ export const foodResearchJobs = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }),
     result: jsonb("result").$type<Record<string, unknown>>(),
     usage: jsonb("usage").$type<Record<string, unknown>>(),
+    reservedMicroUsd: bigint("reserved_microusd", { mode: "number" }).notNull().default(0),
+    provider: text("provider"),
+    model: text("model"),
     createdAt: clock(),
   },
   (t) => [unique("food_research_jobs_actor_id_request_key_key").on(t.actorId, t.requestKey)]

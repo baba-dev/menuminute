@@ -3,9 +3,10 @@ import type { AdminActor } from "@/lib/admin-guard";
 import { withActor } from "@/modules/tenancy/service";
 import { FoodDraftSchema } from "./editorial-contracts";
 import { ResearchInput } from "./research-contracts";
+import { getResearchConfig } from "./research-config";
 
 export async function enqueueResearch(actor: AdminActor, input: unknown, key: string) {
-  if (process.env["FOOD_RESEARCH_ENABLED"] !== "true") throw new Error("Research disabled");
+  if (!getResearchConfig()) throw new Error("Research disabled");
   const parsed = ResearchInput.parse(input);
   return withActor({ userId: actor.id, sessionId: actor.sessionId }, async (tx) => {
     const response = await tx.execute<{ id: string }>(

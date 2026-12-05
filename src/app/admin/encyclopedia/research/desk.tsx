@@ -4,6 +4,7 @@ import { editorialCan } from "@/modules/food-encyclopedia/roles";
 import { listResearch } from "@/modules/food-encyclopedia/research-service";
 import { foodKinds } from "@/modules/food-encyclopedia/contracts";
 import { requestResearch } from "./actions";
+import { getResearchConfig } from "@/modules/food-encyclopedia/research-config";
 
 const field =
   "w-full rounded-xl border border-stone-300 bg-white p-3 text-sm dark:border-stone-700 dark:bg-stone-950";
@@ -16,7 +17,7 @@ export default async function ResearchDesk({
 }) {
   const actor = await verifyEditorialActor();
   const params = await searchParams;
-  const enabled = process.env["FOOD_RESEARCH_ENABLED"] === "true";
+  const enabled = getResearchConfig() !== null;
   const jobs = await listResearch(actor).catch(() => null);
   return (
     <div className="space-y-6">
@@ -38,10 +39,10 @@ export default async function ResearchDesk({
           Request rejected. Verify step-up, input, provider configuration and daily budget.
         </p>
       )}
-      {!enabled && <p role="status">Research generation is disabled by the operator.</p>}
+      {!enabled && <p role="status">Research generation is disabled or its provider and spending limits are not configured.</p>}
       <p className="text-sm text-stone-600 dark:text-stone-400">
         One-time step-up required for each job. Maximum ten queued requests per rolling 24 hours;
-        failed jobs are not automatically retried.
+        a monetary reservation is required before each provider call. Failed jobs are not automatically retried.
       </p>
       {!jobs && <p role="alert">Research storage is unavailable.</p>}
       <form
