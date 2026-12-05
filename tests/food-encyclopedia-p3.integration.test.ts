@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
-import { admin } from "./helpers";
+import { admin, fixture } from "./helpers";
+import { getAtlasPreference, setAtlasPreference } from "@/modules/food-encyclopedia/menu-preference";
 import { withActor } from "@/modules/tenancy/service";
 import { sql } from "drizzle-orm";
 import { runEditorialCommand } from "@/modules/food-encyclopedia/editorial-service";
@@ -106,6 +107,25 @@ describe("Delegated editorial capability isolation", () => {
         await pool.query("delete from auth_step_up where session_id=$1",[sessionId]);
         await pool.query("delete from sessions where id=$1",[sessionId]);
       });
+    }
+  });
+});
+
+describe("Merchant preference isolation", () => {
+  it("requires outlet authority, rejects stale versions and respects explicit opt-out", async () => {
+    const a = await fixture();
+    const b = await fixture();
+    vi.stubEnv("FOOD_ATLAS_MENU_SELF_SERVICE_ENABLED", "true");
+    try {
+      expect(await getAtlasPreference(a.actor, a.outlet.id)).toEqual({ enabled: false, version: 0 });
+      await expect(getAtlasPreference(a.actor, b.outlet.id)).rejects.toThrow();
+      await expect(setAtlasPreference(a.actor, b.outlet.id, { enabled: true, version: 0 })).rejects.toThrow();
+      expect(await setAtlasPreference(a.actor, a.outlet.id, { enabled: true, version: 0 })).toEqual({ enabled: true, version: 1 });
+      await expect(setAtlasPreference(a.actor, a.outlet.id, { enabled: false, version: 0 })).rejects.toThrow();
+      expect(await setAtlasPreference(a.actor, a.outlet.id, { enabled: false, version: 1 })).toEqual({ enabled: false, version: 2 });
+      expect(await getAtlasPreference(b.actor, b.outlet.id)).toEqual({ enabled: false, version: 0 });
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });

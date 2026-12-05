@@ -62,7 +62,7 @@ export const DiscoveryResult = z.object({
   topic: DiscoveryInput,
   sources: z.array(z.object({
     title: z.string().min(1).max(250),
-    url: z.string().url().max(1000).refine((value) => { const parsed = new URL(value); return parsed.protocol === "https:" && !parsed.username && !parsed.password && !parsed.port; }),
+    url: z.string().url().max(1000).refine((value) => { try { const parsed = new URL(value); return parsed.protocol === "https:" && !parsed.username && !parsed.password && !parsed.port; } catch { return false; } }),
     snippet: z.string().max(1200),
   }).strict()).min(1).max(10),
 }).strict();

@@ -76,6 +76,7 @@ export function PublicMenu({
 }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
+  const [currentAtlasLinks, setCurrentAtlasLinks] = useState(atlasLinks);
   const responseEtag = useRef<string | null>(null);
   const [search, setSearch] = useState("");
   const [diet, setDiet] = useState("all");
@@ -253,10 +254,11 @@ export function PublicMenu({
           }
           return;
         }
-        const next = (await r.json()) as PublicProduct;
+        const next = (await r.json()) as PublicProduct & { atlasLinks?: Record<string, string> };
         if (stopped || controller.signal.aborted) return;
         responseEtag.current = r.headers.get("etag");
         setData(next);
+        setCurrentAtlasLinks(next.atlasLinks ?? {});
         const currentDishes = next.menus.flatMap((menu) =>
           projectMenu(
             menu.document,
@@ -927,7 +929,7 @@ export function PublicMenu({
               reviewsToken={reviewsEnabled && token ? token : undefined}
               atlasLink={
                 !preview && browseOnly && customizingDish
-                  ? atlasLinks[customizingDish.id]
+                  ? currentAtlasLinks[customizingDish.id]
                   : undefined
               }
               visual={
