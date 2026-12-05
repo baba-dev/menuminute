@@ -128,12 +128,13 @@ export async function runEditorialCommand(
 }
 
 export async function listPublishedFoodSitemap(
-  limit = 45000
+  limit = 45000,
+  offset = 0
 ): Promise<Array<{ kind: FoodKind; slug: string; reviewed_at: Date }>> {
   try {
     const result = await getPool().query<{ kind: FoodKind; slug: string; reviewed_at: Date }>(
-      "SELECT kind,slug,reviewed_at FROM app_private.food_public_sitemap($1)",
-      [Math.max(0, Math.min(limit, 45000))]
+      "SELECT kind,slug,reviewed_at FROM app_private.food_public_sitemap_page($1,$2)",
+      [Math.max(0, Math.min(limit, 45000)), Math.max(0,Math.min(offset,2249955000))]
     );
     return result.rows;
   } catch {
@@ -154,4 +155,12 @@ export async function listRelatedPublishedFood(kind: FoodKind, slug: string): Pr
   } catch {
     return [];
   }
+}
+
+export async function countPublishedFoodSitemap() {
+  try {
+    const result=await getPool().query<{ count:string }>("select app_private.food_public_sitemap_count() as count");
+    const count=Number(result.rows[0]?.count);
+    return Number.isSafeInteger(count) && count>=0 ? count : null;
+  } catch {return null;}
 }

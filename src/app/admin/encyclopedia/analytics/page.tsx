@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { verifySuperAdmin } from "@/lib/admin-guard";
 import { atlasAnalyticsEnabled, getAtlasAnalytics } from "@/modules/food-encyclopedia/analytics";
+import { getSearchConsoleReport, searchConsoleConfigured } from "@/modules/food-encyclopedia/search-console";
 import { getEditorialMetrics } from "@/modules/food-encyclopedia/metrics";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ export const metadata = { title: "Atlas analytics", robots: { index: false, foll
 export default async function AtlasAnalytics() {
   const actor = await verifySuperAdmin();
   const metrics = await getEditorialMetrics(actor).catch(() => null);
-  const traffic = await getAtlasAnalytics({userId:actor.id,sessionId:actor.sessionId}).catch(()=>null);
+  const [traffic,searchConsole] = await Promise.all([getAtlasAnalytics({userId:actor.id,sessionId:actor.sessionId}).catch(()=>null),getSearchConsoleReport()]);
   return (
     <div className="space-y-6">
       <Link href="/admin/encyclopedia" className="text-sm font-semibold underline">
@@ -55,11 +56,19 @@ export default async function AtlasAnalytics() {
       </section>
       <section className="rounded-2xl border border-stone-200 p-5 dark:border-stone-800">
         <h2 className="text-lg font-bold">Search visibility</h2>
-        <p className="mt-2 text-sm">
-          Search Console is not connected. Verify the domain and submit the Atlas sitemap in Search
-          Console before reporting search metrics.
-        </p>
-        <Link href="/explore/sitemap.xml" className="mt-3 inline-block text-sm underline">
+        {searchConsole ? (
+          <div className="mt-4 space-y-4">
+            <p className="text-sm">{searchConsole.startDate} – {searchConsole.endDate} · Google Search final data, Atlas URLs only</p>
+            <div className="grid gap-3 sm:grid-cols-4">{[
+              ["Clicks",searchConsole.clicks.toLocaleString("en-US")],
+              ["Impressions",searchConsole.impressions.toLocaleString("en-US")],
+              ["CTR",(searchConsole.ctr*100).toFixed(2)+"%"],
+              ["Average position",searchConsole.position?.toFixed(1)??"—"],
+            ].map(([label,value])=><div key={label} className="rounded-xl bg-stone-100 p-4 dark:bg-stone-900"><p className="text-sm">{label}</p><strong className="text-2xl tabular-nums">{value}</strong></div>)}</div>
+            <div className="max-h-64 overflow-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Date</th><th className="p-2">Clicks</th><th className="p-2">Impressions</th></tr></thead><tbody>{searchConsole.days.map(row=><tr key={row.keys[0]} className="border-t border-stone-200 dark:border-stone-800"><td className="p-2">{row.keys[0]}</td><td className="p-2">{row.clicks}</td><td className="p-2">{row.impressions}</td></tr>)}</tbody></table></div>
+          </div>
+        ) : <p className="mt-2 text-sm">{searchConsoleConfigured()?"Search Console could not be read. Check the verified property's read-only access and provider status.":"Search Console is not configured. Verify the property and grant a dedicated read-only service account access before enabling."}</p>}
+        <Link href="/explore/sitemap-index.xml" className="mt-3 inline-block text-sm underline">
           Inspect published-only sitemap
         </Link>
       </section>

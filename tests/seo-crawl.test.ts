@@ -25,7 +25,7 @@ describe("crawl policy", () => {
     const r = robots();
     expect(r.sitemap).toEqual([
       "https://food.bababuilds.com/sitemap.xml",
-      "https://food.bababuilds.com/explore/sitemap.xml",
+      "https://food.bababuilds.com/explore/sitemap-index.xml",
     ]);
     const rules = Array.isArray(r.rules) ? r.rules : [r.rules];
     const rule = rules[0]!;
