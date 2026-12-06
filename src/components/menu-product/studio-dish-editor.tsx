@@ -313,6 +313,14 @@ export function StudioDishEditor({
           </button>
         </div>
       </div>
+      <a
+        href={"/explore/search?q=" + encodeURIComponent(dish.name)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-sm underline"
+      >
+        Research this dish in the Atlas (opens a new tab)
+      </a>
       <div className="columns">
         <Field
           label={`Dish name ${ci + 1}.${di + 1}`}

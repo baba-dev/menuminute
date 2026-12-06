@@ -9,6 +9,7 @@ import { PUBLIC_ORIGIN } from "@/lib/marketing/seo";
 const DISALLOW = [
   "/api/",
   "/admin/",
+  "/editorial",
   "/dashboard/",
   "/kitchen/",
   "/account/",
@@ -71,7 +72,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: DISALLOW,
       })),
     ],
-    sitemap: PUBLIC_ORIGIN + "/sitemap.xml",
+    sitemap: [PUBLIC_ORIGIN + "/sitemap.xml", PUBLIC_ORIGIN + "/explore/sitemap-index.xml"],
     host: PUBLIC_ORIGIN,
   };
 }

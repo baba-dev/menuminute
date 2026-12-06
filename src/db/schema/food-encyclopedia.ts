@@ -1,13 +1,15 @@
 // Platform-owned editorial storage; no merchant tenancy scope or runtime table grants.
-// Migration 0118 is authoritative; access only through narrow SECURITY DEFINER functions.
+// The ordered SQL migration ledger is authoritative; access only through narrow SECURITY DEFINER functions.
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -126,4 +128,63 @@ export const foodRedirects = pgTable("food_redirects", {
   kind: text("kind").notNull(),
   oldSlug: text("old_slug").notNull(),
   entryId: text("entry_id").notNull(),
+});
+
+export const foodResearchJobs = pgTable(
+  "food_research_jobs",
+  {
+    id: text("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()::text`),
+    actorId: text("actor_id").notNull(),
+    requestKey: text("request_key").notNull(),
+    input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+    status: text("status").notNull().default("queued"),
+    lease: text("lease"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    result: jsonb("result").$type<Record<string, unknown>>(),
+    usage: jsonb("usage").$type<Record<string, unknown>>(),
+    reservedMicroUsd: bigint("reserved_microusd", { mode: "number" }).notNull().default(0),
+    provider: text("provider"),
+    model: text("model"),
+    createdAt: clock(),
+  },
+  (t) => [unique("food_research_jobs_actor_id_request_key_key").on(t.actorId, t.requestKey)]
+);
+
+export const foodEditorialRoles = pgTable(
+  "food_editorial_roles",
+  {
+    userId: text("user_id").notNull(),
+    role: text("role").notNull(),
+    grantedBy: text("granted_by").notNull(),
+    grantedAt: timestamp("granted_at", { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.role] })]
+);
+
+export const foodPublicationSchedules = pgTable("food_publication_schedules", {
+  id: text("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()::text`),
+  entryId: text("entry_id").notNull(),
+  revisionId: text("revision_id").notNull(),
+  entryVersion: integer("entry_version").notNull(),
+  actorId: text("actor_id").notNull(),
+  dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: clock(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+});
+
+export const foodMenuPreferences = pgTable("food_menu_preferences", {
+  outletId: text("outlet_id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  version: integer("version").notNull().default(1),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .default(sql`clock_timestamp()`),
 });

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import {
-  AtlasArt,
   AtlasArticleHero,
   AtlasArticleSections,
   AtlasBreadcrumbs,
@@ -23,8 +22,10 @@ import { getFoodEntry } from "@/modules/food-encyclopedia/pilot";
 import {
   getPublishedFoodEntry,
   getPublicFoodRedirect,
-  listPublishedFood,
+  listRelatedPublishedFood,
 } from "@/modules/food-encyclopedia/editorial-service";
+import { atlasAnalyticsEnabled } from "@/modules/food-encyclopedia/analytics";
+import { AtlasArticleView } from "@/components/encyclopedia/atlas-events";
 import { safeJsonLd, PUBLIC_ORIGIN } from "@/lib/marketing/seo";
 
 export const dynamic = "force-dynamic";
@@ -68,14 +69,8 @@ export default async function AtlasEditorialArticle({ params }: { params: Params
       permanentRedirect("/explore/" + kind + "/" + encodeURIComponent(redirect));
     notFound();
   }
-  const relatedPool =
-    entry.status === "published" ? await listPublishedFood(undefined, undefined, 100) : [];
-  const related = entry.relatedSlugs
-    .flatMap((name) => {
-      const relatedEntry = relatedPool.find((p) => p.slug === name);
-      return relatedEntry ? [relatedEntry] : [];
-    })
-    .slice(0, 4);
+  const related =
+    entry.status === "published" ? await listRelatedPublishedFood(entry.kind, entry.slug) : [];
   const indexed = isEditoriallyIndexable(entry);
   return (
     <main id="atlas-main" className="atlas-wrap">
@@ -135,31 +130,17 @@ export default async function AtlasEditorialArticle({ params }: { params: Params
         ]}
       />
       {!indexed && <AtlasPreviewNotice />}
+      {indexed && atlasAnalyticsEnabled() && (
+        <AtlasArticleView key={entry.id} kind={entry.kind} slug={entry.slug} />
+      )}
       <AtlasArticleHero entry={entry} />
       <AtlasFacts entry={entry} />
-      {kind === "compare" && slug === "naan-vs-roti" && (
-        <div className="atlas-compare-grid" aria-label="Naan and roti side by side">
-          <div className="atlas-compare-panel">
-            <AtlasArt entry={entry} />
-            <div>
-              <span className="atlas-kicker">01 / OFTEN LEAVENED</span>
-              <h2>Naan</h2>
-              <p>Often made with leavening and associated with tandoor cooking.</p>
-            </div>
-          </div>
-          <div className="atlas-compare-panel">
-            <div className="atlas-art atlas-art-sage">
-              <div className="atlas-art-fallback">ROTI / TAWA FLATBREAD</div>
-            </div>
-            <div>
-              <span className="atlas-kicker">02 / COMMONLY UNLEAVENED</span>
-              <h2>Roti</h2>
-              <p>Typically a flatbread prepared on a tawa, with regional variations.</p>
-            </div>
-          </div>
-        </div>
-      )}
-      <AtlasArticleSections entry={entry} related={related} />
+      <section className="atlas-quick-answer" aria-label="Quick answer">
+        <span className="atlas-kicker">THE SHORT ANSWER</span>
+        <h2>What to know</h2>
+        <p>{entry.description}</p>
+      </section>
+      <AtlasArticleSections entry={entry} related={related} analytics={atlasAnalyticsEnabled()} />
       {(kind === "cuisines" || kind === "ingredients") && related.length > 0 && (
         <section className="atlas-content-section">
           <AtlasSectionHeading

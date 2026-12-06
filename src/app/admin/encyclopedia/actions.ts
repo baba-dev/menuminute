@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { verifySuperAdmin } from "@/lib/admin-guard";
+import { verifyEditorialActor } from "@/modules/food-encyclopedia/role-service";
+import { editorialCan } from "@/modules/food-encyclopedia/roles";
 import {
   FoodDraftSchema,
   FoodEditorialActionSchema,
@@ -29,11 +30,13 @@ export type EditorialActionResponse =
 export async function submitEditorialAction(
   input: EditorialActionRequest
 ): Promise<EditorialActionResponse> {
-  const actor = await verifySuperAdmin();
+  const actor = await verifyEditorialActor();
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, error: "Invalid editorial fields. Review the form and retry." };
   const p = parsed.data;
+  if (!editorialCan(actor.roles, p.action))
+    return { ok: false, error: "Your editorial role does not allow this action." };
   try {
     const receipt = await runEditorialCommand(
       actor,
@@ -50,6 +53,9 @@ export async function submitEditorialAction(
       p.requestKey
     );
     revalidatePath("/admin/encyclopedia");
+    revalidatePath("/editorial");
+    revalidatePath("/editorial/" + receipt.id);
+    revalidatePath("/explore/sitemap.xml");
     revalidatePath("/explore");
     revalidatePath("/explore/browse");
     revalidatePath("/explore/search");

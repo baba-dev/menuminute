@@ -45,13 +45,40 @@ export default async function EditorialDashboard({
           Catalogue queue
         </Link>
         <Link
+          href="/admin/encyclopedia/research"
+          className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold dark:border-stone-700"
+        >
+          Research desk
+        </Link>
+        <Link
+          href="/admin/encyclopedia/analytics"
+          className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold dark:border-stone-700"
+        >
+          Analytics
+        </Link>
+        <Link
+          href="/admin/encyclopedia/launch"
+          className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold dark:border-stone-700"
+        >
+          Launch library
+        </Link>
+        <Link
+          href="/admin/encyclopedia/roles"
+          className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold dark:border-stone-700"
+        >
+          Editorial access
+        </Link>
+        <Link
           href="/admin/encyclopedia/new"
-          className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-bold text-white hover:bg-orange-700"
+          className="inline-flex items-center gap-2 rounded-xl bg-orange-700 px-5 py-3 text-sm font-bold text-white hover:bg-orange-800"
         >
           <Plus size={18} />
           New guide
         </Link>
       </header>
+      <p className="text-xs text-stone-600 dark:text-stone-400">
+        Counts reflect the current filtered results (up to 80 guides), not the entire library.
+      </p>
       <div className="grid gap-3 sm:grid-cols-3">
         {[
           ["Drafts", entries.filter((x) => x.status === "draft").length],
@@ -119,7 +146,7 @@ export default async function EditorialDashboard({
           className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950"
         >
           Editorial database is not installed or currently unavailable. Public menu operations are
-          unaffected; an operator must review migration 0117 after migration 0115/0116.
+          unaffected; an operator must verify the ordered editorial migration and database health.
         </p>
       ) : entries.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 p-12 text-center dark:border-stone-700">

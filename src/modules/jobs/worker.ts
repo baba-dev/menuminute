@@ -1,4 +1,5 @@
 import { processMedia } from "../media/worker";
+import { processResearchJob, researchEnabled } from "../food-encyclopedia/research-worker";
 import { processImport } from "../menu-import/engine";
 import { demoModeEnabled, resetDemoOutlet, resetDemoTiffinOutlet } from "../demo/reset";
 import { startDemoResetScheduler } from "../demo/reset-scheduler";
@@ -396,6 +397,7 @@ export async function startWorker(
       .query("select app_private.kitchen_prune_events()")
       .then(() => pool.query("select app_private.prune_table_signals()"))
       .then(() => pool.query("select app_private.guest_device_prune()"))
+      .then(() => pool.query("select app_private.food_atlas_prune()"))
       // Tiffin delivery addresses/notes and guest phone numbers are kept 90 days after the meal date.
       .then(() =>
         pool.query("select app_private.tiffin_scrub_addresses($1::integer)", [
@@ -483,6 +485,29 @@ export async function startWorker(
   };
   const subscriptionTimer = setInterval(subscriptionTick, TIFFIN_MATERIALIZE_INTERVAL_MS);
   subscriptionTick();
+  let researchRun: Promise<unknown> | undefined;
+  const researchTick = () => {
+    if (stopping || researchRun || !researchEnabled()) return;
+    researchRun = processResearchJob(pool)
+      .catch(() => console.error("Editorial research queue unavailable"))
+      .finally(() => {
+        researchRun = undefined;
+      });
+  };
+  let publicationRun: Promise<unknown> | undefined;
+  const publicationTick = () => {
+    if (stopping || publicationRun) return;
+    publicationRun = pool
+      .query("select app_private.food_publication_schedule_tick()")
+      .catch(() => console.error("Editorial publication scheduler unavailable"))
+      .finally(() => {
+        publicationRun = undefined;
+      });
+  };
+  const publicationTimer = setInterval(publicationTick, 15000);
+  publicationTick();
+  const researchTimer = setInterval(researchTick, 15000);
+  researchTick();
   return {
     pool,
     worker,
@@ -496,6 +521,10 @@ export async function startWorker(
       clearInterval(maintenanceTimer);
       clearInterval(overflowTimer);
       clearInterval(subscriptionTimer);
+      clearInterval(researchTimer);
+      clearInterval(publicationTimer);
+      await publicationRun;
+      await researchRun;
       await demoScheduler.close();
       await Promise.all([pending, mediaPending, maintenance, overflowSweep, subscriptionRun]);
       await Promise.all([worker.close(), importWorker.close()]);

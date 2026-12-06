@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
+import atlasSitemap from "@/app/explore/sitemap";
 
 const foodRows = vi.hoisted(() => ({
   rows: [] as Array<{ kind: string; slug: string; reviewed_at: Date }>,
@@ -22,7 +23,10 @@ vi.mock("@/db", () => ({
 describe("crawl policy", () => {
   it("points crawlers at the sitemap and blocks private and tokenised routes", () => {
     const r = robots();
-    expect(r.sitemap).toBe("https://food.bababuilds.com/sitemap.xml");
+    expect(r.sitemap).toEqual([
+      "https://food.bababuilds.com/sitemap.xml",
+      "https://food.bababuilds.com/explore/sitemap-index.xml",
+    ]);
     const rules = Array.isArray(r.rules) ? r.rules : [r.rules];
     const rule = rules[0]!;
     const disallow = rule.disallow as string[];
@@ -69,7 +73,7 @@ describe("crawl policy", () => {
       { kind: "dishes", slug: "reviewed-guide", reviewed_at: new Date("2026-11-01T00:00:00Z") },
     ];
     try {
-      const urls = (await sitemap()).map((entry) => entry.url);
+      const urls = (await atlasSitemap()).map((entry) => entry.url);
       expect(urls.filter((url) => new URL(url).pathname.startsWith("/explore")).sort()).toEqual([
         "https://food.bababuilds.com/explore",
         "https://food.bababuilds.com/explore/browse",

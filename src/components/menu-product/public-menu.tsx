@@ -63,6 +63,7 @@ export function PublicMenu({
   deviceMemory = false,
   ratings = {},
   reviewsEnabled = false,
+  atlasLinks = {},
 }: {
   initial: PublicProduct;
   token?: string;
@@ -71,9 +72,11 @@ export function PublicMenu({
   /** Verified dish ratings keyed by dish id; only dishes above the public threshold appear. */
   ratings?: Record<string, { count: number; average: number }>;
   reviewsEnabled?: boolean;
+  atlasLinks?: Record<string, string>;
 }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
+  const [currentAtlasLinks, setCurrentAtlasLinks] = useState(atlasLinks);
   const responseEtag = useRef<string | null>(null);
   const [search, setSearch] = useState("");
   const [diet, setDiet] = useState("all");
@@ -251,10 +254,11 @@ export function PublicMenu({
           }
           return;
         }
-        const next = (await r.json()) as PublicProduct;
+        const next = (await r.json()) as PublicProduct & { atlasLinks?: Record<string, string> };
         if (stopped || controller.signal.aborted) return;
         responseEtag.current = r.headers.get("etag");
         setData(next);
+        setCurrentAtlasLinks(next.atlasLinks ?? {});
         const currentDishes = next.menus.flatMap((menu) =>
           projectMenu(
             menu.document,
@@ -923,6 +927,11 @@ export function PublicMenu({
               key={(customizingDish?.id ?? "empty") + ":" + customizerSequence}
               dish={customizingDish}
               reviewsToken={reviewsEnabled && token ? token : undefined}
+              atlasLink={
+                !preview && browseOnly && customizingDish
+                  ? currentAtlasLinks[customizingDish.id]
+                  : undefined
+              }
               visual={
                 customizingDish ? dishVisual(customizingDish, customizingCategory, preview) : null
               }

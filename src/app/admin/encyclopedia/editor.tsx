@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -26,6 +26,7 @@ import {
   type FoodWorkflowStatus,
 } from "@/modules/food-encyclopedia/editorial-contracts";
 import { submitEditorialAction, type EditorialActionRequest } from "./actions";
+import { editorialCan, type EditorialRole } from "@/modules/food-encyclopedia/roles";
 
 type History = {
   id: string;
@@ -43,6 +44,8 @@ type Props = {
   status: FoodWorkflowStatus;
   versions: History[];
   publishedRevisionId: string | null;
+  basePath?: "/admin/encyclopedia" | "/editorial";
+  roles?: EditorialRole[];
 };
 const field =
   "rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-offset-2 focus-visible:outline-orange-500 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100";
@@ -69,14 +72,29 @@ export function EditorialEditor({
   status,
   versions,
   publishedRevisionId,
+  basePath = "/admin/encyclopedia",
+  roles = ["administrator"],
 }: Props) {
   const router = useRouter();
+  const can = (action: string) => editorialCan(roles, action);
+  const canEdit = can("save");
   const [draft, setDraft] = useState<FoodDraft>(initial);
+  const [savedDraft, setSavedDraft] = useState(initial);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
+  useEffect(() => {
+    if (!dirty) return;
+    const protect = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [dirty]);
   const [actualVersion, setActualVersion] = useState(version);
   const [currentStatus, setStatus] = useState(status);
   const [busy, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; value: string } | null>(null);
-  const [view, setView] = useState<"edit" | "preview">("edit");
+  const [view, setView] = useState<"edit" | "preview">(canEdit ? "edit" : "preview");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [license, setLicense] = useState<"owned" | "commissioned" | "cc0" | "cc-by" | "licensed">(
     "owned"
@@ -94,7 +112,7 @@ export function EditorialEditor({
     action: EditorialActionRequest["action"],
     extra: Partial<EditorialActionRequest> = {}
   ) {
-    if (busy) return;
+    if (busy || !can(action)) return;
     setMessage(null);
     const isContent = ["create", "save", "import"].includes(action);
     const parsed = isContent ? FoodDraftSchema.safeParse(draft) : null;
@@ -108,6 +126,10 @@ export function EditorialEditor({
             .map((x) => x.path.join(".") + " " + x.message)
             .join("; "),
       });
+      return;
+    }
+    if (!isContent && dirty) {
+      setMessage({ ok: false, value: "Save your changes before acting on a stored revision." });
       return;
     }
     if (action === "submit" && issues.length) {
@@ -135,10 +157,11 @@ export function EditorialEditor({
         ok: true,
         value: "Recorded. Review the updated workflow state before the next action.",
       });
+      if (isContent) setSavedDraft(draft);
       if (result.version !== undefined) setActualVersion(result.version);
       if (result.status) setStatus(result.status as FoodWorkflowStatus);
       if (!id) {
-        router.push("/admin/encyclopedia/" + result.id);
+        router.push(basePath + "/" + result.id);
         return;
       }
       router.refresh();
@@ -149,13 +172,20 @@ export function EditorialEditor({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/admin/encyclopedia"
+          href={basePath}
+          onClick={(event) => {
+            if (dirty && !window.confirm("Discard unsaved editorial changes?"))
+              event.preventDefault();
+          }}
           className="inline-flex items-center gap-2 text-sm font-semibold text-stone-600 hover:text-orange-700 dark:text-stone-300"
         >
           <ArrowLeft size={18} />
           All guides
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          <span role="status" className="text-xs font-medium text-stone-600 dark:text-stone-400">
+            {dirty ? "Unsaved changes" : id ? "Saved revision" : "New draft"}
+          </span>
           <Status status={currentStatus} />
           <span className="font-mono text-xs text-stone-500">v{actualVersion}</span>
         </div>
@@ -175,6 +205,7 @@ export function EditorialEditor({
         <div className="flex gap-2">
           <button
             type="button"
+            disabled={!canEdit}
             onClick={() => setView("edit")}
             aria-pressed={view === "edit"}
             className={`rounded-xl px-4 py-2 text-sm font-bold ${view === "edit" ? "bg-orange-600 text-white" : "bg-stone-200 dark:bg-stone-800"}`}
@@ -210,7 +241,7 @@ export function EditorialEditor({
         </div>
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-        {view === "edit" ? (
+        {view === "edit" && canEdit ? (
           <div className="space-y-6">
             <section className={panel}>
               <h2 className="font-display mb-5 flex items-center gap-2 text-xl font-bold">
@@ -454,6 +485,7 @@ export function EditorialEditor({
                                 x === i
                                   ? {
                                       ...s,
+                                      citations: undefined,
                                       body: e.target.value
                                         .split(/\n\s*\n/)
                                         .map((x) => x.trim())
@@ -466,6 +498,55 @@ export function EditorialEditor({
                           }
                         />
                       </label>
+                      <div className="space-y-3 sm:col-span-2">
+                        <p className={subtle}>Paragraph evidence · select sources added below</p>
+                        {section.body.map((paragraph, paragraphIndex) => (
+                          <fieldset
+                            key={paragraphIndex}
+                            className="space-y-2 rounded-lg border border-stone-200 p-3 dark:border-stone-700"
+                          >
+                            <legend className="text-xs font-semibold">
+                              Paragraph {paragraphIndex + 1}
+                            </legend>
+                            <p className="line-clamp-2 text-xs text-stone-500">{paragraph}</p>
+                            {draft.sourceUrls.map((url, sourceIndex) => (
+                              <label
+                                key={url + sourceIndex}
+                                className="flex items-start gap-2 text-xs"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={
+                                    section.citations?.[paragraphIndex]?.includes(url) ?? false
+                                  }
+                                  onChange={(event) =>
+                                    update(
+                                      "sections",
+                                      draft.sections.map((item, index) => {
+                                        if (index !== i) return item;
+                                        const citations = item.body.map(
+                                          (_, position) => item.citations?.[position] ?? []
+                                        );
+                                        const refs = citations[paragraphIndex] ?? [];
+                                        citations[paragraphIndex] = event.target.checked
+                                          ? [...refs, url].slice(0, 5)
+                                          : refs.filter((ref) => ref !== url);
+                                        return { ...item, citations };
+                                      })
+                                    )
+                                  }
+                                />
+                                <span className="break-all">{url}</span>
+                              </label>
+                            ))}
+                            {!draft.sourceUrls.length && (
+                              <p className="text-xs text-stone-500">
+                                Add source URLs in Evidence and relationships.
+                              </p>
+                            )}
+                          </fieldset>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -484,7 +565,23 @@ export function EditorialEditor({
                   className={field + " w-full"}
                   rows={5}
                   value={draft.sourceUrls.join("\n")}
-                  onChange={(e) => update("sourceUrls", removeEmpty(e.target.value).slice(0, 20))}
+                  onChange={(event) => {
+                    const sourceUrls = removeEmpty(event.target.value).slice(0, 20);
+                    setDraft((value) => ({
+                      ...value,
+                      sourceUrls,
+                      sections: value.sections.map((section) => ({
+                        ...section,
+                        ...(section.citations
+                          ? {
+                              citations: section.citations.map((refs) =>
+                                refs.filter((url) => sourceUrls.includes(url))
+                              ),
+                            }
+                          : {}),
+                      })),
+                    }));
+                  }}
                   placeholder="https://..."
                 />
               </label>
@@ -497,6 +594,99 @@ export function EditorialEditor({
                   onChange={(e) => update("relatedSlugs", removeEmpty(e.target.value).slice(0, 20))}
                 />
               </label>
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className={subtle}>Typed relationships</p>
+                  <button
+                    type="button"
+                    disabled={(draft.relatedEntries?.length ?? 0) >= 20}
+                    className="text-sm font-semibold underline"
+                    onClick={() =>
+                      update("relatedEntries", [
+                        ...(draft.relatedEntries ?? []),
+                        { kind: "ingredients", slug: "", relation: "ingredient" },
+                      ])
+                    }
+                  >
+                    Add relationship
+                  </button>
+                </div>
+                {(draft.relatedEntries ?? []).map((edge, index) => (
+                  <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+                    <label className={subtle}>
+                      Kind
+                      <select
+                        className={field + " w-full"}
+                        value={edge.kind}
+                        onChange={(event) =>
+                          update(
+                            "relatedEntries",
+                            draft.relatedEntries?.map((item, position) =>
+                              position === index
+                                ? { ...item, kind: event.target.value as typeof edge.kind }
+                                : item
+                            )
+                          )
+                        }
+                      >
+                        {["dishes", "ingredients", "cuisines", "terms", "compare"].map((kind) => (
+                          <option key={kind}>{kind}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className={subtle}>
+                      Slug
+                      <input
+                        className={field + " w-full"}
+                        value={edge.slug}
+                        maxLength={90}
+                        onChange={(event) =>
+                          update(
+                            "relatedEntries",
+                            draft.relatedEntries?.map((item, position) =>
+                              position === index ? { ...item, slug: event.target.value } : item
+                            )
+                          )
+                        }
+                      />
+                    </label>
+                    <label className={subtle}>
+                      Relation
+                      <select
+                        className={field + " w-full"}
+                        value={edge.relation}
+                        onChange={(event) =>
+                          update(
+                            "relatedEntries",
+                            draft.relatedEntries?.map((item, position) =>
+                              position === index
+                                ? { ...item, relation: event.target.value as typeof edge.relation }
+                                : item
+                            )
+                          )
+                        }
+                      >
+                        {["related", "ingredient", "cuisine", "comparison"].map((relation) => (
+                          <option key={relation}>{relation}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      aria-label={"Remove relationship " + (index + 1)}
+                      className="self-end p-3 text-rose-700"
+                      onClick={() =>
+                        update(
+                          "relatedEntries",
+                          draft.relatedEntries?.filter((_, position) => position !== index)
+                        )
+                      }
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                ))}
+              </div>
               <label className={subtle + " mt-4 block space-y-2"}>
                 <span>Dietary and allergen caveat</span>
                 <textarea
@@ -529,48 +719,6 @@ export function EditorialEditor({
                   onChange={(e) => update("imageAlt", e.target.value || undefined)}
                 />
               </label>
-              {id && draft.imagePath && (
-                <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
-                  <h3 className="font-semibold">Verify rights before approval</h3>
-                  <p className="my-2 text-xs">
-                    The operator must verify original asset provenance or a valid license. This
-                    control records an accountable rights attestation; it does not obtain a license.
-                  </p>
-                  <label className={subtle + " block"}>
-                    License category
-                    <select
-                      value={license}
-                      className={field + " mt-1 w-full"}
-                      onChange={(e) => setLicense(e.target.value as typeof license)}
-                    >
-                      {["owned", "commissioned", "cc0", "cc-by", "licensed"].map((k) => (
-                        <option value={k} key={k}>
-                          {k}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={subtle + " mt-3 block"}>
-                    Attribution or license reference
-                    <input
-                      value={attribution}
-                      className={field + " mt-1 w-full"}
-                      onChange={(e) => setAttribution(e.target.value)}
-                      maxLength={240}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      run("media.approve", { path: draft.imagePath, license, attribution })
-                    }
-                    className="mt-3 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Attest artwork rights
-                  </button>
-                </div>
-              )}
             </section>
           </div>
         ) : (
@@ -636,11 +784,60 @@ export function EditorialEditor({
               <div className="my-8 border-t border-stone-300 pt-4 text-xs">
                 <strong>References:</strong> {draft.sourceUrls.length} sources submitted for
                 editorial review.
+                <ul className="mt-3 space-y-1">
+                  {draft.sourceUrls.map((url, index) => (
+                    <li key={index} className="break-all">
+                      {url}
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>
         )}
         <aside className="space-y-5">
+          {id && draft.imagePath && can("media.approve") && (
+            <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+              <h3 className="font-semibold">Verify rights before approval</h3>
+              <p className="my-2 text-xs">
+                The operator must verify original asset provenance or a valid license. This control
+                records an accountable rights attestation; it does not obtain a license.
+              </p>
+              <label className={subtle + " block"}>
+                License category
+                <select
+                  value={license}
+                  className={field + " mt-1 w-full"}
+                  onChange={(e) => setLicense(e.target.value as typeof license)}
+                >
+                  {["owned", "commissioned", "cc0", "cc-by", "licensed"].map((k) => (
+                    <option value={k} key={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={subtle + " mt-3 block"}>
+                Attribution or license reference
+                <input
+                  value={attribution}
+                  className={field + " mt-1 w-full"}
+                  onChange={(e) => setAttribution(e.target.value)}
+                  maxLength={240}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={busy || dirty}
+                onClick={() =>
+                  run("media.approve", { path: draft.imagePath, license, attribution })
+                }
+                className="mt-3 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white"
+              >
+                Attest artwork rights
+              </button>
+            </div>
+          )}
           <section className={panel}>
             <h2 className="font-display flex items-center gap-2 text-lg font-bold">
               <ShieldCheck size={19} className="text-orange-600" />
@@ -680,7 +877,7 @@ export function EditorialEditor({
             <div className="mt-4 grid gap-2">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !can(id ? "save" : "create")}
                 onClick={() => run(id ? "save" : "create")}
                 className="rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
               >
@@ -690,7 +887,13 @@ export function EditorialEditor({
                 <>
                   <button
                     type="button"
-                    disabled={busy || currentStatus !== "draft" || issues.length > 0}
+                    disabled={
+                      busy ||
+                      dirty ||
+                      !can("submit") ||
+                      currentStatus !== "draft" ||
+                      issues.length > 0
+                    }
                     onClick={() => run("submit")}
                     className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700"
                   >
@@ -698,7 +901,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || currentStatus !== "in_review"}
+                    disabled={busy || dirty || !can("approve") || currentStatus !== "in_review"}
                     onClick={() => run("approve")}
                     className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700"
                   >
@@ -706,7 +909,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || currentStatus !== "approved"}
+                    disabled={busy || dirty || !can("publish") || currentStatus !== "approved"}
                     onClick={() => run("publish")}
                     className="rounded-xl bg-green-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
                   >
@@ -714,7 +917,7 @@ export function EditorialEditor({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || !publishedRevisionId}
+                    disabled={busy || dirty || !can("unpublish") || !publishedRevisionId}
                     onClick={() => run("unpublish")}
                     className="rounded-xl border border-rose-400 px-4 py-3 text-sm font-semibold text-rose-700 disabled:opacity-40"
                   >
@@ -730,6 +933,12 @@ export function EditorialEditor({
                 <FileClock size={19} />
                 Revision history
               </h2>
+              <Link
+                href={basePath + "/" + id + "/compare"}
+                className="mt-3 inline-block text-sm font-semibold text-orange-700 underline dark:text-orange-300"
+              >
+                Compare stored revisions
+              </Link>
               <div className="mt-3 space-y-3">
                 {versions.length ? (
                   versions.map((v) => (
@@ -753,7 +962,9 @@ export function EditorialEditor({
                         <button
                           type="button"
                           onClick={() => run("restore", { revisionId: v.id })}
-                          disabled={busy || v.id === publishedRevisionId}
+                          disabled={
+                            busy || dirty || !can("restore") || v.id === publishedRevisionId
+                          }
                           className="mt-2 text-orange-700 underline disabled:opacity-40 dark:text-orange-300"
                         >
                           Restore this approved version

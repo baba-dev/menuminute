@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { admin, fixture } from "./helpers";
+import {
+  getPublicationSchedule,
+  setPublicationSchedule,
+} from "@/modules/food-encyclopedia/scheduling";
 import { newEditorialDraft } from "@/modules/food-encyclopedia/editorial-template";
 import {
   getPublishedFoodEntry,
@@ -178,7 +182,34 @@ describe("Food Encyclopedia P2 publishing workflow", () => {
         attribution: "Synthetic test asset",
       });
       await command(reviewer, "approve", id, { expectedVersion: 1 });
-      await command(author, "publish", id, { expectedVersion: 1 });
+      const due = new Date(Date.now() + 60_000).toISOString();
+      await proof(author);
+      await setPublicationSchedule(author, id, 1, due, crypto.randomUUID());
+      expect(await getPublicationSchedule(author, id)).toMatchObject({ status: "pending" });
+      expect(await getPublishedFoodEntry("dishes", slug)).toBeNull();
+      await proof(author);
+      await setPublicationSchedule(author, id, 1, null, crypto.randomUUID());
+      expect(await getPublicationSchedule(author, id)).toMatchObject({ status: "cancelled" });
+      await proof(author);
+      await setPublicationSchedule(author, id, 1, due, crypto.randomUUID());
+      await app(async (pool) => {
+        await expect(
+          pool.query("select app_private.food_publication_schedule_tick()")
+        ).rejects.toMatchObject({ code: "42501" });
+      });
+      await admin(async (_, pool) => {
+        await pool.query(
+          "update food_publication_schedules set due_at=clock_timestamp()-interval '1 second' where entry_id=$1 and status='pending'",
+          [id]
+        );
+      });
+      const worker = new Pool({ connectionString: process.env["WORKER_DATABASE_URL"], max: 1 });
+      try {
+        await worker.query("select app_private.food_publication_schedule_tick()");
+      } finally {
+        await worker.end();
+      }
+      expect(await getPublicationSchedule(author, id)).toMatchObject({ status: "published" });
       expect(await getPublishedFoodEntry("dishes", slug)).toMatchObject({
         title: draft.title,
         status: "published",

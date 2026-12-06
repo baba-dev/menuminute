@@ -187,8 +187,10 @@ async function main() {
   const robotRules = robots();
   check(Boolean(robotRules.rules), "Robots rules must exist");
   check(
-    robotRules.sitemap === "https://food.bababuilds.com/sitemap.xml",
-    "Robots must declare sitemap URL"
+    Array.isArray(robotRules.sitemap) &&
+      robotRules.sitemap.includes("https://food.bababuilds.com/sitemap.xml") &&
+      robotRules.sitemap.includes("https://food.bababuilds.com/explore/sitemap-index.xml"),
+    "Robots must declare the main sitemap and Atlas sitemap index"
   );
   console.log("✓ Dynamic sitemap.xml and robots.txt rules verified.");
 
