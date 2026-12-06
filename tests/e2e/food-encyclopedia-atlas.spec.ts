@@ -8,7 +8,7 @@ test("Atlas homepage and browse fail closed without reviewed content", async ({ 
   await page.goto("/explore");
   await expect(page.getByRole("heading", { name: /Every dish.*has a story/i })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-  await expect(page.getByRole("searchbox", { name: "Search food guides" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Search food guides" })).toBeVisible();
   await page.getByRole("link", { name: /Dishes The foods we love/i }).click();
   await expect(page).toHaveURL(/\/explore\/browse\?kind=dishes/);
   await expect(page.getByText(/first reviewed guides are being prepared/i)).toBeVisible();
@@ -20,7 +20,7 @@ test("Search indexes only published articles and never shows AdSense", async ({
   request,
 }) => {
   await page.goto("/explore");
-  const search = page.getByRole("searchbox", { name: "Search food guides" });
+  const search = page.getByRole("combobox", { name: "Search food guides" });
   await search.fill("paneer tikka");
   await search.press("Enter");
   await expect(page).toHaveURL(/\/explore\/search\?q=paneer/);
@@ -58,6 +58,9 @@ test("Atlas public homepage has no serious WCAG A/AA violations", async ({ page 
 });
 
 test("No draft or sample page is emitted in the public sitemap", async ({ request }) => {
+  const index = await request.get("/explore/sitemap-index.xml");
+  expect(index.status()).toBe(200);
+  expect(await index.text()).toContain("/explore/sitemap.xml");
   const response = await request.get("/explore/sitemap.xml");
   expect(response.status()).toBe(200);
   const xml = await response.text();
