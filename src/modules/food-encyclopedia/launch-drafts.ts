@@ -1,4 +1,5 @@
 import { FoodDraftSchema, type FoodDraft } from "./editorial-contracts";
+import { launchAliases } from "./launch-aliases";
 import { launchBriefs } from "./launch-briefs";
 import dishes from "./launch-dishes.json";
 import reference from "./launch-reference.json";
@@ -16,7 +17,7 @@ export function getLaunchDraft(slug: string): FoodDraft | null {
     title: brief.title,
     eyebrow: "ATLAS / FOOD KNOWLEDGE",
     tint: "cream",
-    aliases: [],
+    aliases: [...(launchAliases[slug] ?? [])],
     relatedSlugs: [],
   });
 }

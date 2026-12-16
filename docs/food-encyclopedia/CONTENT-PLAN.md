@@ -18,13 +18,13 @@ safety. No traffic or revenue targets.
 
 Source: `src/modules/food-encyclopedia/launch-briefs.ts`, `launch-dishes.json`, `launch-reference.json`.
 
-| Kind | Count | Slugs |
-| --- | --- | --- |
-| dishes | 12 | biryani, butter-chicken, paneer-tikka, masala-dosa, samosa, dal-makhani, falafel, shawarma, hummus, pizza-margherita, ramen, sushi |
-| ingredients | 6 | paneer, saffron, basmati-rice, chickpeas, turmeric, tahini |
-| cuisines | 4 | indian, levantine, italian, japanese |
-| compare | 4 | biryani-vs-pulao, paneer-vs-tofu, shawarma-vs-doner, naan-vs-roti |
-| terms | 4 | tandoor, dum-cooking, al-dente, umami |
+| Kind        | Count | Slugs                                                                                                                              |
+| ----------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| dishes      | 12    | biryani, butter-chicken, paneer-tikka, masala-dosa, samosa, dal-makhani, falafel, shawarma, hummus, pizza-margherita, ramen, sushi |
+| ingredients | 6     | paneer, saffron, basmati-rice, chickpeas, turmeric, tahini                                                                         |
+| cuisines    | 4     | indian, levantine, italian, japanese                                                                                               |
+| compare     | 4     | biryani-vs-pulao, paneer-vs-tofu, shawarma-vs-doner, naan-vs-roti                                                                  |
+| terms       | 4     | tandoor, dum-cooking, al-dente, umami                                                                                              |
 
 Every brief has a matching source-linked draft. All 30 are **unreviewed**; `aliases` and `relatedSlugs`
 are empty in `launch-drafts.ts`; no image rights are attested.
@@ -34,12 +34,12 @@ are empty in `launch-drafts.ts`; no image rights are attested.
 Order is by how much each article helps the app, then by dependency (an article should not link to a
 slug that is not yet published).
 
-| Wave | Contents | Why this order |
-| --- | --- | --- |
-| 1 (pilot, 5 articles) | biryani, paneer-tikka, masala-dosa, paneer, indian | Proves the full review chain once. Dishes drive menu links; the ingredient and cuisine give related-reading targets. |
-| 2 (remaining dishes, 9) | butter-chicken, samosa, dal-makhani, falafel, shawarma, hummus, pizza-margherita, ramen, sushi | Most common menu titles. |
-| 3 (ingredients and cuisines, 8) | saffron, basmati-rice, chickpeas, turmeric, tahini, levantine, italian, japanese | Fills related-reading links from published dishes. |
-| 4 (compare and terms, 8) | the 4 comparisons and 4 terms | Highest editorial risk (contested origins and equivalence claims); do last, once reviewers have a rhythm. |
+| Wave                            | Contents                                                                                       | Why this order                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1 (pilot, 5 articles)           | biryani, paneer-tikka, masala-dosa, paneer, indian                                             | Proves the full review chain once. Dishes drive menu links; the ingredient and cuisine give related-reading targets. |
+| 2 (remaining dishes, 9)         | butter-chicken, samosa, dal-makhani, falafel, shawarma, hummus, pizza-margherita, ramen, sushi | Most common menu titles.                                                                                             |
+| 3 (ingredients and cuisines, 8) | saffron, basmati-rice, chickpeas, turmeric, tahini, levantine, italian, japanese               | Fills related-reading links from published dishes.                                                                   |
+| 4 (compare and terms, 8)        | the 4 comparisons and 4 terms                                                                  | Highest editorial risk (contested origins and equivalence claims); do last, once reviewers have a rhythm.            |
 
 Wave sizes are proposals; the real constraint is named-reviewer capacity. Do not start a wave until the
 previous wave has one full publish and one correction rehearsed (see section 4, step 7).
@@ -77,14 +77,14 @@ What exists (verified in code):
 
 Gaps and proposed changes, each its own small PR, none started:
 
-| # | Change | Why | Risk and notes |
-| --- | --- | --- | --- |
-| I1 | Alias coverage list: add aliases to each dish brief (e.g. spelling and "chicken biryani" style variants where the sources support them). Content-only, in the editorial form. | Drafts have `aliases: []`, so only exact titles match today. | Wrong aliases create wrong links. Ambiguity is already dropped by SQL, which is the safe failure. |
-| I2 | Link quality report in the editorial workspace: for opted-in outlets, list menu dish names that match nothing, so editors know what to write or alias next. Aggregate counts only, no outlet identity. | Turns real menus into the editorial backlog. | Needs a read gateway; must not expose tenant data. Needs independent SQL review. |
-| I3 | Related-reading and "Back to menu" polish on `/explore` dish pages. | Closes the loop for readers arriving from a menu. | Static link only; no tracking cookie. |
-| I4 | Decide policy for **ordering-enabled** outlets (currently excluded entirely). | If many outlets are ordering-enabled, the link reaches few diners (the share is not measured here). | Product decision, not engineering. Any change must keep links out of checkout and cart. Do not implement without an ADR. |
-| I5 | Ingredient and cuisine links from dish pages only (not from menus). | Menus match dishes only; extending matching widens risk. | Keep as in-article related links. |
-| I6 | Operator rollout checklist: enable self-service flag only after at least wave 1 is published. | A link to an empty or noindex page is worse than no link. | Config change by the operator; document in the runbook. |
+| #   | Change                                                                                                                                                                                                 | Why                                                                                                 | Risk and notes                                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| I1  | Alias coverage list: add aliases to each dish brief (e.g. spelling and "chicken biryani" style variants where the sources support them). Content-only, in the editorial form.                          | Drafts have `aliases: []`, so only exact titles match today.                                        | Wrong aliases create wrong links. Ambiguity is already dropped by SQL, which is the safe failure.                        |
+| I2  | Link quality report in the editorial workspace: for opted-in outlets, list menu dish names that match nothing, so editors know what to write or alias next. Aggregate counts only, no outlet identity. | Turns real menus into the editorial backlog.                                                        | Needs a read gateway; must not expose tenant data. Needs independent SQL review.                                         |
+| I3  | Related-reading and "Back to menu" polish on `/explore` dish pages.                                                                                                                                    | Closes the loop for readers arriving from a menu.                                                   | Static link only; no tracking cookie.                                                                                    |
+| I4  | Decide policy for **ordering-enabled** outlets (currently excluded entirely).                                                                                                                          | If many outlets are ordering-enabled, the link reaches few diners (the share is not measured here). | Product decision, not engineering. Any change must keep links out of checkout and cart. Do not implement without an ADR. |
+| I5  | Ingredient and cuisine links from dish pages only (not from menus).                                                                                                                                    | Menus match dishes only; extending matching widens risk.                                            | Keep as in-article related links.                                                                                        |
+| I6  | Operator rollout checklist: enable self-service flag only after at least wave 1 is published.                                                                                                          | A link to an empty or noindex page is worse than no link.                                           | Config change by the operator; document in the runbook.                                                                  |
 
 Explicitly out of scope: AdSense, new third-party scripts, new tracking, touching checkout.
 
