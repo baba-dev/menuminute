@@ -58,6 +58,30 @@ previous wave has one full publish and one correction rehearsed (see section 4, 
 7. **Rehearse correction once.** Unpublish or supersede one pilot article using the existing step-up
    command, and confirm it disappears from search, sitemap and menu links.
 
+## 4a. Voice and style
+
+Atlas should read like a knowledgeable friend who loves food, not like a data sheet. This sits on top
+of the review gate; it never replaces it.
+
+- **Open with the person.** Start from what a diner is wondering ("What am I actually getting when I
+  order this?") before the history.
+- **Plain, warm sentences.** Short words, active voice, "you" where it helps. Explain a term the first
+  time it appears, in a few words, then move on.
+- **Be specific and a little vivid.** Say what it smells, tastes or feels like, how it is cooked, how it
+  is usually served. Skip filler like "rich culinary heritage".
+- **Be honest about uncertainty.** "Nobody agrees where it began" is more interesting and more trusting
+  than a made-up origin story. Say what the sources say and no more.
+- **Help people act.** End sections with something useful: what to ask a restaurant, what to look for on
+  a menu, how to tell two similar dishes apart.
+- **Stay inclusive and unpretentious.** No gatekeeping about authenticity, no one "correct" version.
+- **Natural never means looser with facts.** Warm wording must still match the cited source. Do not add
+  a claim, a flavour comparison with a safety implication, or a health or allergen statement just because
+  it reads well. Dairy, gluten, nut and seafood notes remain descriptive, never "safe".
+
+How to apply it: a copy editor rewrites each draft for voice before submission, keeping every citation
+attached to the paragraph it supports, and the reviewer confirms the rewrite did not change any claim.
+The existing drafts are accurate but a bit formal, so expect a light edit pass per article.
+
 ## 5. App integration
 
 What exists (verified in code):
