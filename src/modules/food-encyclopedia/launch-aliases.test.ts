@@ -6,12 +6,10 @@ import { editorialQualityIssues } from "./editorial-contracts";
 
 const norm = (value: string) => value.normalize("NFKC").trim().toLowerCase();
 
-describe("launch aliases (dishes for waves 1 and 2, wave 1 ingredient and cuisine)", () => {
-  const dishBriefs = launchBriefs.filter((brief) => brief.kind === "dishes");
-
-  it("covers all twelve launch dishes plus the wave 1 ingredient and cuisine, nothing else", () => {
+describe("launch aliases (all four waves)", () => {
+  it("gives every one of the 30 launch articles at least one alias, and nothing else", () => {
     expect(Object.keys(launchAliases).sort()).toEqual(
-      [...dishBriefs.map((brief) => brief.slug), "paneer", "indian"].sort()
+      launchBriefs.map((brief) => brief.slug).sort()
     );
   });
 
@@ -42,7 +40,21 @@ describe("launch aliases (dishes for waves 1 and 2, wave 1 ingredient and cuisin
   });
 
   it("does not use broad single words that would link a different dish", () => {
-    const tooBroad = new Set(["dosa", "rice", "chicken", "pizza", "noodles", "wrap", "kebab"]);
+    const tooBroad = new Set([
+      "dosa",
+      "rice",
+      "chicken",
+      "pizza",
+      "noodles",
+      "wrap",
+      "kebab",
+      "food",
+      "cuisine",
+      "oven",
+      "naan",
+      "roti",
+      "chana",
+    ]);
     for (const aliases of Object.values(launchAliases)) {
       for (const alias of aliases) expect(tooBroad.has(norm(alias))).toBe(false);
     }
