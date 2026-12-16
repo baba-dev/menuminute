@@ -1,7 +1,7 @@
 [
   {
     "slug": "biryani",
-    "description": "Rice cooked with aromatic spices and seasoned ingredients; layered preparations are particularly associated with South Asian biryani traditions.",
+    "description": "Spiced rice, often cooked in layers so the grains soak up the aromas. Layered versions are especially linked with South Asian biryani traditions.",
     "facts": [
       {
         "label": "Rice",
@@ -20,11 +20,15 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "A family of rice dishes",
+        "title": "More a family than a recipe",
         "body": [
-          "Biryani is not one fixed recipe. Its history is entwined with movements of cooks, ingredients and culinary practices across South Asia, and accounts of its origin differ. Regional versions make different choices about the type of rice, spice mixture, meat or vegetables and the cooking vessel. A claim that every biryani belongs to one original recipe obscures those differences."
+          "Ask five cooks how to make biryani and you may well get five different answers. It isn't one fixed recipe. Its story is tied up with cooks, ingredients and cooking practices moving around South Asia, and people don't agree on where it began.",
+          "Regional versions choose differently: the rice, the spice mix, meat or vegetables, even the pot it's cooked in. So the idea that every biryani traces back to one original recipe glosses over what makes each version its own."
         ],
         "citations": [
+          [
+            "https://indianexpress.com/article/explained/explained-culture/biryani-history-india-most-popular-dish-recipe-mutton-9955021/"
+          ],
           [
             "https://indianexpress.com/article/explained/explained-culture/biryani-history-india-most-popular-dish-recipe-mutton-9955021/"
           ]
@@ -33,11 +37,15 @@
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "How to read the menu",
+        "title": "Reading the menu",
         "body": [
-          "Many preparations combine seasoned ingredients with rice in layers and finish them together so that the grains take up their aroma. A restaurant may instead describe a particular regional style or a variation of its own. Ask whether the preparation includes meat, stock, dairy or fried onions, and whether accompaniments such as yogurt or a sauce arrive separately."
+          "In many biryanis, seasoned ingredients and rice are layered and finished together, so the grains take on the aroma. Some restaurants will instead name a particular regional style or their own twist.",
+          "A few things are worth asking: does it include meat, stock, dairy or fried onions? And do accompaniments like yogurt or a sauce come separately?"
         ],
-        "citations": [["https://www.greatbritishchefs.com/collections/biryani-recipes"]]
+        "citations": [
+          ["https://www.greatbritishchefs.com/collections/biryani-recipes"],
+          ["https://www.greatbritishchefs.com/collections/biryani-recipes"]
+        ]
       }
     ]
   },
@@ -81,7 +89,7 @@
   },
   {
     "slug": "paneer-tikka",
-    "description": "Pieces of paneer seasoned and grilled or roasted, often with vegetables, until the surfaces develop colour and a roasted aroma.",
+    "description": "Chunks of paneer, seasoned and grilled or roasted (often alongside vegetables) until the outside picks up colour and a roasted aroma.",
     "facts": [
       {
         "label": "Base",
@@ -100,26 +108,34 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "The defining preparation",
+        "title": "What makes it tikka",
         "body": [
-          "Paneer tikka uses pieces of fresh Indian cheese that can retain their shape during roasting. Many recipes coat the pieces in yogurt and spices before cooking. Onion or capsicum may accompany the cheese, giving the skewer contrasting textures. The intention is usually a seasoned, lightly charred surface rather than a cheese that melts into a sauce."
+          "Paneer tikka is built on pieces of fresh Indian cheese that hold their shape in the heat. Many recipes coat the pieces in yogurt and spices first, and onion or capsicum often shares the skewer, adding contrast in texture.",
+          "The goal is usually a seasoned, lightly charred surface, not a cheese that melts into a sauce."
         ],
-        "citations": [["https://www.greatbritishchefs.com/recipes/paneer-tikka-recipe"]]
+        "citations": [
+          ["https://www.greatbritishchefs.com/recipes/paneer-tikka-recipe"],
+          ["https://www.greatbritishchefs.com/recipes/paneer-tikka-recipe"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
         "title": "Dry tikka or gravy?",
         "body": [
-          "A starter listed as paneer tikka is commonly served without a substantial gravy, whereas a tikka masala version may arrive with sauce. Restaurant cooking equipment varies: a tandoor, grill or oven can all produce a variation. Mint chutney, onion and citrus may accompany it. Check whether the menu includes these and whether the marinade has ingredients that matter to you."
+          "A starter called paneer tikka usually arrives without much gravy, while a tikka masala version may come with sauce. The kitchen setup varies too: a tandoor, grill or oven can all turn out a version.",
+          "Mint chutney, onion and citrus may come along. Check the menu for those, and whether the marinade has ingredients that matter to you."
         ],
-        "citations": [["https://www.vegrecipesofindia.com/paneer-tikka-recipe-paneer-tikka/"]]
+        "citations": [
+          ["https://www.vegrecipesofindia.com/paneer-tikka-recipe-paneer-tikka/"],
+          ["https://www.vegrecipesofindia.com/paneer-tikka-recipe-paneer-tikka/"]
+        ]
       }
     ]
   },
   {
     "slug": "masala-dosa",
-    "description": "A thin South Indian rice-and-lentil batter crepe, commonly served folded around a seasoned potato filling.",
+    "description": "A thin South Indian crepe made from a rice-and-lentil batter, commonly folded around a seasoned potato filling.",
     "facts": [
       {
         "label": "Batter",
@@ -140,18 +156,26 @@
         "eyebrow": "THE BACKGROUND",
         "title": "From batter to crepe",
         "body": [
-          "Masala dosa brings together two preparations: a dosa batter and a separate seasoned filling. A traditional batter combines rice and pulses and is fermented before being spread on a hot cooking surface. The crepe can become crisp around the edges while the thickness, fermentation and cooking technique determine the texture closer to the centre."
+          "Masala dosa is really two preparations meeting in one dish: the dosa batter and a separate seasoned filling.",
+          "A traditional batter combines rice and pulses and is fermented before it's spread on a hot cooking surface. The crepe can turn crisp around the edges, while thickness, fermentation and technique shape the texture nearer the centre."
         ],
-        "citations": [["https://www.pbs.org/food/recipes/masala-dosa-south-indian-crepes"]]
+        "citations": [
+          ["https://www.pbs.org/food/recipes/masala-dosa-south-indian-crepes"],
+          ["https://www.pbs.org/food/recipes/masala-dosa-south-indian-crepes"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Serving styles",
+        "title": "How it's served",
         "body": [
-          "The masala usually refers to a savoury potato mixture, although restaurants offer numerous variations. It may be enclosed in the dosa or served alongside it, and the crepe may be folded or rolled. Chutney and sambar frequently accompany the dish. Ask about the filling, cooking fat and side dishes rather than assuming that every dosa plate has the same ingredients."
+          "The masala is usually a savoury potato mixture, though restaurants offer plenty of variations. It may be tucked inside the dosa or served beside it, and the crepe may be folded or rolled.",
+          "Chutney and sambar frequently come with it. Rather than assuming every dosa plate is the same, ask about the filling, the cooking fat and the side dishes."
         ],
-        "citations": [["https://www.greatbritishchefs.com/recipes/masala-dosa-recipe"]]
+        "citations": [
+          ["https://www.greatbritishchefs.com/recipes/masala-dosa-recipe"],
+          ["https://www.greatbritishchefs.com/recipes/masala-dosa-recipe"]
+        ]
       }
     ]
   },

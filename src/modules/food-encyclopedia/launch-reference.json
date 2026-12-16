@@ -1,7 +1,7 @@
 [
   {
     "slug": "paneer",
-    "description": "A fresh South Asian milk cheese made by coagulating heated milk and draining or pressing the curds.",
+    "description": "A fresh South Asian milk cheese: heated milk is curdled, then the curds are drained or pressed into a block.",
     "facts": [
       {
         "label": "Base",
@@ -20,20 +20,28 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "How it is made",
+        "title": "How it's made",
         "body": [
-          "Paneer belongs to the family of heat-and-acid coagulated cheeses. Heated milk is treated with an acidifying ingredient, allowing curds to separate from the liquid whey. Draining and pressing produce a block whose moisture and firmness depend on the milk and processing conditions. Unlike aged cheeses, paneer is generally used as a fresh ingredient rather than matured for a pronounced flavour."
+          "Paneer is part of the family of cheeses set with heat and acid. Heated milk is treated with an acidifying ingredient, which lets the curds separate from the whey.",
+          "Draining and pressing turn those curds into a block, and how moist or firm it ends up depends on the milk and how it's processed. Unlike aged cheeses, paneer is generally used fresh rather than matured for a pronounced flavour."
         ],
-        "citations": [["https://pmc.ncbi.nlm.nih.gov/articles/PMC4008736/"]]
+        "citations": [
+          ["https://pmc.ncbi.nlm.nih.gov/articles/PMC4008736/"],
+          ["https://pmc.ncbi.nlm.nih.gov/articles/PMC4008736/"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
         "title": "Why kitchens use it",
         "body": [
-          "Paneer is often cut into cubes or pieces and used in grilled dishes, vegetable preparations and sauces. Its relatively firm form makes it suitable for preparations where retaining a recognisable piece is important. The texture can change with handling and cooking, so different suppliers and restaurants produce different results. Paneer is made from milk, not soy, and is not a dairy-free ingredient."
+          "Cooks often cube or slice paneer for grilled dishes, vegetable dishes and sauces. It's relatively firm, which suits recipes where you want a recognisable piece to hold together.",
+          "Texture can change with handling and cooking, so different suppliers and restaurants get different results. One thing to know: paneer is made from milk, not soy, so it isn't dairy-free."
         ],
-        "citations": [["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"]]
+        "citations": [
+          ["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"],
+          ["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"]
+        ]
       }
     ]
   },
@@ -243,7 +251,7 @@
   },
   {
     "slug": "indian",
-    "description": "A diverse collection of regional and community food traditions shaped by local produce, migration, cooking techniques and histories.",
+    "description": "A wide mix of regional and community food traditions, shaped by local produce, migration, cooking techniques and history.",
     "facts": [
       {
         "label": "Scope",
@@ -262,20 +270,28 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "A plural food culture",
+        "title": "A food culture of many parts",
         "body": [
-          "Indian cooking cannot be represented adequately by a single collection of restaurant curries. Regional produce, local climates, community traditions and religious practices influence the foods people prepare. A broad national label can encompass many different preparations of rice, breads, vegetables, seafood, meat and pulses. A regional menu may therefore reveal a culinary tradition that differs from familiar international restaurant offerings."
+          "Indian cooking can't be summed up by one set of restaurant curries. Regional produce, local climates, community traditions and religious practices all shape what people cook.",
+          "A single national label covers many different dishes of rice, breads, vegetables, seafood, meat and pulses. So a regional menu may show you a tradition quite unlike the Indian food you know from international restaurants."
         ],
-        "citations": [["https://www.incredibleindia.gov.in/en/people-and-culture"]]
+        "citations": [
+          ["https://www.incredibleindia.gov.in/en/people-and-culture"],
+          ["https://www.incredibleindia.gov.in/en/people-and-culture"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Change and continuity",
+        "title": "Food that keeps travelling",
         "body": [
-          "Food traditions also change through travel, migration and exchange. The history of familiar dishes reflects encounters among ingredients and cooking practices across regions and periods. Even within a single region, home cooking, street food and restaurant food can differ. When exploring a menu, look for the specific regional names, ingredients and preparation methods rather than assuming a dish is representative of the entire country."
+          "Food traditions change through travel, migration and exchange, and familiar dishes carry the marks of ingredients and cooking practices meeting across regions and periods. Even within one region, home cooking, street food and restaurant food can differ.",
+          "When you're exploring a menu, look for specific regional names, ingredients and cooking methods rather than assuming one dish speaks for the whole country."
         ],
-        "citations": [["https://link.springer.com/article/10.1186/s42779-022-00129-4"]]
+        "citations": [
+          ["https://link.springer.com/article/10.1186/s42779-022-00129-4"],
+          ["https://link.springer.com/article/10.1186/s42779-022-00129-4"]
+        ]
       }
     ]
   },

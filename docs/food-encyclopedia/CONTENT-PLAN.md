@@ -80,7 +80,9 @@ of the review gate; it never replaces it.
 
 How to apply it: a copy editor rewrites each draft for voice before submission, keeping every citation
 attached to the paragraph it supports, and the reviewer confirms the rewrite did not change any claim.
-The existing drafts are accurate but a bit formal, so expect a light edit pass per article.
+The wave 1 drafts (biryani, paneer tikka, masala dosa, paneer, Indian cuisines) have had this pass
+already, with claims, sources and citations unchanged; a reviewer still needs to confirm that. The
+other 25 are still in their original, more formal wording.
 
 ## 5. App integration
 
