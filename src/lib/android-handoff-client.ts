@@ -32,5 +32,5 @@ export async function signInThroughAndroidBrowser(next: string) {
     body: JSON.stringify({ code, verifier }),
   });
   if (!response.ok) throw new Error("Sign-in expired. Please retry or use email.");
-  window.location.replace(safeReturnPath(next, "/app"));
+  window.location.replace(safeReturnPath(next, "/open"));
 }

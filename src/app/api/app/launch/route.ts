@@ -9,10 +9,10 @@ export const dynamic = "force-dynamic";
 export function GET(_request: Request) {
   // Relative Location on purpose: behind Nginx the Node server listens on
   // HOSTNAME=127.0.0.1:PORT and Next derives request.url from that listener, not from
-  // Host/X-Forwarded-*. NextResponse.redirect(new URL("/app", request.url)) therefore emitted
-  // "https://localhost:3100/app" and sent the Android TWA to localhost. A relative redirect
+  // Host/X-Forwarded-*. NextResponse.redirect(new URL("/open", request.url)) therefore emitted
+  // "https://localhost:3100/open" and sent the Android TWA to localhost. A relative redirect
   // (RFC 9110 §10.2.2) is resolved by the client against the origin it actually requested.
-  const response = new NextResponse(null, { status: 307, headers: { Location: "/app" } });
+  const response = new NextResponse(null, { status: 307, headers: { Location: "/open" } });
   response.cookies.set(PLAY_CLIENT_COOKIE, "1", {
     httpOnly: true,
     secure: true,

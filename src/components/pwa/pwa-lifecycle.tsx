@@ -8,6 +8,7 @@ import {
 } from "@/lib/pwa/connectivity";
 import styles from "./pwa-lifecycle.module.css";
 import { isInstalledAppClient } from "@/lib/pwa/installed";
+import { isAndroidBrowser, PLAY_STORE_URL } from "@/lib/pwa/play-store";
 
 const INSTALL_DISMISSED_AT = "menuminute:pwa-install-dismissed-at";
 const INSTALL_DISMISS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -45,6 +46,7 @@ export function PwaLifecycle() {
   );
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosHelp, setShowIosHelp] = useState(false);
+  const [androidPlay, setAndroidPlay] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const refreshRequested = useRef(false);
 
@@ -56,16 +58,23 @@ export function PwaLifecycle() {
     }
     setInstallEvent(null);
     setShowIosHelp(false);
+    setAndroidPlay(false);
   }, []);
 
   useEffect(() => {
     const onBeforeInstall = (event: Event) => {
       if (isStandalone() || installPromptWasRecentlyDismissed()) return;
       event.preventDefault();
+      // Android gets the Play app rather than a PWA install (the manifest also prefers it).
+      if (isAndroidBrowser(navigator.userAgent)) {
+        setAndroidPlay(true);
+        return;
+      }
       setInstallEvent(event as BeforeInstallPromptEvent);
       setShowIosHelp(false);
     };
     const onInstalled = () => {
+      setAndroidPlay(false);
       setInstallEvent(null);
       setShowIosHelp(false);
     };
@@ -177,6 +186,28 @@ export function PwaLifecycle() {
               onClick={() => setWaitingWorker(null)}
             >
               Later
+            </button>
+          </div>
+        </aside>
+      ) : androidPlay ? (
+        <aside className={styles.prompt} aria-labelledby="pwa-install-title">
+          <p className={styles.eyebrow}>Get the Android app</p>
+          <h2 className={styles.title} id="pwa-install-title">
+            MenuMinute is on Google Play
+          </h2>
+          <p className={styles.copy}>
+            Install the Android app for the best experience. Ordering still requires a connection.
+          </p>
+          <div className={styles.actions}>
+            <a
+              className={styles.primary}
+              href={PLAY_STORE_URL}
+              onClick={() => setAndroidPlay(false)}
+            >
+              Get it on Google Play
+            </a>
+            <button className={styles.secondary} type="button" onClick={dismissInstall}>
+              Not now
             </button>
           </div>
         </aside>

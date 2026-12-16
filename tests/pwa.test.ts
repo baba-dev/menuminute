@@ -69,10 +69,18 @@ describe("PWA install metadata", () => {
     expect(value).toMatchObject({
       id: "/",
       short_name: "MenuMinute",
-      start_url: "/app",
+      start_url: "/open",
       scope: "/",
       display: "standalone",
       theme_color: "#f97316",
+      prefer_related_applications: true,
+      related_applications: [
+        {
+          platform: "play",
+          id: "com.bababuilds.menuminute",
+          url: "https://play.google.com/store/apps/details?id=com.bababuilds.menuminute",
+        },
+      ],
     });
     expect(value.icons).toEqual(
       expect.arrayContaining([

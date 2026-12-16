@@ -62,6 +62,14 @@
 
 .primary,
 .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.primary,
+.secondary {
   min-height: 2.75rem;
   border-radius: 0.75rem;
   cursor: pointer;

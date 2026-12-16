@@ -14,7 +14,7 @@ const DISALLOW = [
   "/kitchen/",
   "/account/",
   "/billing/",
-  "/app",
+  "/open",
   "/start",
   "/login",
   "/register",
