@@ -29,7 +29,7 @@ describe("Play consumption-only distribution", () => {
   it("sets a secure, HttpOnly, SameSite cookie and redirects to server-side merchant auth", () => {
     const response = appLaunch(new Request("https://food.bababuilds.com/api/app/launch"));
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("/app");
+    expect(response.headers.get("location")).toBe("/open");
     expect(response.headers.get("set-cookie")).toContain("HttpOnly");
     expect(response.headers.get("set-cookie")).toContain("Secure");
     expect(response.headers.get("set-cookie")).toContain("SameSite=lax");
@@ -43,7 +43,7 @@ describe("Play consumption-only distribution", () => {
       "http://127.0.0.1:3100/api/app/launch",
     ]) {
       const location = appLaunch(new Request(internal)).headers.get("location");
-      expect(location).toBe("/app");
+      expect(location).toBe("/open");
       expect(location).not.toMatch(/localhost|127\.0\.0\.1|:\d{2,5}/);
     }
   });

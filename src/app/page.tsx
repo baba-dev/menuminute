@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 import { HomeNav } from "@/components/marketing/navigation/home-nav";
 import { PublicFooter } from "@/components/marketing/footer/public-footer";
 import { safeJsonLd, siteJsonLd } from "@/lib/marketing/seo";
+import { AppPromoPopup } from "@/components/app-promo/app-promo-popup";
 import "./home-layout.css";
 
 export const metadata: Metadata = {
@@ -75,6 +76,8 @@ export default async function HomePage() {
       <StorefrontStudio qrDataUrl={qrDataUrl} />
 
       <PublicFooter />
+      {/* Delayed, dismissible promotion of the mobile app; see AppPromoPopup. */}
+      <AppPromoPopup />
     </div>
   );
 }

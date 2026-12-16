@@ -1,0 +1,380 @@
+/* Theme-aware via the app's semantic tokens (light, dark and explicit data-theme). */
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-card-foreground);
+  overflow-y: auto;
+  place-items: center;
+}
+
+.dialog[open] {
+  display: grid;
+  animation: fade 220ms ease-out both;
+}
+
+.dialog::backdrop {
+  background: color-mix(in oklab, #120a05 62%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.card {
+  position: relative;
+  width: min(60rem, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 1.75rem;
+  background: var(--color-card);
+  box-shadow:
+    0 30px 80px -20px rgb(0 0 0 / 0.45),
+    0 0 0 1px color-mix(in oklab, var(--color-primary) 10%, transparent);
+  animation: rise 420ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.close {
+  position: absolute;
+  z-index: 3;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-card) 88%, transparent);
+  color: var(--color-card-foreground);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--color-secondary);
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  min-height: 24rem;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 20% 0%, #fdba74 0%, transparent 55%),
+    linear-gradient(155deg, #f97316 0%, #ea580c 55%, #9a3412 100%);
+}
+
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+  filter: blur(2px);
+}
+.orbOne {
+  width: 11rem;
+  height: 11rem;
+  top: -3rem;
+  left: -3rem;
+}
+.orbTwo {
+  width: 8rem;
+  height: 8rem;
+  right: -2rem;
+  bottom: 2rem;
+}
+
+.phone {
+  position: relative;
+  width: 12.5rem;
+  height: 20rem;
+  border-radius: 2rem;
+  border: 0.5rem solid #1c1917;
+  background: #fafaf9;
+  box-shadow: 0 24px 50px -12px rgb(0 0 0 / 0.55);
+  transform: rotate(-4deg);
+  animation: float 6s ease-in-out infinite;
+}
+
+.notch {
+  position: absolute;
+  z-index: 1;
+  top: 0.35rem;
+  left: 50%;
+  width: 3.5rem;
+  height: 0.9rem;
+  border-radius: 999px;
+  background: #1c1917;
+  transform: translateX(-50%);
+}
+
+.screen {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: 1.4rem;
+  padding: 1.7rem 0.7rem 0.7rem;
+  background: #fff7ed;
+  color: #1c1917;
+  font-size: 0.7rem;
+}
+
+.screenHead {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 0.2rem rgb(22 163 74 / 0.25);
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+.ticket {
+  display: grid;
+  gap: 0.15rem;
+  border-radius: 0.75rem;
+  border-left: 0.25rem solid #f97316;
+  background: #fff;
+  padding: 0.55rem 0.6rem;
+  box-shadow: 0 1px 4px rgb(124 45 18 / 0.12);
+  animation: slide 600ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.ticket span {
+  color: #78716c;
+}
+.ticketA {
+  animation-delay: 350ms;
+}
+.ticketB {
+  animation-delay: 550ms;
+  border-left-color: #16a34a;
+}
+.ticketC {
+  animation-delay: 750ms;
+  border-left-color: #eab308;
+}
+
+.chip {
+  position: absolute;
+  border-radius: 999px;
+  background: #fff;
+  color: #9a3412;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.4rem 0.75rem;
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.4);
+  animation: float 5s ease-in-out infinite;
+}
+.chipOne {
+  top: 22%;
+  right: 8%;
+}
+.chipTwo {
+  bottom: 18%;
+  left: 7%;
+  animation-delay: -2s;
+}
+
+.body {
+  padding: 2.25rem 2rem 1.75rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0.4rem 2rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3.4vw, 2.2rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.copy {
+  margin: 0.75rem 0 0;
+  color: var(--color-muted-foreground);
+  line-height: 1.55;
+}
+
+.benefits {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.benefits li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.benefits strong {
+  display: block;
+  font-size: 0.95rem;
+}
+.benefitCopy {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.icon {
+  display: grid;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--color-primary) 14%, var(--color-card));
+  color: var(--color-primary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  min-height: 2.9rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.9rem;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 750;
+  padding: 0.6rem 1.15rem;
+  text-decoration: none;
+}
+.primary {
+  flex: 1 1 11rem;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  box-shadow: 0 10px 24px -10px var(--color-primary);
+}
+.primary:hover {
+  filter: brightness(1.06);
+}
+.secondary {
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-card-foreground);
+}
+.secondary:hover {
+  background: var(--color-secondary);
+}
+.primary:focus-visible,
+.secondary:focus-visible,
+.close:focus-visible {
+  outline: 3px solid color-mix(in oklab, var(--color-primary) 55%, white);
+  outline-offset: 2px;
+}
+
+.note {
+  margin: 0.9rem 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.8rem;
+}
+.note a {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+}
+@keyframes float {
+  50% {
+    translate: 0 -8px;
+  }
+}
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 0.4rem rgb(22 163 74 / 0);
+  }
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+@media (max-width: 760px) {
+  .dialog[open] {
+    place-items: end center;
+    padding: 0.5rem;
+  }
+  .card {
+    grid-template-columns: 1fr;
+    border-radius: 1.5rem;
+  }
+  .stage {
+    min-height: 13rem;
+    padding-top: 1.25rem;
+    align-items: end;
+  }
+  .phone {
+    height: 14rem;
+    width: 11rem;
+    margin-bottom: -4.5rem;
+  }
+  .screen {
+    overflow: hidden;
+  }
+  .chipOne {
+    top: 18%;
+    right: 6%;
+  }
+  .chipTwo {
+    display: none;
+  }
+  .body {
+    padding: 1.5rem 1.25rem 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open],
+  .card,
+  .phone,
+  .ticket,
+  .chip,
+  .dot {
+    animation: none;
+  }
+}

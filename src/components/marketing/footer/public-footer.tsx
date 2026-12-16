@@ -18,6 +18,7 @@ const groups = [
       { label: "Industry solutions", href: "/solutions" },
       { label: "Tiffin & home chefs", href: "/tiffin" },
       { label: "Start for free", href: "/register" },
+      { label: "Get the app", href: "/app" },
     ],
   },
   {
