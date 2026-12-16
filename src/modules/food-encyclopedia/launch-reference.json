@@ -1,7 +1,7 @@
 [
   {
     "slug": "paneer",
-    "description": "A fresh South Asian milk cheese made by coagulating heated milk and draining or pressing the curds.",
+    "description": "A fresh South Asian milk cheese: heated milk is curdled, then the curds are drained or pressed into a block.",
     "facts": [
       {
         "label": "Base",
@@ -20,26 +20,34 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "How it is made",
+        "title": "How it's made",
         "body": [
-          "Paneer belongs to the family of heat-and-acid coagulated cheeses. Heated milk is treated with an acidifying ingredient, allowing curds to separate from the liquid whey. Draining and pressing produce a block whose moisture and firmness depend on the milk and processing conditions. Unlike aged cheeses, paneer is generally used as a fresh ingredient rather than matured for a pronounced flavour."
+          "Paneer is part of the family of cheeses set with heat and acid. Heated milk is treated with an acidifying ingredient, which lets the curds separate from the whey.",
+          "Draining and pressing turn those curds into a block, and how moist or firm it ends up depends on the milk and how it's processed. Unlike aged cheeses, paneer is generally used fresh rather than matured for a pronounced flavour."
         ],
-        "citations": [["https://pmc.ncbi.nlm.nih.gov/articles/PMC4008736/"]]
+        "citations": [
+          ["https://pmc.ncbi.nlm.nih.gov/articles/PMC4008736/"],
+          ["https://pmc.ncbi.nlm.nih.gov/articles/PMC4008736/"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
         "title": "Why kitchens use it",
         "body": [
-          "Paneer is often cut into cubes or pieces and used in grilled dishes, vegetable preparations and sauces. Its relatively firm form makes it suitable for preparations where retaining a recognisable piece is important. The texture can change with handling and cooking, so different suppliers and restaurants produce different results. Paneer is made from milk, not soy, and is not a dairy-free ingredient."
+          "Cooks often cube or slice paneer for grilled dishes, vegetable dishes and sauces. It's relatively firm, which suits recipes where you want a recognisable piece to hold together.",
+          "Texture can change with handling and cooking, so different suppliers and restaurants get different results. One thing to know: paneer is made from milk, not soy, so it isn't dairy-free."
         ],
-        "citations": [["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"]]
+        "citations": [
+          ["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"],
+          ["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"]
+        ]
       }
     ]
   },
   {
     "slug": "saffron",
-    "description": "A fragrant spice derived from the flower of Crocus sativus, used in small quantities to colour and flavour foods.",
+    "description": "A fragrant spice from the flower of Crocus sativus, used in tiny amounts to colour and flavour food.",
     "facts": [
       {
         "label": "Plant",
@@ -60,26 +68,32 @@
         "eyebrow": "THE BACKGROUND",
         "title": "From the flower",
         "body": [
-          "Saffron is associated with the dried stigmas of the saffron crocus, rather than with a seed or a root. The thread-like material is the form in which cooks often buy the spice. Ground saffron is also available, but the physical identity of intact threads is easier to inspect. The ingredient is valued for more than its colour."
+          "Saffron comes from the dried stigmas of the saffron crocus. It isn't a seed or a root. Those thread-like strands are the form in which cooks often buy it.",
+          "Ground saffron is sold too, but intact threads are easier to inspect for yourself. And it's prized for more than its colour."
         ],
         "citations": [
+          ["https://mpns.science.kew.org/mpns-portal/drugDetail?drugName=saffron+stigma"],
           ["https://mpns.science.kew.org/mpns-portal/drugDetail?drugName=saffron+stigma"]
         ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Using its aroma",
+        "title": "Bringing out the aroma",
         "body": [
-          "Cooks can steep or grind saffron before incorporating it into a dish, allowing liquid to draw out its characteristic colour and aroma. It can contribute to savoury rice preparations and sweet foods, with small quantities making a noticeable difference. A yellow dish does not, by itself, establish that real saffron was used; other seasonings and food colours can produce a similar appearance."
+          "Cooks steep or grind saffron before adding it to a dish, so a little liquid can draw out its colour and aroma. It turns up in savoury rice dishes and in sweet foods, and a small amount goes a long way.",
+          "One thing to know: a yellow dish doesn't prove real saffron was used. Other seasonings and food colours can give a similar look."
         ],
-        "citations": [["https://www.seriouseats.com/how-to-use-saffron"]]
+        "citations": [
+          ["https://www.seriouseats.com/how-to-use-saffron"],
+          ["https://www.seriouseats.com/how-to-use-saffron"]
+        ]
       }
     ]
   },
   {
     "slug": "basmati-rice",
-    "description": "A family of aromatic long-grain rice varieties associated with cultivation in designated areas of the Indian subcontinent.",
+    "description": "A family of aromatic long-grain rice varieties linked to cultivation in designated areas of the Indian subcontinent.",
     "facts": [
       {
         "label": "Grain",
@@ -98,20 +112,25 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "Aromatic grain",
+        "title": "An aromatic grain",
         "body": [
-          "Basmati is valued for a combination of aroma, slender grains and their tendency to lengthen during cooking. The term has a geographical and varietal context, and not every long-grain rice is basmati. Different lots and varieties can differ in appearance and cooking behaviour. The properties of the rice help explain why it is prized for preparations that showcase separate grains."
+          "Basmati is prized for its aroma, its slender grains and the way they lengthen as they cook. The name has a geographical and varietal meaning, so not every long-grain rice is basmati.",
+          "Different lots and varieties can look and cook differently. Those qualities help explain why basmati is the rice of choice when you want separate, distinct grains."
         ],
-        "citations": [["https://apeda.gov.in/BasmatiRice"]]
+        "citations": [["https://apeda.gov.in/BasmatiRice"], ["https://apeda.gov.in/BasmatiRice"]]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "At the table",
+        "title": "On the plate",
         "body": [
-          "Basmati is used in dishes where the rice itself contributes fragrance and texture, including many pilafs and biryanis. How the rice is rinsed, cooked and finished affects the result, so a variety name alone is not a complete description of the meal. A restaurant may use another aromatic or regional rice instead, particularly for dishes whose traditions favour a different grain."
+          "Basmati shines in dishes where the rice itself brings fragrance and texture, including many pilafs and biryanis. How it's rinsed, cooked and finished changes the result, so a variety name on its own doesn't describe the whole meal.",
+          "Some restaurants may use another aromatic or regional rice instead, especially for dishes whose traditions favour a different grain."
         ],
-        "citations": [["https://academic.oup.com/ijfst/article/37/1/1/7913052"]]
+        "citations": [
+          ["https://academic.oup.com/ijfst/article/37/1/1/7913052"],
+          ["https://academic.oup.com/ijfst/article/37/1/1/7913052"]
+        ]
       }
     ]
   },
@@ -138,18 +157,26 @@
         "eyebrow": "THE BACKGROUND",
         "title": "A versatile pulse",
         "body": [
-          "Chickpeas can be bought dried or already cooked, including in cans. They have a firm shape when cooked whole and can be mashed or blended for other preparations. Chickpea flour offers a different culinary form, useful in batters and some baked foods. The ingredient therefore appears in dishes with quite different textures, from soups and stews to dips and fried snacks."
+          "You can buy chickpeas dried or already cooked, including in cans. Cooked whole, they keep a firm shape, and they can also be mashed or blended into other preparations.",
+          "Chickpea flour is another form, handy in batters and some baked foods. So chickpeas show up in dishes with very different textures, from soups and stews to dips and fried snacks."
         ],
-        "citations": [["https://extension.uconn.edu/publication/the-health-benefits-of-chickpeas/"]]
+        "citations": [
+          ["https://extension.uconn.edu/publication/the-health-benefits-of-chickpeas/"],
+          ["https://extension.uconn.edu/publication/the-health-benefits-of-chickpeas/"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Preparation and menu context",
+        "title": "In the kitchen and on the menu",
         "body": [
-          "Dry chickpeas are commonly soaked and then cooked until suitably tender. Pre-cooked chickpeas offer a different starting point, while flour is incorporated as part of a prepared batter or dough. Different recipes call for different textures and treatments. A menu might identify chickpeas by names such as garbanzo or chana; ask about additional ingredients rather than assuming a complete dish contains only pulses."
+          "Dry chickpeas are usually soaked and then cooked until tender. Pre-cooked ones give you a different starting point, and flour goes into a batter or dough. Each recipe calls for its own texture and treatment.",
+          "On a menu, chickpeas may appear under names like garbanzo or chana. Don't assume a finished dish contains only pulses. Ask about what else is in it."
         ],
         "citations": [
+          [
+            "https://www.ndsu.edu/agriculture/extension/publications/pocket-guide-preparing-pulse-foods"
+          ],
           [
             "https://www.ndsu.edu/agriculture/extension/publications/pocket-guide-preparing-pulse-foods"
           ]
@@ -159,7 +186,7 @@
   },
   {
     "slug": "turmeric",
-    "description": "A yellow-orange culinary spice made from the rhizome of Curcuma longa, used for its colour and earthy flavour.",
+    "description": "A yellow-orange spice made from the rhizome of Curcuma longa, used for its colour and earthy flavour.",
     "facts": [
       {
         "label": "Plant part",
@@ -178,11 +205,15 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "The spice and its source",
+        "title": "The spice and where it comes from",
         "body": [
-          "Turmeric comes from the underground rhizome of a plant in the ginger family. The vivid colour of the prepared spice makes it recognisable in many kitchens. Fresh material and dried powder are different forms of the same ingredient, with different handling characteristics. Its contribution to a dish should be understood as both a visual and culinary one."
+          "Turmeric comes from the underground rhizome of a plant in the ginger family. Its vivid colour makes it easy to spot in many kitchens.",
+          "Fresh turmeric and dried powder are the same ingredient in different forms, and they're handled differently. In a dish, its contribution is both visual and culinary: colour you can see and an earthy flavour you can taste."
         ],
         "citations": [
+          [
+            "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A796451-1/general-information"
+          ],
           [
             "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A796451-1/general-information"
           ]
@@ -191,11 +222,15 @@
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Working with the flavour",
+        "title": "Cooking with it",
         "body": [
-          "Ground turmeric is often used together with other seasonings rather than as the sole flavour in a preparation. It can appear in rice, sauces, vegetable dishes and drinks, and its colour readily transfers to other ingredients and kitchen surfaces. A dish containing turmeric is not necessarily hot or strongly spiced. Colour alone is also insufficient to identify the precise seasoning or any other ingredients."
+          "Ground turmeric is usually paired with other seasonings rather than carrying a dish alone. It can appear in rice, sauces, vegetable dishes and drinks, and its colour readily rubs off on other ingredients and kitchen surfaces.",
+          "A dish with turmeric isn't necessarily hot or strongly spiced. And colour alone can't tell you which seasoning or other ingredients are in it."
         ],
         "citations": [
+          [
+            "https://www.mccormickscienceinstitute.com/resources/culinary-spices/herbs-spices/turmeric"
+          ],
           [
             "https://www.mccormickscienceinstitute.com/resources/culinary-spices/herbs-spices/turmeric"
           ]
@@ -205,7 +240,7 @@
   },
   {
     "slug": "tahini",
-    "description": "A paste produced from ground sesame seeds, used in savoury sauces, dips, dressings and sweet preparations.",
+    "description": "A paste of ground sesame seeds, used in savoury sauces, dips and dressings as well as sweet dishes.",
     "facts": [
       {
         "label": "Base",
@@ -226,24 +261,32 @@
         "eyebrow": "THE BACKGROUND",
         "title": "The ingredient",
         "body": [
-          "Tahini is made by grinding sesame seeds into a paste. The finished texture and flavour depend partly on how the seeds are prepared and ground. It is an important ingredient in many Middle Eastern preparations, particularly where cooks want a sesame flavour and a creamy texture without necessarily adding dairy. It can also be used as the base of a separate sauce."
+          "Tahini is simply sesame seeds ground into a paste. How the seeds are prepared and ground shapes the final texture and flavour.",
+          "It's an important ingredient in many Middle Eastern dishes, especially where cooks want sesame flavour and a creamy texture without necessarily adding dairy. It can also be the base of a separate sauce."
         ],
-        "citations": [["https://www.themediterraneandish.com/what-is-tahini/"]]
+        "citations": [
+          ["https://www.themediterraneandish.com/what-is-tahini/"],
+          ["https://www.themediterraneandish.com/what-is-tahini/"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Paste versus sauce",
+        "title": "Paste or sauce?",
         "body": [
-          "A jar of tahini is not always equivalent to the tahini sauce served with a meal. A prepared sauce can contain water, citrus, garlic and other seasoning; the paste can also be incorporated into sweet foods. A menu listing tahini should be understood as identifying sesame, although it does not establish what other ingredients a particular kitchen adds to the finished dish."
+          "A jar of tahini isn't always the same as the tahini sauce served with a meal. A prepared sauce can include water, citrus, garlic and other seasoning, and the paste can also go into sweet foods.",
+          "If a menu lists tahini, read that as sesame. It doesn't tell you what else a kitchen adds to the finished dish."
         ],
-        "citations": [["https://www.bbcgoodfood.com/us/recipes/tahini"]]
+        "citations": [
+          ["https://www.bbcgoodfood.com/us/recipes/tahini"],
+          ["https://www.bbcgoodfood.com/us/recipes/tahini"]
+        ]
       }
     ]
   },
   {
     "slug": "indian",
-    "description": "A diverse collection of regional and community food traditions shaped by local produce, migration, cooking techniques and histories.",
+    "description": "A wide mix of regional and community food traditions, shaped by local produce, migration, cooking techniques and history.",
     "facts": [
       {
         "label": "Scope",
@@ -262,26 +305,34 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "A plural food culture",
+        "title": "A food culture of many parts",
         "body": [
-          "Indian cooking cannot be represented adequately by a single collection of restaurant curries. Regional produce, local climates, community traditions and religious practices influence the foods people prepare. A broad national label can encompass many different preparations of rice, breads, vegetables, seafood, meat and pulses. A regional menu may therefore reveal a culinary tradition that differs from familiar international restaurant offerings."
+          "Indian cooking can't be summed up by one set of restaurant curries. Regional produce, local climates, community traditions and religious practices all shape what people cook.",
+          "A single national label covers many different dishes of rice, breads, vegetables, seafood, meat and pulses. So a regional menu may show you a tradition quite unlike the Indian food you know from international restaurants."
         ],
-        "citations": [["https://www.incredibleindia.gov.in/en/people-and-culture"]]
+        "citations": [
+          ["https://www.incredibleindia.gov.in/en/people-and-culture"],
+          ["https://www.incredibleindia.gov.in/en/people-and-culture"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Change and continuity",
+        "title": "Food that keeps travelling",
         "body": [
-          "Food traditions also change through travel, migration and exchange. The history of familiar dishes reflects encounters among ingredients and cooking practices across regions and periods. Even within a single region, home cooking, street food and restaurant food can differ. When exploring a menu, look for the specific regional names, ingredients and preparation methods rather than assuming a dish is representative of the entire country."
+          "Food traditions change through travel, migration and exchange, and familiar dishes carry the marks of ingredients and cooking practices meeting across regions and periods. Even within one region, home cooking, street food and restaurant food can differ.",
+          "When you're exploring a menu, look for specific regional names, ingredients and cooking methods rather than assuming one dish speaks for the whole country."
         ],
-        "citations": [["https://link.springer.com/article/10.1186/s42779-022-00129-4"]]
+        "citations": [
+          ["https://link.springer.com/article/10.1186/s42779-022-00129-4"],
+          ["https://link.springer.com/article/10.1186/s42779-022-00129-4"]
+        ]
       }
     ]
   },
   {
     "slug": "levantine",
-    "description": "Shared and distinct food traditions of the eastern Mediterranean, including Lebanon, Syria, Jordan and Palestine.",
+    "description": "The shared and distinct food traditions of the eastern Mediterranean, including Lebanon, Syria, Jordan and Palestine.",
     "facts": [
       {
         "label": "Region",
@@ -302,9 +353,11 @@
         "eyebrow": "THE BACKGROUND",
         "title": "A shared region",
         "body": [
-          "Levantine cooking refers to a group of food traditions across the eastern Mediterranean, rather than a uniform national cuisine. Ingredients such as pulses, vegetables, herbs, wheat and olive oil recur in many preparations, while techniques and dishes vary locally. Small shared dishes known as mezze are one familiar format, but meals in the region are not limited to that format."
+          "Levantine cooking is a group of food traditions across the eastern Mediterranean, not one uniform national cuisine. Pulses, vegetables, herbs, wheat and olive oil turn up again and again, while techniques and dishes vary from place to place.",
+          "Small shared dishes called mezze are one familiar way to eat, but meals in the region aren't limited to them."
         ],
         "citations": [
+          ["https://www.jacadatravel.com/middle-east/travel-guides/middle-eastern-cuisine-guide/"],
           ["https://www.jacadatravel.com/middle-east/travel-guides/middle-eastern-cuisine-guide/"]
         ]
       },
@@ -313,15 +366,19 @@
         "eyebrow": "AT THE TABLE",
         "title": "Exploring the table",
         "body": [
-          "A Lebanese example of a shared table may include hummus, tabbouleh, other salads, bread and grilled foods. Related preparations also appear elsewhere in the region, with differences in names, seasoning and serving. It is useful to ask which regional style a restaurant follows instead of assigning every widely shared dish exclusively to one place. Confirm individual ingredients, sauces and accompaniments when ordering."
+          "A Lebanese shared table might include hummus, tabbouleh, other salads, bread and grilled foods. Related dishes appear elsewhere in the region too, with different names, seasoning and ways of serving.",
+          "So it helps to ask which regional style a restaurant follows, rather than handing every widely shared dish to just one place. And when you order, confirm the individual ingredients, sauces and sides."
         ],
-        "citations": [["https://lebaneseconsulatelagos.com/pages/visit"]]
+        "citations": [
+          ["https://lebaneseconsulatelagos.com/pages/visit"],
+          ["https://lebaneseconsulatelagos.com/pages/visit"]
+        ]
       }
     ]
   },
   {
     "slug": "italian",
-    "description": "A collection of local Italian food traditions distinguished by regional ingredients, techniques and shared practices around the table.",
+    "description": "A collection of local Italian food traditions, shaped by regional ingredients, techniques and shared habits around the table.",
     "facts": [
       {
         "label": "Scope",
@@ -340,11 +397,15 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "Cooking as a practice",
+        "title": "Cooking as a way of life",
         "body": [
-          "Italian cooking encompasses skills, ingredients and ways of sharing food, not just a short list of internationally familiar dishes. The UNESCO heritage description emphasises the communal and cultural aspects of these traditions. Local knowledge and respect for ingredients help shape the preparation of meals. This perspective leaves room for regional variation and for recipes that evolve within families and communities."
+          "Italian cooking is more than a short list of dishes the world knows well. It's skills, ingredients and ways of sharing food. The UNESCO heritage description highlights the communal and cultural side of these traditions.",
+          "Local knowledge and respect for ingredients shape how meals are made. That leaves plenty of room for regional variation and for recipes that evolve within families and communities."
         ],
         "citations": [
+          [
+            "https://ich.unesco.org/en/RL/italian-cooking-between-sustainability-and-biocultural-diversity-02093?trk=public_post_comment-text"
+          ],
           [
             "https://ich.unesco.org/en/RL/italian-cooking-between-sustainability-and-biocultural-diversity-02093?trk=public_post_comment-text"
           ]
@@ -353,11 +414,13 @@
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Regional menu choices",
+        "title": "Choosing from a regional menu",
         "body": [
-          "Italian restaurant menus may draw on quite different local traditions. For example, risotto associated with Milan, dumpling preparations from northern regions and foods centred on local produce illustrate that Italian cooking is not synonymous with pizza and pasta. A dish's name or place association can be a useful starting point. Ask about the particular sauce, cheese, stock or preparation used by the kitchen."
+          "Italian menus can draw on very different local traditions. A risotto linked with Milan, dumplings from the northern regions and dishes built around local produce all show that Italian cooking isn't just pizza and pasta.",
+          "A dish's name or the place it's tied to is a good starting point. Ask about the particular sauce, cheese, stock or preparation the kitchen uses."
         ],
         "citations": [
+          ["https://www.italia.it/en/italy/things-to-do/italian-cuisine-unesco-heritage"],
           ["https://www.italia.it/en/italy/things-to-do/italian-cuisine-unesco-heritage"]
         ]
       }
@@ -365,7 +428,7 @@
   },
   {
     "slug": "japanese",
-    "description": "A diverse set of Japanese cooking traditions, including traditional washoku and locally adapted dishes, with attention to ingredients and seasonality.",
+    "description": "A diverse set of Japanese cooking traditions, from traditional washoku to locally adapted dishes, with close attention to ingredients and seasonality.",
     "facts": [
       {
         "label": "Staples",
@@ -384,11 +447,15 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "Food and cultural practice",
+        "title": "Food and culture together",
         "body": [
-          "Washoku describes more than a set of dishes. Traditional Japanese food culture incorporates knowledge of ingredients, preparation and seasonal events, and UNESCO recognises these social practices as intangible cultural heritage. The presentation of food and the occasion for which it is prepared can matter alongside its flavour. Regional produce and traditions provide further variety rather than a single fixed national menu."
+          "Washoku means more than a list of dishes. Traditional Japanese food culture brings together knowledge of ingredients, preparation and seasonal events, and UNESCO recognises these social practices as intangible cultural heritage.",
+          "How food is presented and the occasion it's made for can matter as much as flavour. Regional produce and traditions add more variety, so there's no single fixed national menu."
         ],
         "citations": [
+          [
+            "https://ich.unesco.org/en/RL/washoku-traditional-dietary-cultures-of-the-japanese-notably-for-the-celebration-of-the-new-year-00869"
+          ],
           [
             "https://ich.unesco.org/en/RL/washoku-traditional-dietary-cultures-of-the-japanese-notably-for-the-celebration-of-the-new-year-00869"
           ]
@@ -397,11 +464,13 @@
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "A changing restaurant landscape",
+        "title": "A restaurant scene that keeps changing",
         "body": [
-          "Contemporary Japanese cuisine also includes foods adapted from other cooking traditions, such as Japanese-style curry, alongside familiar rice, noodle and seafood dishes. A restaurant can specialise in one style or offer several distinct preparations. The cultural label alone does not establish whether a dish contains fish stock, meat, soy or wheat. Check the actual broth, seasonings and accompaniments if those ingredients matter."
+          "Japanese cuisine today also includes foods adapted from other cooking traditions, such as Japanese-style curry, alongside the familiar rice, noodle and seafood dishes.",
+          "A restaurant might focus on one style or offer several quite different ones. The cultural label alone doesn't tell you whether a dish contains fish stock, meat, soy or wheat, so check the broth, seasonings and sides if those matter to you."
         ],
         "citations": [
+          ["https://www.gotokyo.org/en/see-and-do/drinking-and-dining/japanese-cuisine/index.html"],
           ["https://www.gotokyo.org/en/see-and-do/drinking-and-dining/japanese-cuisine/index.html"]
         ]
       }
@@ -409,7 +478,7 @@
   },
   {
     "slug": "biryani-vs-pulao",
-    "description": "Two related rice-dish families often distinguished by cooking method, although regional naming and preparation can overlap.",
+    "description": "Two related families of rice dishes, often told apart by how they're cooked, though regional names and recipes can overlap.",
     "facts": [
       {
         "label": "Biryani",
@@ -428,11 +497,15 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "A difference in method",
+        "title": "It's mostly about method",
         "body": [
-          "Many cooks distinguish biryani and pulao by how the rice and other components are cooked together. Layering rice with separately seasoned components is a familiar biryani technique, whereas a pulao often cooks rice in a seasoned liquid with other ingredients. These are useful typical patterns rather than an exhaustive definition of every regional preparation. Both families have varied histories."
+          "Many cooks tell biryani and pulao apart by how the rice and other ingredients are cooked together. Layering rice with separately seasoned components is a familiar biryani technique, while a pulao often cooks the rice in a seasoned liquid along with the other ingredients.",
+          "Think of these as useful typical patterns, not a full definition of every regional dish. Both families have varied histories."
         ],
         "citations": [
+          [
+            "https://indianexpress.com/article/lifestyle/food-wine/biryani-and-pulao-arent-the-same-chefs-explain-what-makes-them-distinct-8973098/"
+          ],
           [
             "https://indianexpress.com/article/lifestyle/food-wine/biryani-and-pulao-arent-the-same-chefs-explain-what-makes-them-distinct-8973098/"
           ]
@@ -443,15 +516,19 @@
         "eyebrow": "AT THE TABLE",
         "title": "Comparing two menu entries",
         "body": [
-          "A restaurant's biryani may give the rice and accompanying ingredients distinct layers or areas of seasoning, while a pulao may have a more evenly seasoned appearance. Neither name by itself specifies whether the dish is vegetarian, contains stock or is particularly spicy. A menu description of the kitchen's technique and actual ingredients is more informative than treating the two labels as rigid opposites."
+          "A restaurant's biryani may give the rice and other ingredients their own layers or pockets of seasoning, while a pulao may look more evenly seasoned.",
+          "Neither name tells you whether the dish is vegetarian, made with stock or especially spicy. A menu description of the kitchen's technique and its actual ingredients will tell you more than treating the two names as rigid opposites."
         ],
-        "citations": [["https://www.greatbritishchefs.com/collections/biryani-recipes"]]
+        "citations": [
+          ["https://www.greatbritishchefs.com/collections/biryani-recipes"],
+          ["https://www.greatbritishchefs.com/collections/biryani-recipes"]
+        ]
       }
     ]
   },
   {
     "slug": "paneer-vs-tofu",
-    "description": "Two curd-based foods that can have a similar appearance but differ in their source ingredients: milk for paneer and soy for tofu.",
+    "description": "Two curd-based foods that can look alike but start from different ingredients: milk for paneer, soy for tofu.",
     "facts": [
       {
         "label": "Paneer",
@@ -472,24 +549,32 @@
         "eyebrow": "THE BACKGROUND",
         "title": "Where they differ",
         "body": [
-          "Traditional paneer begins with milk, while tofu is produced by coagulating a soy-based liquid. The processes and coagulants vary, and moisture content influences the firmness of each product. Both may be available as pale blocks, but a similar appearance does not make their composition identical. This difference in the base ingredient is more fundamental than their resemblance on a plate."
+          "Traditional paneer starts with milk, while tofu is made by coagulating a soy-based liquid. The processes and coagulants vary, and moisture content affects how firm each one is.",
+          "Both can come as pale blocks, but looking alike doesn't make them the same inside. The difference in the base ingredient matters more than how similar they look on a plate."
         ],
-        "citations": [["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"]]
+        "citations": [
+          ["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"],
+          ["https://ebooks.inflibnet.ac.in/ftp04/chapter/technology-of-paneer/"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Choosing a substitution",
+        "title": "If you're swapping one for the other",
         "body": [
-          "Firm tofu and paneer can both be cut into pieces for certain cooked dishes, but they do not necessarily behave identically when seasoned or heated. The particular product's texture and formulation matter. Most importantly, milk and soy are different ingredients with different dietary and allergen implications. Ask about the actual product and accompanying sauce when ordering a version advertised as an alternative."
+          "Firm tofu and paneer can both be cut into pieces for some cooked dishes, but they won't necessarily behave the same when seasoned or heated. The particular product's texture and make-up matter.",
+          "Most importantly, milk and soy are different ingredients with different dietary and allergen implications. When you order a version sold as an alternative, ask about the actual product and the sauce that comes with it."
         ],
-        "citations": [["https://scijournals.onlinelibrary.wiley.com/doi/10.1002/jsfa.2740470407"]]
+        "citations": [
+          ["https://scijournals.onlinelibrary.wiley.com/doi/10.1002/jsfa.2740470407"],
+          ["https://scijournals.onlinelibrary.wiley.com/doi/10.1002/jsfa.2740470407"]
+        ]
       }
     ]
   },
   {
     "slug": "shawarma-vs-doner",
-    "description": "Related rotating-spit meat preparations with distinct culinary names, seasoning traditions and regional serving styles.",
+    "description": "Related meats cooked on a rotating spit, each with its own name, seasoning traditions and regional ways of serving.",
     "facts": [
       {
         "label": "Shared technique",
@@ -508,26 +593,34 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "Related cooking traditions",
+        "title": "Related traditions",
         "body": [
-          "Shawarma and döner are closely related through the technique of roasting seasoned meat on a turning spit and carving portions for service. Their historical development is connected with culinary traditions in and around the former Ottoman region. They are not simply two universal names for one identical recipe, because local seasoning, meat preparation and serving customs have developed in different ways."
+          "Shawarma and döner are close relatives. Both roast seasoned meat on a turning spit and carve portions off to serve. Their history is connected with culinary traditions in and around the former Ottoman region.",
+          "But they aren't just two names for one identical recipe. Local seasoning, meat preparation and serving customs have each developed in their own way."
         ],
-        "citations": [["https://invest-emirates.ae/about-the-uae/food/shawarma"]]
+        "citations": [
+          ["https://invest-emirates.ae/about-the-uae/food/shawarma"],
+          ["https://invest-emirates.ae/about-the-uae/food/shawarma"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
         "title": "Ordering by description",
         "body": [
-          "The distinction becomes practical when choosing a sandwich or plate. A shawarma shop may offer particular breads, pickles and sauces, while a döner shop may assemble a different combination influenced by its own local tradition. Restaurants also create adaptations. Ask which meat, bread and sauces are included rather than relying on a name to infer the complete ingredients, cooking method or dietary suitability."
+          "The difference matters when you're choosing a sandwich or a plate. A shawarma shop may offer particular breads, pickles and sauces, while a döner shop may put together a different combination shaped by its own local tradition. Restaurants also make their own adaptations.",
+          "Ask which meat, bread and sauces come with it, rather than relying on the name to tell you the ingredients, the cooking method or whether it suits your diet."
         ],
-        "citations": [["https://www.cntraveler.com/story/an-encyclopedia-of-drunk-food"]]
+        "citations": [
+          ["https://www.cntraveler.com/story/an-encyclopedia-of-drunk-food"],
+          ["https://www.cntraveler.com/story/an-encyclopedia-of-drunk-food"]
+        ]
       }
     ]
   },
   {
     "slug": "naan-vs-roti",
-    "description": "Two flatbread families commonly encountered in South Asian meals, often distinguished by flour, leavening and cooking method.",
+    "description": "Two flatbread families common in South Asian meals, often told apart by flour, leavening and how they're cooked.",
     "facts": [
       {
         "label": "Naan",
@@ -548,9 +641,13 @@
         "eyebrow": "THE BACKGROUND",
         "title": "Typical doughs",
         "body": [
-          "A familiar distinction is that naan often uses a leavened dough made with refined wheat flour, while everyday roti is commonly made from whole-wheat flour without leavening. These descriptions do not cover every bread carrying either name. Roti itself encompasses numerous regional and cooking styles, and naan dough formulations can differ between bakeries, restaurants and homes."
+          "A familiar rule of thumb: naan often uses a leavened dough made with refined wheat flour, while everyday roti is commonly made from whole-wheat flour without leavening.",
+          "These descriptions don't cover every bread that carries either name. Roti covers many regional and cooking styles, and naan dough can differ between bakeries, restaurants and homes."
         ],
         "citations": [
+          [
+            "https://www.sbs.com.au/food/article/a-beginners-guide-to-indian-breads-the-difference-between-roti-and-naan/n7k3dujy7"
+          ],
           [
             "https://www.sbs.com.au/food/article/a-beginners-guide-to-indian-breads-the-difference-between-roti-and-naan/n7k3dujy7"
           ]
@@ -561,15 +658,19 @@
         "eyebrow": "AT THE TABLE",
         "title": "Texture and the oven",
         "body": [
-          "Naan is associated with the high heat of a tandoor, producing an uneven, often blistered surface and a soft interior. Many everyday rotis are cooked on a flat griddle, though tandoori roti is another common preparation. Both can accompany a sauced dish. Ask about flour, milk, yogurt, butter and other additions when the ingredients matter, because a bread name is not a complete recipe."
+          "Naan is linked with the high heat of a tandoor, which gives an uneven, often blistered surface and a soft inside. Many everyday rotis are cooked on a flat griddle, though tandoori roti is another common version.",
+          "Both go well with a sauced dish. If ingredients matter, ask about flour, milk, yogurt, butter and other additions, because a bread's name isn't a full recipe."
         ],
-        "citations": [["https://www.kingarthurbaking.com/blog/2021/03/23/naan-guide"]]
+        "citations": [
+          ["https://www.kingarthurbaking.com/blog/2021/03/23/naan-guide"],
+          ["https://www.kingarthurbaking.com/blog/2021/03/23/naan-guide"]
+        ]
       }
     ]
   },
   {
     "slug": "tandoor",
-    "description": "A deep, typically cylindrical oven used to cook breads and other foods using intense heat from its interior.",
+    "description": "A deep, typically cylindrical oven that cooks breads and other foods with intense heat from its interior.",
     "facts": [
       {
         "label": "Equipment",
@@ -590,24 +691,32 @@
         "eyebrow": "THE BACKGROUND",
         "title": "How the oven works",
         "body": [
-          "A tandoor is a cooking oven associated with multiple South Asian and neighbouring food traditions. Traditional forms use a heated clay interior, and cooks can bake some breads directly against that hot surface. This is distinct from a conventional flat griddle. The high heat and the shape of the cooking space help explain the characteristic blistering and roasted surfaces associated with tandoor breads."
+          "A tandoor is a cooking oven found in several South Asian and neighbouring food traditions. Traditional ones have a heated clay interior, and cooks can bake some breads directly against that hot surface. That's quite different from a flat griddle.",
+          "The fierce heat and the shape of the cooking space help explain the blistering and roasted surfaces you see on tandoor breads."
         ],
-        "citations": [["https://guide.michelin.com/en/article/features/guide-to-indian-breads"]]
+        "citations": [
+          ["https://guide.michelin.com/en/article/features/guide-to-indian-breads"],
+          ["https://guide.michelin.com/en/article/features/guide-to-indian-breads"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "Tandoori as a menu term",
+        "title": "Tandoori on a menu",
         "body": [
-          "A menu may describe bread, cheese, vegetables or meat as tandoori, referring to a cooking style associated with the oven. Equipment and techniques in commercial kitchens vary, and home adaptations can aim for similar results using other heat sources. The term does not guarantee a specific marinade, fuel or level of spice. Ask the restaurant how its particular dish is prepared."
+          "A menu may call bread, cheese, vegetables or meat tandoori, meaning it's cooked in the style of this oven. Commercial kitchens use different equipment and techniques, and home cooks can aim for similar results with other heat sources.",
+          "The word doesn't promise a particular marinade, fuel or level of spice. Ask the restaurant how its own dish is prepared."
         ],
-        "citations": [["https://www.kingarthurbaking.com/blog/2021/03/23/naan-guide"]]
+        "citations": [
+          ["https://www.kingarthurbaking.com/blog/2021/03/23/naan-guide"],
+          ["https://www.kingarthurbaking.com/blog/2021/03/23/naan-guide"]
+        ]
       }
     ]
   },
   {
     "slug": "dum-cooking",
-    "description": "A slow finishing or cooking method in which a covered, often sealed vessel retains steam and aromas around the food.",
+    "description": "A slow cooking or finishing method in which a covered, often sealed pot holds in steam and aroma around the food.",
     "facts": [
       {
         "label": "Technique",
@@ -626,11 +735,15 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "Retaining moisture",
+        "title": "Keeping the moisture in",
         "body": [
-          "Dum cooking is associated with finishing or cooking ingredients in a covered vessel so that moisture and aromas remain around the food instead of escaping freely. A traditional approach can use dough to seal the lid. Gentle heat allows the contents to cook together, with the exact technique depending on the dish and the condition of the ingredients before they enter the pot."
+          "Dum cooking means finishing or cooking ingredients in a covered pot so the moisture and aromas stay around the food rather than drifting away. In a traditional approach, dough can be used to seal the lid.",
+          "Gentle heat lets everything cook together. The exact technique depends on the dish and on how the ingredients were prepared before they went into the pot."
         ],
         "citations": [
+          [
+            "https://indianexpress.com/article/lifestyle/food-wine/dum-cooking-history-technique-health-benefits-10939133/"
+          ],
           [
             "https://indianexpress.com/article/lifestyle/food-wine/dum-cooking-history-technique-health-benefits-10939133/"
           ]
@@ -639,17 +752,21 @@
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
-        "title": "A method rather than a recipe",
+        "title": "A method, not a recipe",
         "body": [
-          "Biryani is a familiar example of a dish that may use dum cooking, but the method can also be applied to other foods. A kitchen may describe the technique even when the ingredients were partly cooked separately beforehand. The word does not specify the meat, rice, spices, amount of fat or other ingredients. It describes a way of applying heat and retaining moisture."
+          "Biryani is a familiar example of a dish that may use dum cooking, but the method can be used for other foods too. A kitchen may describe the technique even if some ingredients were partly cooked separately beforehand.",
+          "The word doesn't tell you the meat, rice, spices or how much fat is in the dish. It describes a way of applying heat and holding in moisture."
         ],
-        "citations": [["https://www.tastelab.food/techniques/dum"]]
+        "citations": [
+          ["https://www.tastelab.food/techniques/dum"],
+          ["https://www.tastelab.food/techniques/dum"]
+        ]
       }
     ]
   },
   {
     "slug": "al-dente",
-    "description": "An Italian culinary term describing pasta cooked to a tender but still perceptibly firm texture when bitten.",
+    "description": "An Italian cooking term for pasta that's tender but still noticeably firm when you bite it.",
     "facts": [
       {
         "label": "Meaning",
@@ -668,11 +785,13 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "A texture, not a clock",
+        "title": "A texture, not a timer",
         "body": [
-          "Al dente refers to the texture of cooked pasta rather than one universal cooking time. The desired result is tender enough to eat comfortably while retaining some resistance when bitten. Different pasta shapes, thicknesses and formulations require different treatment. Testing the texture itself is more informative than assuming every variety will reach that point after the same number of minutes."
+          "Al dente describes how cooked pasta feels, not one universal cooking time. The goal is pasta tender enough to eat comfortably but with some resistance when you bite.",
+          "Different shapes, thicknesses and formulations need different treatment. Tasting the pasta is a better guide than assuming every kind is ready after the same number of minutes."
         ],
         "citations": [
+          ["https://www.americastestkitchen.com/articles/1359-how-to-tell-when-pasta-is-al-dente"],
           ["https://www.americastestkitchen.com/articles/1359-how-to-tell-when-pasta-is-al-dente"]
         ]
       },
@@ -681,9 +800,11 @@
         "eyebrow": "AT THE TABLE",
         "title": "In restaurant cooking",
         "body": [
-          "A kitchen may finish pasta in a sauce after draining it, which can affect the final texture at service. A description of al dente therefore concerns the intended bite of the finished pasta. Preferences differ, and some guests may prefer a softer result. The phrase does not identify the pasta's ingredients, such as wheat or egg, or imply a particular nutritional property."
+          "A kitchen may finish pasta in the sauce after draining it, and that can change the texture by the time it reaches you. So when a dish is described as al dente, that's about the bite the pasta is meant to have.",
+          "Tastes differ, and some people prefer it softer. The phrase doesn't tell you what the pasta is made of, such as wheat or egg, and it doesn't suggest any nutritional property."
         ],
         "citations": [
+          ["https://www.kitchenaid.com/pinch-of-help/major-appliances/what-is-al-dente-pasta.html"],
           ["https://www.kitchenaid.com/pinch-of-help/major-appliances/what-is-al-dente-pasta.html"]
         ]
       }
@@ -691,7 +812,7 @@
   },
   {
     "slug": "umami",
-    "description": "A basic taste often described as savoury, associated with glutamate and certain other naturally occurring taste-active compounds.",
+    "description": "A basic taste often described as savoury, linked to glutamate and certain other naturally occurring taste-active compounds.",
     "facts": [
       {
         "label": "Taste",
@@ -710,20 +831,28 @@
       {
         "id": "background",
         "eyebrow": "THE BACKGROUND",
-        "title": "A recognised taste",
+        "title": "A taste in its own right",
         "body": [
-          "Umami is recognised as a distinct basic taste, rather than simply a synonym for every pleasant savoury aroma. Glutamate and certain nucleotides contribute to its perception. Naturally occurring sources include foods such as kombu, tomatoes and mushrooms, while other ingredients contribute related compounds. Combining such ingredients can create a taste effect different from the contribution of each ingredient on its own."
+          "Umami is recognised as a distinct basic taste, not just another word for any appealing savoury smell. Glutamate and certain nucleotides play a part in how we sense it.",
+          "Natural sources include kombu, tomatoes and mushrooms, and other ingredients contribute related compounds. Put such ingredients together and the taste can be quite different from what each gives on its own."
         ],
-        "citations": [["https://pmc.ncbi.nlm.nih.gov/articles/PMC4515277/"]]
+        "citations": [
+          ["https://pmc.ncbi.nlm.nih.gov/articles/PMC4515277/"],
+          ["https://pmc.ncbi.nlm.nih.gov/articles/PMC4515277/"]
+        ]
       },
       {
         "id": "at-the-table",
         "eyebrow": "AT THE TABLE",
         "title": "Reading a flavour description",
         "body": [
-          "A cook can build savoury character through ingredient choices and combinations, including stocks, vegetables, cheese or other foods. Umami is a useful way to describe part of the resulting taste, but it does not reveal a complete recipe. A dish described as rich in umami need not contain meat, nor does the word guarantee that it is vegetarian, low in salt or free from particular allergens."
+          "Cooks can build savoury depth through the ingredients they choose and combine, including stocks, vegetables, cheese and other foods. Umami is a handy way to describe part of the taste, but it doesn't reveal a whole recipe.",
+          "A dish described as rich in umami doesn't have to contain meat. And the word doesn't guarantee that it's vegetarian, low in salt or free from any particular allergen."
         ],
-        "citations": [["https://jn.nutrition.org/article/S0022-3166%2822%2914010-1/fulltext"]]
+        "citations": [
+          ["https://jn.nutrition.org/article/S0022-3166%2822%2914010-1/fulltext"],
+          ["https://jn.nutrition.org/article/S0022-3166%2822%2914010-1/fulltext"]
+        ]
       }
     ]
   }
