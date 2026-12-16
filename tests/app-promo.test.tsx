@@ -68,6 +68,14 @@ describe("App promo popup", () => {
     expect(screen.queryByTestId("app-promo")).toBeNull();
   });
 
+  it("never interrupts an automated browser", () => {
+    Object.defineProperty(navigator, "webdriver", { configurable: true, value: true });
+    render(<AppPromoPopup />);
+    act(() => vi.advanceTimersByTime(APP_PROMO_DELAY_MS * 2));
+    expect(screen.queryByTestId("app-promo")).toBeNull();
+    Object.defineProperty(navigator, "webdriver", { configurable: true, value: false });
+  });
+
   it("never shows inside an installed app", () => {
     Object.defineProperty(window, "matchMedia", {
       configurable: true,

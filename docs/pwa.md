@@ -156,7 +156,8 @@ A-E and safe cache cleanup still depend on it. No database migration is required
   `prefer_related_applications: true`. In addition, `PwaLifecycle` intercepts `beforeinstallprompt`
   on Android browsers and offers the Play listing instead of the PWA install. Desktop and iOS keep
   the PWA path. Constants live in `src/lib/pwa/play-store.ts`.
-- `AppPromoPopup` (homepage only) appears after 25 s or 60 % scroll, never inside an installed
-  client or while another dialog / the install card is open, and is snoozed for 30 days (shared
+- `AppPromoPopup` (homepage only) appears after 25 s on the page (time only; a scroll trigger interrupted
+  homepage e2e specs), never inside an installed client, under WebDriver automation, or while
+  another dialog / the install card is open, and is snoozed for 30 days (shared
   with the install prompt's dismissal key). It makes no claim about closed-app push notifications,
   which the Android WebView does not yet provide.

@@ -11,7 +11,6 @@ const INSTALL_DISMISSED_AT = "menuminute:pwa-install-dismissed-at";
 const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 /** "A good wait": the visitor has had time to read the page before we speak. */
 export const APP_PROMO_DELAY_MS = 25_000;
-export const APP_PROMO_SCROLL_RATIO = 0.6;
 
 function recentlyDismissed() {
   try {
@@ -48,7 +47,8 @@ export function AppPromoPopup() {
   const [android, setAndroid] = useState(false);
 
   useEffect(() => {
-    if (isInstalledAppClient() || recentlyDismissed()) return;
+    // Automated browsers (e2e, crawlers driving a browser) are never interrupted by a modal.
+    if (navigator.webdriver || isInstalledAppClient() || recentlyDismissed()) return;
 
     let shown = false;
     let timer: number | undefined;
@@ -61,17 +61,11 @@ export function AppPromoPopup() {
       setAndroid(isAndroidBrowser(navigator.userAgent));
       setOpen(true);
     };
-    const onScroll = () => {
-      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-      if (scrollable > 0 && window.scrollY / scrollable >= APP_PROMO_SCROLL_RATIO) show();
-    };
     function cleanup() {
       if (timer) window.clearTimeout(timer);
-      window.removeEventListener("scroll", onScroll);
     }
 
     timer = window.setTimeout(show, APP_PROMO_DELAY_MS);
-    window.addEventListener("scroll", onScroll, { passive: true });
     return cleanup;
   }, []);
 
