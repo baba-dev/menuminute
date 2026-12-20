@@ -144,6 +144,25 @@ export async function dispatchOnce(pool: Pool, queue: Enqueuer, importQueue: Enq
   }
   return events.length;
 }
+/**
+ * One dispatcher tick. Expiry and dispatch are independent: a failing expiry sweep must never
+ * stall the durable outbox, and a failing dispatch must not skip expiry. Failures are logged
+ * separately and never rethrown, so the interval keeps running.
+ */
+export async function runDispatchTick(
+  pool: Pool,
+  queue: Enqueuer,
+  importQueue: Enqueuer = queue,
+  log: (message: string) => void = (message) => console.error(message)
+) {
+  const [expiry, dispatch] = await Promise.allSettled([
+    pool.query("select app_private.expire_pending_orders()"),
+    dispatchOnce(pool, queue, importQueue),
+  ]);
+  if (expiry.status === "rejected") log("Pending order expiry unavailable");
+  if (dispatch.status === "rejected") log("Durable dispatcher unavailable");
+  return { expired: expiry.status === "fulfilled", dispatched: dispatch.status === "fulfilled" };
+}
 /** PostgreSQL effect and receipt share one commit. Hooks are dependency injection for crash tests only. */
 export async function consumeEvent(
   pool: Pool,
@@ -363,13 +382,9 @@ export async function startWorker(
   let pending: Promise<unknown> | undefined;
   const tick = () => {
     if (stopping || pending) return;
-    pending = pool
-      .query("select app_private.expire_pending_orders()")
-      .then(() => dispatchOnce(pool, producer, importProducer))
-      .catch(() => console.error("Durable dispatcher unavailable"))
-      .finally(() => {
-        pending = undefined;
-      });
+    pending = runDispatchTick(pool, producer, importProducer).finally(() => {
+      pending = undefined;
+    });
   };
   const timer = setInterval(tick, OUTBOX_DISPATCH_INTERVAL_MS);
   tick();

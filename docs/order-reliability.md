@@ -29,6 +29,19 @@ Use expected version and valid prior status in the update predicate. Append acto
 increment version atomically; stale callers receive conflict and refresh. Pay-at-restaurant records
 use separate unpaid/paid/voided states with authorized audit; no diner payment-provider integration at launch.
 
+Implemented (migration `0146_order_payment_void_after_cancel.sql`): a staff-recorded `paid` payment on a
+non-POS order can be voided by finance (`billing.manage`) once the order is rejected, cancelled or expired.
+Cancelling a paid order does not change its payment state by itself; the void is a separate, versioned,
+audited command. POS-linked orders keep refunding through the POS finance workflow.
+
+The staff order list (`GET .../outlets/{outletId}/orders?status=`) accepts `active`, `completed`,
+`cancelled` or one order status; anything else is a 422. Active work returns up to 400 orders and other
+filters 100, newest first. The body stays an array; `x-orders-truncated: true` means older matching
+orders were omitted.
+
+The worker's one-second tick runs the pending-order expiry sweep and the outbox dispatcher independently,
+so a failure in one never stops the other.
+
 ## Outbox -> BullMQ -> effect
 
 Outbox records include event ID, tenant/outlet, aggregate/version, event schema version, timestamps,

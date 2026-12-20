@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { staffServiceRequests, type GuestServiceRequest } from "@/modules/hospitality/service";
 import { getSignalSettings } from "@/modules/hospitality/floor-service";
 import { signalSettingsInputSchema } from "@/modules/hospitality/floor-contracts";
-import { listOutletOrders } from "@/modules/orders/service";
+import { listOutletOrdersPage } from "@/modules/orders/service";
 import { kitchenSnapshot } from "@/modules/kitchen/service";
 import { ForbiddenError } from "@/lib/errors";
 import type { ToolContext } from "./read-tools";
@@ -199,10 +199,19 @@ export const proposeTools = [
     permissions: ["orders.accept", "orders.prepare", "orders.complete", "orders.cancel"],
     run: async (context: ToolContext, args: z.infer<typeof orderStatusSchema>) => {
       const conversationId = withConversation(context);
-      const order = (
-        await listOutletOrders(context.actor, context.outletId, "active", context.organizationId)
-      ).find((o) => o.orderNumber === args.orderNumber);
-      if (!order) return empty(`I couldn't find an active order #${args.orderNumber}.`);
+      const active = await listOutletOrdersPage(
+        context.actor,
+        context.outletId,
+        "active",
+        context.organizationId
+      );
+      const order = active.orders.find((o) => o.orderNumber === args.orderNumber);
+      if (!order)
+        return empty(
+          active.truncated
+            ? `I couldn't find active order #${args.orderNumber} in the most recent active orders. Open the Service Counter to find it.`
+            : `I couldn't find an active order #${args.orderNumber}.`
+        );
       if (!(NEXT_ORDER_STEPS[order.status] ?? []).includes(args.targetStatus))
         return empty(
           `Order #${order.orderNumber} is ${order.status}, so it can't go straight to ${TARGET_WORDS[args.targetStatus]}.`
