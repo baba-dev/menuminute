@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoAuthPathAllowed, demoRequestAllowed, isDemoActor } from "../src/modules/demo/guard";
-import { DEMO_IDS } from "../src/modules/demo/ids";
+import { DEMO_IDS, DEMO_TIFFIN_IDS } from "../src/modules/demo/ids";
 
 const org = DEMO_IDS.organizationId;
 const outlet = DEMO_IDS.outletId;
@@ -119,5 +119,32 @@ describe("public demo request guard (allowlist)", () => {
       "/api/auth/request-password-reset",
     ])
       expect(demoAuthPathAllowed(bad), bad).toBe(false);
+  });
+
+  it("allows only resettable Tiffin demo mutations on the Tiffin demo outlet", () => {
+    const t = DEMO_TIFFIN_IDS.outletId;
+    for (const [m, p] of [
+      ["PUT", `/api/tiffin/${t}/menu`],
+      ["POST", `/api/tiffin/${t}/combos`],
+      ["PATCH", `/api/tiffin/${t}/combos`],
+      ["PUT", `/api/tiffin/${t}/areas`],
+      ["DELETE", `/api/tiffin/${t}/areas`],
+      ["POST", `/api/tiffin/${t}/share-links`],
+      ["DELETE", `/api/tiffin/${t}/share-links`],
+    ] as const)
+      expect(demoRequestAllowed(m, p), `${m} ${p}`).toBe(true);
+    // Customers, subscriptions and the append-only ledger can never be reset, so they are never allowed.
+    for (const [m, p] of [
+      ["PUT", `/api/tiffin/${t}/customers`],
+      ["POST", `/api/tiffin/${t}/subscriptions`],
+      ["PUT", `/api/tiffin/${t}/subscriptions`],
+      ["POST", `/api/tiffin/${t}/customers`],
+      // Another outlet id, a nested path or a different verb never match.
+      ["PUT", "/api/tiffin/some-real-outlet/menu"],
+      ["PUT", `/api/tiffin/${t}/menu/extra`],
+      ["DELETE", `/api/tiffin/${t}/menu`],
+      ["POST", `/api/tiffin/${t}2/combos`],
+    ] as const)
+      expect(demoRequestAllowed(m, p), `${m} ${p}`).toBe(false);
   });
 });

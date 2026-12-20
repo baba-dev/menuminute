@@ -8,7 +8,7 @@
 
     <string name="print_title">Print receipt</string>
     <string name="print_choose_printer">Choose a printer</string>
-    <string name="print_no_printers">No printers found. Pair a Bluetooth printer in Android settings, or connect a USB printer, then tap Refresh.</string>
+    <string name="print_no_printers">No printers found. Allow or pair Bluetooth, search BLE printers, or connect a USB printer.</string>
     <string name="print_action">Print</string>
     <string name="print_test_action">Test print</string>
     <string name="print_refresh">Refresh</string>

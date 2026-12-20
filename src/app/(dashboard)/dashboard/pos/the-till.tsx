@@ -24,7 +24,16 @@ import type {
   PosRepeatSelection,
 } from "@/modules/pos/service";
 import { prepareRepeatCart } from "@/lib/pos/repeat-selection";
+import {
+  getOnlineStatus,
+  getServerOnlineStatus,
+  subscribeOnlineStatus,
+} from "@/lib/pwa/connectivity";
 import type { QuoteInput } from "@/modules/orders/quote";
+import {
+  fetchMutationWithDeadline,
+  MutationOutcomeUnknownError,
+} from "@/lib/pwa/mutation-deadline";
 import { previewMerchantSalesTax } from "@/modules/tax/sales-tax";
 import type { CheckoutTaxPolicy } from "@/modules/tax/checkout";
 import { resolvePosDisplayTotals } from "@/modules/pos/display-totals";
@@ -98,6 +107,11 @@ export function TheTill({
     "/outlets/" +
     encodeURIComponent(outletId) +
     "/pos";
+  const online = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOnlineStatus,
+    getServerOnlineStatus
+  );
   const [workspace, setWorkspace] = useState(initial);
   const [selectedMenu, setSelectedMenu] = useState(initial.menus[0]?.id ?? "");
   const [category, setCategory] = useState("");
@@ -113,6 +127,8 @@ export function TheTill({
   const [editingLineId, setEditingLineId] = useState<string | null>(null);
   const [mobileTicketOpen, setMobileTicketOpen] = useState(false);
   const mobileTicketRef = useRef<HTMLElement>(null);
+  const mobileTicketToggleRef = useRef<HTMLButtonElement>(null);
+  const wasMobileTicketOpen = useRef(false);
   const inlineConfigRef = useRef<HTMLDivElement>(null);
   const [variant, setVariant] = useState("");
   const [groups, setGroups] = useState<Record<string, string[]>>({});
@@ -138,6 +154,8 @@ export function TheTill({
   const sellerTriggerUsed = useRef(false);
   useEffect(() => {
     if (mobileTicketOpen) mobileTicketRef.current?.focus();
+    else if (wasMobileTicketOpen.current) mobileTicketToggleRef.current?.focus();
+    wasMobileTicketOpen.current = mobileTicketOpen;
   }, [mobileTicketOpen]);
   useEffect(() => {
     if (!dish || mobileTicketOpen) return;
@@ -151,6 +169,22 @@ export function TheTill({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [dish, mobileTicketOpen]);
+  useEffect(() => {
+    const onAndroidBack = (event: Event) => {
+      if (event.defaultPrevented) return;
+      if (mobileTicketOpen) {
+        event.preventDefault();
+        setMobileTicketOpen(false);
+      } else if (busy || dish) {
+        // Do not discard a configured dish or abandon an uncertain mutation.
+        event.preventDefault();
+        if (dish) setMessage("Finish or close dish customization before leaving the till.");
+      }
+    };
+    document.addEventListener("menuminute:android-back", onAndroidBack);
+    return () => document.removeEventListener("menuminute:android-back", onAndroidBack);
+  }, [mobileTicketOpen, busy, dish]);
+
   const incomingOrderId = useSyncExternalStore(
     subscribeUrl,
     () => {
@@ -173,6 +207,12 @@ export function TheTill({
   );
   const [taxRegistration, setTaxRegistration] = useState(seller?.taxRegistration ?? "");
   const commandRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  // Volatile only: never persist customer data or purchase state in web storage.
+  // An uncertain result must be reconciled, not transformed into a new sale.
+  const [uncertainSale, setUncertainSale] = useState<{
+    input: Record<string, unknown>;
+    key: string;
+  } | null>(null);
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       const settings = readTerminalReceiptSettings(outletId);
@@ -248,18 +288,43 @@ export function TheTill({
     }
   }
   const canCheckout = Boolean(
-    workspace.context.enabled && menu?.open && cart.length > 0 && !busy && taxQuote
+    online &&
+    !uncertainSale &&
+    workspace.context.enabled &&
+    menu?.open &&
+    cart.length > 0 &&
+    !busy &&
+    taxQuote
   );
 
   useEffect(() => {
-    if (!workspace.context.enabled) return;
+    const invalidateQuote = () => {
+      setTaxPolicyState(null);
+      setTaxQuoteRefresh((revision) => revision + 1);
+    };
+    window.addEventListener("online", invalidateQuote);
+    window.addEventListener("offline", invalidateQuote);
+    return () => {
+      window.removeEventListener("online", invalidateQuote);
+      window.removeEventListener("offline", invalidateQuote);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!workspace.context.enabled || !online) return;
     const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setTaxPolicyState(null);
+      setTaxQuoteError("Tax quote timed out. Reconnect or refresh before checkout.");
+    }, 12_000);
     void fetch(endpoint + "/tax-quote", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Unable to retrieve the current POS tax settings.");
         return response.json() as Promise<CheckoutTaxPolicy>;
       })
       .then((policy) => {
+        if (controller.signal.aborted) return;
         if (policy.currency !== currency) throw new Error("Outlet currency changed. Refresh POS.");
         setTaxPolicyState({ fingerprint: taxFingerprint, policy });
         setTaxQuoteError("");
@@ -267,9 +332,13 @@ export function TheTill({
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setTaxQuoteError(error instanceof Error ? error.message : "Tax quote unavailable.");
-      });
-    return () => controller.abort();
-  }, [endpoint, workspace.context.enabled, currency, taxFingerprint, taxQuoteRefresh]);
+      })
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [endpoint, workspace.context.enabled, currency, taxFingerprint, taxQuoteRefresh, online]);
 
   async function refresh() {
     const fresh = await json<PosWorkspace>(await fetch(endpoint, { cache: "no-store" }));
@@ -277,7 +346,7 @@ export function TheTill({
     if (!fresh.menus.some((m) => m.id === selectedMenu)) setSelectedMenu(fresh.menus[0]?.id ?? "");
   }
   async function repeatOrder(order: PosRegisterRow) {
-    if (busy) return;
+    if (busy || uncertainSale) return;
     setBusy(true);
     setMessage("");
     try {
@@ -512,8 +581,61 @@ export function TheTill({
     );
     commandRef.current = null;
   }
+  async function recoverUncertainSale() {
+    if (!uncertainSale || busy || !navigator.onLine) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const outcome = await json<
+        { state: "confirmed"; sale: PosSaleResult } | { state: "unconfirmed" }
+      >(
+        await fetchMutationWithDeadline(endpoint, {
+          method: "POST",
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            action: "recover",
+            input: { ...uncertainSale.input, key: uncertainSale.key },
+          }),
+        })
+      );
+      if (outcome.state === "confirmed") {
+        setSuccess(outcome.sale);
+        setCart([]);
+        setMobileTicketOpen(false);
+        setMarkAsPaid(false);
+        setPaymentMethod("cash");
+        setCustomerPhone("");
+        setNote("");
+        setTableId("");
+        setUncertainSale(null);
+        commandRef.current = null;
+        setMessage(
+          "Original order verified in the register. No new sale was submitted and no receipt was automatically printed."
+        );
+        await refresh().catch(() => {
+          setMessage(
+            "Original sale confirmed. Register refresh unavailable; check the receipt directly."
+          );
+        });
+      } else {
+        setMessage(
+          "No confirmed sale was found yet. The original request may still be processing. Do not place another sale; check the register and reconcile this attempt before starting over."
+        );
+      }
+    } catch {
+      setMessage(
+        "Could not verify the original sale. Do not submit a new order until the register and payment evidence have been checked."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit() {
-    if (!menu || !canCheckout || !taxQuote || !taxPolicy) return;
+    if (!navigator.onLine || uncertainSale || !menu || !canCheckout || !taxQuote || !taxPolicy)
+      return;
     const reservedWindow = printInvoice ? reserveReceiptWindow() : null;
     setBusy(true);
     setSubmitFeedback("idle");
@@ -545,9 +667,10 @@ export function TheTill({
     const fingerprint = JSON.stringify(payload);
     if (!commandRef.current || commandRef.current.fingerprint !== fingerprint)
       commandRef.current = { fingerprint, key: crypto.randomUUID() };
+    const attemptKey = commandRef.current.key;
     try {
       const result = await json<PosSaleResult>(
-        await fetch(endpoint, {
+        await fetchMutationWithDeadline(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -589,11 +712,21 @@ export function TheTill({
       }
     } catch (e) {
       discardReservedWindow(reservedWindow);
-      if (e instanceof TypeError) {
+      if (
+        e instanceof TypeError ||
+        e instanceof MutationOutcomeUnknownError ||
+        (e instanceof Error && e.name === "AbortError") ||
+        (e instanceof Error &&
+          "statusCode" in e &&
+          typeof e.statusCode === "number" &&
+          e.statusCode >= 500)
+      ) {
         // A lost fetch response may be a successfully committed order.
         setSubmitFeedback("idle");
+        setUncertainSale({ input: payload, key: attemptKey });
+        setMobileTicketOpen(false);
         setMessage(
-          "Connection interrupted. The order may have been recorded. Retry the unchanged cart to recover the same sale without duplicating it."
+          "The original sale outcome is unknown. Use Check original sale below before changing the ticket. No automatic retry will occur."
         );
       } else {
         feedback("error");
@@ -615,13 +748,14 @@ export function TheTill({
     }
   }
   async function attach(order: AttachOrder) {
+    if (busy || uncertainSale || !navigator.onLine) return;
     setBusy(true);
     setMessage("");
     setSuccess(null);
     attachKeys.current[order.orderId] ??= crypto.randomUUID();
     try {
       const result = await json<PosSaleResult>(
-        await fetch(endpoint, {
+        await fetchMutationWithDeadline(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -634,7 +768,10 @@ export function TheTill({
       delete attachKeys.current[order.orderId];
       await refresh();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Unable to attach this ticket.");
+      setMessage(
+        (e instanceof Error ? e.message : "Unable to attach this ticket.") +
+          " Check the existing register before retrying attachment. No automatic retry occurs."
+      );
     } finally {
       setBusy(false);
     }
@@ -688,7 +825,7 @@ export function TheTill({
                   </p>
                 </div>
                 <button
-                  disabled={busy}
+                  disabled={busy || !online || !!uncertainSale}
                   type="button"
                   onClick={() => void attach(incomingOrder)}
                   className="min-h-11 rounded-lg border border-amber-500 px-4 py-2 text-sm font-semibold"
@@ -752,6 +889,25 @@ export function TheTill({
           <div role="alert" className="till-notice">
             {message}
           </div>
+        )}
+        {uncertainSale && (
+          <section role="alert" className="till-notice" aria-label="Unconfirmed POS submission">
+            <strong>Original sale needs verification</strong>
+            <p>
+              Checkout is locked to prevent a new operation while the previous result is unknown.
+              Check the existing sale before editing or abandoning this ticket. An absent result
+              does not prove the sale failed.
+            </p>
+            <button
+              type="button"
+              className="till-primary"
+              disabled={busy || !online}
+              onClick={() => void recoverUncertainSale()}
+            >
+              {busy ? "Checking original sale…" : "Check original sale (read-only)"}
+            </button>
+            <p>Review the POS register on this page, without leaving this unfinished recovery.</p>
+          </section>
         )}
         {success && (
           <div role="status" className="till-success">
@@ -835,10 +991,16 @@ export function TheTill({
           </form>
         )}
         {workspace.context.enabled && (
-          <div className={"till-layout" + (mobileTicketOpen ? " is-mobile-ticket-open" : "")}>
+          <div
+            className={"till-layout" + (mobileTicketOpen ? " is-mobile-ticket-open" : "")}
+            inert={!!uncertainSale}
+          >
             <button
               type="button"
               className="pos-mobile-ticket-toggle"
+              ref={mobileTicketToggleRef}
+              aria-expanded={mobileTicketOpen}
+              aria-controls="pos-mobile-ticket"
               onClick={() => setMobileTicketOpen(true)}
             >
               <ShoppingBasket size={19} aria-hidden="true" />
@@ -1007,6 +1169,7 @@ export function TheTill({
               />
             </section>
             <aside
+              id="pos-mobile-ticket"
               className="till-cart"
               aria-label="Staff order cart"
               tabIndex={-1}
@@ -1256,7 +1419,7 @@ export function TheTill({
               <button
                 type="button"
                 className="till-clear"
-                disabled={busy || !cart.length}
+                disabled={busy || !cart.length || !!uncertainSale}
                 onClick={() => {
                   setCart([]);
                   commandRef.current = null;

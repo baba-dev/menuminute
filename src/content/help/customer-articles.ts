@@ -438,4 +438,65 @@ export const customerArticles: HelpArticle[] = [
     ],
     relatedArticleSlugs: ["how-to-scan-qr", "browsing-and-searching"],
   },
+  {
+    id: "booking-a-tiffin-meal",
+    slug: "booking-a-tiffin-meal",
+    audience: "customer",
+    category: "Tiffin Meals",
+    title: "Booking a Tiffin Meal",
+    subtitle: "Choose lunch or dinner from the weekly menu and book in a minute.",
+    summary:
+      "Many home kitchens share a weekly menu link. Open it, choose a meal and book. You do not need an app or an account. Payment is arranged with the kitchen after you book.",
+    readTimeMinutes: 3,
+    difficulty: "Beginner Friendly",
+    lastUpdated: "2026-12-04",
+    keywords: ["tiffin", "book", "weekly menu", "lunch", "dinner", "delivery", "pickup"],
+    heroImage: {
+      src: "/docs-media/tiffin-booking-desktop-light.webp",
+      alt: "MenuMinute weekly tiffin menu with a booking form",
+      caption: "Pick a meal and book from your phone.",
+    },
+    quickSteps: [
+      "Open the weekly menu link from the kitchen.",
+      "Choose a day and a lunch or dinner combo, plus any add-ons.",
+      "Choose pickup or delivery and enter your name and phone number with country code.",
+      "Confirm your booking and keep the tracking link.",
+    ],
+    sections: [
+      {
+        id: "section-1",
+        title: "1. Choose your meal",
+        content: [
+          "Each day shows the lunch and dinner the kitchen is offering, with prices. A meal marked Closed or Sold out can no longer be booked.",
+        ],
+      },
+      {
+        id: "section-2",
+        title: "2. Pickup or delivery",
+        content: [
+          "Choose pickup, or delivery if the kitchen offers it. For delivery, pick your area and enter your address. Enter your phone number with its country code.",
+        ],
+      },
+      {
+        id: "section-3",
+        title: "3. After you book",
+        content: [
+          "The kitchen confirms your order and you can follow its progress from your tracking link. Pay the kitchen as they arrange with you, because MenuMinute does not take payment for tiffin bookings.",
+          "Dish and dietary details are written by the kitchen. If you have an allergy, ask the kitchen before ordering.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Do I need an account or an app?",
+        answer: "No. Everything works in your phone's browser.",
+      },
+      {
+        question: "Why can I not book a meal?",
+        answer:
+          "The kitchen's cutoff may have passed or the meal may be sold out. Try another day or ask the kitchen.",
+      },
+    ],
+    relatedArticleSlugs: [],
+  },
 ];

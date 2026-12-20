@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { env } from "@/lib/config/env";
 import { ValidationError } from "@/lib/errors";
 import { PAID_PLAN_CATALOG } from "@/modules/billing/catalog";
@@ -101,20 +102,67 @@ function isolatedPool(): Pool {
   }
   return paymentPool;
 }
+const billingContext = new AsyncLocalStorage<PoolClient>();
+
+async function assertBillingIdentity(client: PoolClient) {
+  const identity = await client.query<{ current_user: string }>("SELECT current_user");
+  if (identity.rows[0]?.current_user !== "menuminute_billing")
+    throw new Error("Billing connection is not the restricted payment identity");
+}
+
+/** Serialize the provider read and ledger write across web processes and sweeps.
+ * Nonblocking lock acquisition avoids starving the small billing pool.
+ * The same connection executes nested billingQuery calls.
+ */
+export async function withPlayReconciliationLock<T>(token: string, work: () => Promise<T>) {
+  const client = await isolatedPool().connect();
+  const key = crypto
+    .createHash("sha256")
+    .update("play-reconcile:" + token)
+    .digest("hex");
+  let acquired = false;
+  let destroy = false;
+  try {
+    await assertBillingIdentity(client);
+    const result = await client.query<{ locked: boolean }>(
+      "SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS locked",
+      [key]
+    );
+    acquired = result.rows[0]?.locked === true;
+    if (!acquired) throw new Error("Purchase reconciliation already in progress");
+    return await billingContext.run(client, work);
+  } finally {
+    if (acquired) {
+      try {
+        const result = await client.query<{ unlocked: boolean }>(
+          "SELECT pg_advisory_unlock(hashtextextended($1,0)) AS unlocked",
+          [key]
+        );
+        destroy = result.rows[0]?.unlocked !== true;
+      } catch {
+        destroy = true;
+      }
+    } else {
+      // A failed query may have reached the database without a response.
+      destroy = true;
+    }
+    client.release(destroy);
+  }
+}
+
 export async function billingQuery<T extends Record<string, unknown>>(
   sql: string,
   params: readonly unknown[]
 ): Promise<T> {
-  const client = await isolatedPool().connect();
+  const scoped = billingContext.getStore();
+  const client = scoped ?? (await isolatedPool().connect());
   try {
-    const identity = await client.query<{ current_user: string }>("SELECT current_user");
-    if (identity.rows[0]?.current_user !== "menuminute_billing")
-      throw new Error("Billing connection is not the restricted payment identity");
+    if (!scoped) await assertBillingIdentity(client);
     const response = await client.query<T>(sql, [...params]);
     if (!response.rows[0]) throw new Error("Missing database billing acknowledgement");
     return response.rows[0];
   } finally {
-    client.release();
+    if (!scoped) client.release();
   }
 }
 

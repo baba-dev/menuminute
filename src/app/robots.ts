@@ -9,11 +9,12 @@ import { PUBLIC_ORIGIN } from "@/lib/marketing/seo";
 const DISALLOW = [
   "/api/",
   "/admin/",
+  "/editorial",
   "/dashboard/",
   "/kitchen/",
   "/account/",
   "/billing/",
-  "/app",
+  "/open",
   "/start",
   "/login",
   "/register",
@@ -29,6 +30,9 @@ const DISALLOW = [
   "/home-v2",
   // Guest order tracking pages carry per-order tokens: never crawl or index them.
   "/m/*/orders/",
+  // Tiffin private links: job-card share links and subscriber pages are bearer-token URLs.
+  "/j/",
+  "/s/",
 ];
 
 // Search engines and AI/answer-engine crawlers are all welcome on public pages (owner decision:
@@ -68,7 +72,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: DISALLOW,
       })),
     ],
-    sitemap: PUBLIC_ORIGIN + "/sitemap.xml",
+    sitemap: [PUBLIC_ORIGIN + "/sitemap.xml", PUBLIC_ORIGIN + "/explore/sitemap-index.xml"],
     host: PUBLIC_ORIGIN,
   };
 }

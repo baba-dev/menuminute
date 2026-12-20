@@ -574,6 +574,35 @@ async function replay(actor: Actor, outletId: string, k: string, hash: string, a
     return r.rows[0]?.data ?? null;
   });
 }
+/**
+ * B7 read-only recovery of an ambiguous POS submission. Recompute the exact
+ * server-side request digest and enforce the normal cashier/outlet scope before
+ * reading the existing idempotency ledger. An absent row is NOT proof that a
+ * concurrent original request failed or that the customer was not charged.
+ * This must never dispatch a second sale.
+ */
+export async function posRecoverSubmission(
+  actor: Actor,
+  organizationId: string,
+  outletId: string,
+  raw: unknown
+): Promise<{ state: "confirmed"; sale: PosSaleResult } | { state: "unconfirmed" }> {
+  const input = posSubmissionSchema.parse(raw);
+  await posContext(actor, organizationId, outletId);
+  const prior = await replay(actor, outletId, input.key, digest(input), "submit_order");
+  if (!prior) return { state: "unconfirmed" };
+  const receipt = await posReceipt(actor, organizationId, outletId, prior.saleId);
+  return {
+    state: "confirmed",
+    sale: {
+      ...prior,
+      paymentStatus: receipt.paymentStatus,
+      paymentEvidence: receipt.paymentEvidence,
+      paymentMethod: receipt.paymentMethod ?? undefined,
+    },
+  };
+}
+
 /** Authorized cashier quote: a staff POS role need not have tax-settings write rights. */
 export async function posTaxPolicy(
   actor: Actor,

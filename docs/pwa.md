@@ -27,7 +27,7 @@ return a previous enrolled response, which the guest notice labels as potentiall
 
 ## Phase B — install assets
 
-`src/app/manifest.ts` owns the standalone manifest. Its start URL is `/app`, a server-only, network-only merchant entry that redirects a signed-out user to `/login?next=%2Fapp`, an existing merchant to `/dashboard`, and a signed-in user without an outlet to `/start`. This does not alter public menu/QR entry points or offline cache policy. Install PNGs are deterministic exports of the
+`src/app/manifest.ts` owns the standalone manifest. Its start URL is `/open`, a server-only, network-only merchant entry (formerly `/app`) that redirects a signed-out user to `/login?next=%2Fopen`, an existing merchant to `/dashboard`, and a signed-in user without an outlet to `/start`. This does not alter public menu/QR entry points or offline cache policy. Install PNGs are deterministic exports of the
 approved `public/brand/icons/icon-master.svg`. The maskable and Apple icons use an opaque brand-orange
 background; the maskable mark is inset inside the safe zone. The SVG favicon remains the browser-tab
 asset and is not advertised as the install icon.
@@ -145,3 +145,19 @@ the flag to `false` (or the master switch off) and restart web and worker.
 For operational rollback, set the master gate false first. The next online render removes each guest
 snapshot and stops rendering the POS/Kitchen enhancement. Keep the worker deployed because phases
 A-E and safe cache cleanup still depend on it. No database migration is required.
+
+## Android app promotion and `/app` guide
+
+- `/app` is now the public, indexable install guide (Android via Google Play; PWA steps for
+  iOS/Mac/Windows/Linux). The merchant entry moved to `/open`; the manifest `start_url`,
+  `/api/app/launch` and the Android sign-in fallback all target it. Installs created before the
+  move still launch `/app`: `InstalledAppRedirect` forwards standalone/TWA/WebView clients to `/open`.
+- The manifest declares `related_applications` (Play, `com.bababuilds.menuminute`) with
+  `prefer_related_applications: true`. In addition, `PwaLifecycle` intercepts `beforeinstallprompt`
+  on Android browsers and offers the Play listing instead of the PWA install. Desktop and iOS keep
+  the PWA path. Constants live in `src/lib/pwa/play-store.ts`.
+- `AppPromoPopup` (homepage only) appears after 25 s on the page (time only; a scroll trigger interrupted
+  homepage e2e specs), never inside an installed client, under WebDriver automation, or while
+  another dialog / the install card is open, and is snoozed for 30 days (shared
+  with the install prompt's dismissal key). It makes no claim about closed-app push notifications,
+  which the Android WebView does not yet provide.

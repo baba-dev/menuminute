@@ -1,3 +1,12 @@
+overrides:
+  cross-spawn@7.0.6: 7.1.2
+  "@esbuild-kit/core-utils@3.3.2>esbuild": 0.25.12
+  minimatch@10.2.6: 11.0.13
+  semver@6.3.1: 6.3.2
+  semver@7.8.5: 7.8.6
+  ws@8.22.0: 8.23.0
+  vite@7.3.7: 7.3.8
+
 allowBuilds:
   better-sqlite3: true
   esbuild: true
@@ -5,6 +14,7 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 minimumReleaseAgeExclude:
+  - cross-spawn@7.1.2
   - "@next/env@16.4.3"
   - "@next/swc-darwin-arm64@16.4.3"
   - "@next/swc-darwin-x64@16.4.3"

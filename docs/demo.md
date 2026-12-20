@@ -147,3 +147,29 @@ without being reset or explicitly preserved.
 ## Visitor navigation and entry diagnostics
 
 Public acquisition QR stickers share the canonical public demo id from `DEMO_IDS.publicId` instead of a legacy route. The demo homepage offers one-click merchant entry and a direct task checklist; only fixed, allowlisted destination keys can be used in the POST entry redirect. Redis connection failures remain fail-closed and are reported as temporary service failures, rather than incorrectly claiming high visitor traffic. User-provided redirects are ignored.
+
+## Tiffin demo outlet (ADR 033)
+
+A second fixed demo tenant for the Tiffin & Home-Chef Hub: organization `org-demo-tiffin`, outlet `demo-tiffin`,
+public id `demo-annapurna-home-kitchen-tiffin` ("Annapurna Home Kitchen", Bengaluru), owned by the same shared
+`demo-owner`. Sample data only: made-up names and numbers (`+919800000101`...), no allergen or dietary claims.
+
+- **Baseline:** `src/modules/demo/tiffin-baseline.ts`: a lunch and a dinner slot (with a cutoff and a meal cap), four
+  combos with add-ons, a weekly menu, three delivery areas and nine sample bookings on the next few days (each on
+  a day the combo is actually on the menu).
+- **Entry:** the `/demo` page has a Tiffin door (`POST /demo/enter?to=tiffin`, opens `/dashboard/tiffin` with the
+  Tiffin outlet selected) and links to the public weekly menu `/m/demo-annapurna-home-kitchen-tiffin/week`, which
+  shows a "public demo, use made-up details" notice above the booking form.
+- **Reset:** `app_private.reset_demo_tiffin_outlet(jsonb)` (migration 0130, worker only) runs right after the
+  restaurant reset every 30 minutes. It deletes visitor bookings and their orders, share links and date overrides,
+  restores the baseline slots, combos, weekly menu and areas, and seeds the sample bookings through the real
+  booking function. While the outlet is not provisioned the worker skips it silently.
+- **Guard:** the demo user may change the Tiffin outlet's weekly menu, combos, areas and share links. Customers,
+  subscriptions and the ledger are blocked (the append-only ledger cannot be reset) and the reset fails loudly if
+  rows ever appear. Ordering is granted to `org-demo-tiffin` only, so the route list, printing and share links work.
+- **Operator steps (not done by CI or a merge):** ship migration 0130 through the helper v7 path after a fresh verified
+  backup, make sure the public demo is already provisioned and `TIFFIN_ENABLED=true` and `DEMO_MODE_ENABLED=true` are
+  set for web and worker, then run once with the isolated migration-owner URL:
+  `ALLOW_DEMO_PROVISION=true AUTH_SECRET=... MIGRATION_DATABASE_URL=... pnpm exec tsx scripts/demo-provision-tiffin.ts`.
+  Re-running is safe. Rollback: stop the worker job (kill switch `DEMO_MODE_ENABLED=false`) and `DROP FUNCTION` the
+  two functions; the demo outlet's rows can then be deleted.

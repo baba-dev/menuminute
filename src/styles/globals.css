@@ -422,3 +422,14 @@ html[data-mm-theme-transition="active"]::view-transition-old(root) {
 html[data-mm-theme-transition="active"]::view-transition-new(root) {
   z-index: 2;
 }
+
+/* In the native WebView, MainActivity consumes system and IME insets before
+   forwarding the resized viewport. Do not add a second body safe-area padding. */
+:root[data-native-shell="android"] body {
+  padding-top: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+:root[data-native-shell="android"] body::before {
+  display: none;
+}

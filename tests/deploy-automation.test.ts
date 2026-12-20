@@ -18,7 +18,9 @@ describe("provenance-bound main-only production delivery", () => {
     expect(ci).toContain("Android API 36 TWA build");
     expect(ci).toContain("ANDROID_TWA: ${{ needs.android_twa.result }}");
     expect(ci).toContain("Dependency, Secret & Code Scanning");
-    expect(ci).toContain("pnpm audit --audit-level high");
+    expect(ci).toContain("pnpm audit --audit-level moderate --json");
+    expect(ci).not.toMatch(/pnpm audit.*--ignore/);
+    expect(ci).toContain("node scripts/security/verify-advisory-exceptions.mjs");
     expect(ci).toContain("github/codeql-action/analyze@");
     expect(ci).toContain("gitleaks/gitleaks-action@");
     expect(ci).not.toContain("needs: [quality, typecheck, test]\n");

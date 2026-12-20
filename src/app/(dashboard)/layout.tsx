@@ -28,6 +28,7 @@ import { auth } from "@/lib/auth";
 import { DemoBanner } from "@/components/demo/demo-banner";
 import { isDemoActor } from "@/modules/demo/guard";
 import { SessionContinuity } from "@/components/auth/session-continuity";
+import { AndroidPushSync } from "@/components/pwa/android-push-sync";
 import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
 import {
   getDefaultOrActiveRestaurant,
@@ -125,6 +126,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <WorkspaceSkipLink />
         <RouteFocus />
         <SessionContinuity />
+        <AndroidPushSync />
         <aside className="mm-workspace-sidebar" aria-label="Workspace sidebar">
           <div className="mm-workspace-brand">
             <Link href="/" aria-label="MenuMinute homepage" className="mm-workspace-brand-link">

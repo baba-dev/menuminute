@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { buildDemoBaseline } from "./baseline";
+import { buildDemoTiffinBaseline } from "./tiffin-baseline";
 
 export { DEMO_RESET_INTERVAL_MS, demoModeEnabled, nextDemoResetAt } from "./ids";
 
@@ -53,6 +54,39 @@ export async function resetDemoOutlet(
     return summary;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Resets the public Tiffin demo outlet (ADR 033). Returns null, without error, while the outlet is not
+ * provisioned (the operator step may not have run yet); any other failure throws so the scheduler retries.
+ * Same restricted worker role and bounded transaction as resetDemoOutlet.
+ */
+export async function resetDemoTiffinOutlet(
+  pool: Pick<Pool, "connect">
+): Promise<Record<string, number> | null> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL statement_timeout = '30000ms'");
+    await client.query("SET LOCAL lock_timeout = '5000ms'");
+    const { rows } = await client.query<{ summary: Record<string, number> | null }>(
+      "select app_private.reset_demo_tiffin_outlet($1::jsonb) as summary",
+      [JSON.stringify(buildDemoTiffinBaseline())]
+    );
+    const summary = rows[0]?.summary;
+    if (!summary || typeof summary["seededBookings"] !== "number" || summary["seededBookings"] < 1)
+      throw new Error("Demo tiffin baseline was not restored");
+    await client.query("COMMIT");
+    return summary;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    const inner = error instanceof Error && error.cause ? error.cause : error;
+    const message = inner instanceof Error ? inner.message : "";
+    if (message === "Demo tiffin outlet is not provisioned") return null;
     throw error;
   } finally {
     client.release();

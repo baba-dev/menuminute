@@ -1,3 +1,5 @@
+import { AtlasSearchInput } from "./atlas-search-input";
+import { AtlasSignupLink } from "./atlas-events";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -84,6 +86,9 @@ export function AtlasFooter() {
             <Link href="/explore/browse">Browse all guides</Link>
             <Link href="/explore/browse?kind=ingredients">Ingredients</Link>
             <Link href="/explore/browse?kind=cuisines">Cuisines</Link>
+            <Link href="/explore/about">About the Atlas</Link>
+            <Link href="/explore/editorial-policy">Editorial policy</Link>
+            <Link href="/explore/corrections">Corrections</Link>
           </div>
           <div>
             <h3>MenuMinute</h3>
@@ -121,12 +126,8 @@ export function AtlasSearchForm({
       <label htmlFor={compact ? "atlas-search-compact" : "atlas-search-main"} className="sr-only">
         Search food guides
       </label>
-      <input
+      <AtlasSearchInput
         id={compact ? "atlas-search-compact" : "atlas-search-main"}
-        name="q"
-        type="search"
-        maxLength={100}
-        placeholder="Search dishes, ingredients, cuisines..."
         defaultValue={defaultValue}
       />
       <button type="submit" aria-label="Search the encyclopedia">
@@ -259,16 +260,25 @@ export function AtlasFacts({ entry }: { entry: FoodEntry }) {
     </div>
   );
 }
-export function AtlasArticleCTA() {
+export function AtlasArticleCTA({
+  entry,
+  analytics = false,
+}: { entry?: FoodEntry; analytics?: boolean } = {}) {
   return (
     <div className="atlas-owner-cta">
       <div>
         <span className="atlas-kicker">MADE FOR RESTAURANTS TOO</span>
         <h3>Make your menu just as easy to understand.</h3>
       </div>
-      <Link className="atlas-button" href="/register">
-        Create free menu <ArrowRight size={19} aria-hidden="true" />
-      </Link>
+      {entry?.status === "published" ? (
+        <AtlasSignupLink kind={entry.kind} slug={entry.slug} enabled={analytics}>
+          Create free menu <ArrowRight size={19} aria-hidden="true" />
+        </AtlasSignupLink>
+      ) : (
+        <Link className="atlas-button" href="/register">
+          Create free menu <ArrowRight size={19} aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }
@@ -285,7 +295,15 @@ export function AtlasAdReservation({ kind }: { kind: "inline" | "sidebar" | "hor
     </div>
   );
 }
-export function AtlasArticleSections({ entry }: { entry: FoodEntry }) {
+export function AtlasArticleSections({
+  entry,
+  related,
+  analytics = false,
+}: {
+  entry: FoodEntry;
+  related?: FoodEntry[];
+  analytics?: boolean;
+}) {
   return (
     <div className="atlas-article-layout">
       <nav className="atlas-article-toc" aria-label="On this page">
@@ -302,7 +320,21 @@ export function AtlasArticleSections({ entry }: { entry: FoodEntry }) {
             <span className="atlas-kicker">{section.eyebrow}</span>
             <h2>{section.title}</h2>
             {section.body.map((paragraph, paragraphIndex) => (
-              <p key={paragraphIndex}>{paragraph}</p>
+              <p key={paragraphIndex}>
+                {paragraph}
+                {entry.status === "published" &&
+                  section.citations?.[paragraphIndex]?.map((url, refIndex) => {
+                    const number = entry.sourceUrls.indexOf(url) + 1;
+                    return number > 0 ? (
+                      <sup key={url + refIndex}>
+                        {" "}
+                        <a href={"#atlas-source-" + number} aria-label={"Source " + number}>
+                          [{number}]
+                        </a>
+                      </sup>
+                    ) : null;
+                  })}
+              </p>
             ))}
             {index === 0 && <AtlasAdReservation kind="inline" />}
             {index === 2 && <AtlasAdReservation kind="inline" />}
@@ -317,17 +349,38 @@ export function AtlasArticleSections({ entry }: { entry: FoodEntry }) {
             <p>{entry.caution}</p>
           </aside>
         )}
-        <p className="atlas-source-note">
-          Editorial demonstration only. Food preparation varies; no claim describes a specific
-          restaurant serving.
-        </p>
-        <AtlasArticleCTA />
+        {entry.status === "published" ? (
+          <div className="atlas-source-note" aria-label="Article sources and review">
+            <strong>Sources and editorial review</strong>
+            <p>
+              Reviewed by {entry.reviewedBy},{" "}
+              {entry.reviewedAt
+                ? new Date(entry.reviewedAt).toLocaleDateString("en-GB")
+                : "review date recorded"}
+              . Food preparation varies between restaurants.
+            </p>
+            <ol>
+              {entry.sourceUrls.map((url, index) => (
+                <li key={url} id={"atlas-source-" + (index + 1)}>
+                  <a href={url} target="_blank" rel="nofollow noopener noreferrer">
+                    {new URL(url).hostname}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : (
+          <p className="atlas-source-note">
+            Editorial demonstration only. This guide is not independently reviewed.
+          </p>
+        )}
+        <AtlasArticleCTA entry={entry} analytics={analytics} />
       </article>
       <aside className="atlas-article-aside" aria-label="Related reading">
         <div className="atlas-aside-card">
           <span className="atlas-kicker">KEEP EXPLORING</span>
           <h3>Follow your curiosity.</h3>
-          {getRelatedFood(entry).map((related) => (
+          {(related ?? getRelatedFood(entry)).map((related) => (
             <Link key={related.id} href={foodPath(related)}>
               {related.title}
               <ArrowRight size={16} aria-hidden="true" />

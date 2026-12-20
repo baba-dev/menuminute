@@ -42,6 +42,24 @@ describe("PWA lifecycle UI", () => {
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   });
 
+  it("sends Android browsers to Google Play instead of installing the PWA", async () => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130 Mobile",
+    });
+    render(<PwaLifecycle />);
+    const prompt = new InstallPromptEvent("beforeinstallprompt", { cancelable: true });
+    act(() => window.dispatchEvent(prompt));
+
+    const link = await screen.findByRole("link", { name: "Get it on Google Play" });
+    expect(link.getAttribute("href")).toBe(
+      "https://play.google.com/store/apps/details?id=com.bababuilds.menuminute"
+    );
+    expect(screen.queryByRole("button", { name: "Install app" })).toBeNull();
+    expect(prompt.prompt).not.toHaveBeenCalled();
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: "jsdom" });
+  });
+
   it("remembers an install dismissal instead of repeatedly interrupting", async () => {
     render(<PwaLifecycle />);
     act(() =>

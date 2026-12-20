@@ -21,7 +21,7 @@ test.describe("Progressive Web App", () => {
       short_name: "MenuMinute",
       display: "standalone",
       scope: "/",
-      start_url: "/app",
+      start_url: "/open",
     });
 
     for (const icon of manifest.icons as Array<{ src: string }>) {
@@ -44,8 +44,8 @@ test.describe("Progressive Web App", () => {
   });
 
   test("installed app entry directs signed-out merchants to login", async ({ page }) => {
-    await page.goto("/app");
-    await expect(page).toHaveURL(/\/login\?next=%2Fapp/);
+    await page.goto("/open");
+    await expect(page).toHaveURL(/\/login\?next=%2Fopen/);
     await expect(page.getByLabel("Email address")).toBeVisible();
   });
 

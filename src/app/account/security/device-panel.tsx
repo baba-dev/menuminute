@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Laptop2, Smartphone, ShieldCheck, RefreshCw, LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { finishAndroidSignOut } from "@/lib/android-session-client";
 import { useRouter } from "next/navigation";
 
 type Device = {
@@ -81,6 +82,7 @@ export function DevicePanel() {
               ? "Other sessions were revoked, but signing out this device could not be confirmed. Retry signing out here."
               : "Couldn't sign out this device. Please retry."
           );
+        if (await finishAndroidSignOut()) return;
         router.replace("/login");
         router.refresh();
         return;

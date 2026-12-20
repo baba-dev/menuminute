@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
+import { ANDROID_WEBVIEW_MARKER } from "@/lib/android-native";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { env } from "@/lib/config/env";
@@ -25,9 +27,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       return <SwitchAccount email={session.user.email} next={destination} />;
     redirect(destination);
   }
+  const sharedAndroid = Boolean(
+    (await headers()).get("user-agent")?.includes(ANDROID_WEBVIEW_MARKER)
+  );
   return (
     <Suspense>
-      <LoginForm googleEnabled={Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)} />
+      <LoginForm
+        googleEnabled={Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)}
+        sharedAndroid={sharedAndroid}
+      />
     </Suspense>
   );
 }

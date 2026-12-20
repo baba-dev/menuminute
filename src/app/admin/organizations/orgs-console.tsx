@@ -4,7 +4,17 @@ import { AdminDialog } from "../admin-dialog";
 
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, CheckCircle2, AlertTriangle, Eye, X, Store, Users, Shield } from "lucide-react";
+import {
+  Search,
+  CheckCircle2,
+  AlertTriangle,
+  Eye,
+  X,
+  Store,
+  Users,
+  Shield,
+  ExternalLink,
+} from "lucide-react";
 
 interface OrgRow {
   id: string;
@@ -487,9 +497,28 @@ export function OrgsConsole({
                           {out.fulfillmentModes?.join(", ") || "dine_in"}
                         </span>
                         {out.isPublished ? (
-                          <span className="admin-badge admin-badge-success">Published</span>
+                          <>
+                            <span className="admin-badge admin-badge-success">Published</span>
+                            <a
+                              href={`/m/${encodeURIComponent(out.publicId)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-0.5 text-[10px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
+                            >
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                              View public menu
+                            </a>
+                          </>
                         ) : (
-                          <span className="admin-badge admin-badge-neutral">Draft</span>
+                          <>
+                            <span className="admin-badge admin-badge-neutral">Draft</span>
+                            <span
+                              className="text-[10px] text-stone-400"
+                              title="Unpublished outlets return 404 publicly until the owner publishes a menu with at least one active dish."
+                            >
+                              No public menu yet
+                            </span>
+                          </>
                         )}
                       </div>
                     </div>

@@ -10,9 +10,13 @@ import {
   listPlayPurchaseTokens,
   playBillingSupported,
   PlayPurchaseCancelled,
+  PlayPurchaseNotLaunched,
   purchaseWithPlay,
+  queryPlayLocalizedPrice,
+  type PlayLocalizedPrice,
 } from "@/lib/play-billing-client";
 import "@/components/plans/plan-usage.css";
+import { getNativeCapabilities, type AndroidNativeWindow } from "@/lib/android-native";
 
 declare global {
   interface Window {
@@ -51,9 +55,44 @@ export function BillingConsole({
   const [busy, setBusy] = useState<Paid | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [confirming, setConfirming] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const planAtCheckout = useRef(view.plan);
+  const playCheckoutLock = useRef(false);
+  const [playPrices, setPlayPrices] = useState<Partial<Record<Paid, PlayLocalizedPrice>>>({});
+  const priceSkuKey = view.playSkus?.join(",") ?? "";
+  useEffect(() => {
+    if (!playClient || !priceSkuKey) return;
+    let disposed = false;
+    const [ordering, kitchen] = priceSkuKey.split(",");
+    void Promise.all([
+      ordering ? queryPlayLocalizedPrice(ordering, "monthly") : Promise.resolve(null),
+      kitchen ? queryPlayLocalizedPrice(kitchen, "monthly") : Promise.resolve(null),
+    ]).then(([orderingPrice, kitchenPrice]) => {
+      if (!disposed)
+        setPlayPrices({
+          ...(orderingPrice ? { ordering: orderingPrice } : {}),
+          ...(kitchenPrice ? { kitchen_pro: kitchenPrice } : {}),
+        });
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [playClient, priceSkuKey]);
+
+  const priceLabel = (plan: string, fallback: string) =>
+    playClient && (plan === "ordering" || plan === "kitchen_pro")
+      ? plan === view.plan && !view.trial
+        ? "See Google Play for billing"
+        : (playPrices[plan]?.formattedPrice ?? "See Google Play")
+      : fallback;
+  const priceNote = (plan: string, fallback: string) =>
+    playClient && (plan === "ordering" || plan === "kitchen_pro")
+      ? playPrices[plan] && (plan !== view.plan || view.trial)
+        ? "/ month"
+        : ""
+      : fallback;
 
   // Scroll a deep-linked plan (?plan=ordering) into view, respecting reduced motion.
   useEffect(() => {
@@ -153,29 +192,44 @@ export function BillingConsole({
 
   const startPlayCheckout = useCallback(
     async (plan: Paid) => {
+      if (playCheckoutLock.current) return;
+      playCheckoutLock.current = true;
+      let attemptId: string | undefined;
       setBusy(plan);
       setNotice(null);
       try {
         if (!playBillingSupported())
           throw new Error("Google Play purchases are not available on this device.");
+        const capabilities = await getNativeCapabilities(window as unknown as AndroidNativeWindow);
+        if (!capabilities?.capabilities.checkoutAttribution)
+          throw new Error("Update MenuMinute from Google Play before starting a new subscription.");
         // 1. Server decides whether this owner may start a purchase and names the catalog SKU.
         const intentRes = await fetch(`/api/organizations/${organizationId}/billing/play/intent`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ plan }),
+          body: JSON.stringify({ plan, protocol: 2 }),
         });
         const intent = (await intentRes.json()) as {
           message?: string;
           sku?: string;
           basePlanId?: string;
           obfuscatedAccountId?: string;
+          attemptId?: string;
         };
-        if (!intentRes.ok || !intent.sku || !intent.basePlanId || !intent.obfuscatedAccountId)
+        if (
+          !intentRes.ok ||
+          !intent.sku ||
+          !intent.basePlanId ||
+          !intent.obfuscatedAccountId ||
+          !intent.attemptId
+        )
           throw new Error(intent.message ?? "We could not start the purchase.");
+        attemptId = intent.attemptId;
         // 2. Google Play's own purchase sheet.
         const token = await purchaseWithPlay(intent.sku, undefined, {
           basePlanId: intent.basePlanId,
           obfuscatedAccountId: intent.obfuscatedAccountId,
+          attemptId: intent.attemptId,
         });
         setNotice({ kind: "info", text: "Purchase received. Confirming it with Google Play…" });
         // 3. The server re-queries Google Play and only then unlocks the plan.
@@ -183,24 +237,79 @@ export function BillingConsole({
         setNotice(
           result.entitled
             ? { kind: "ok", text: "Subscription active. Thank you!" }
-            : {
-                kind: "info",
-                text: "Your purchase is pending confirmation from Google Play. Your plan will unlock automatically.",
-              }
+            : result.state === "pending"
+              ? { kind: "info", text: "Payment pending with Google Play. Do not pay again." }
+              : {
+                  kind: "error",
+                  text: "Purchase requires reconciliation. Do not pay again; check subscriptions or contact support.",
+                }
         );
         router.refresh();
       } catch (error) {
-        if (!(error instanceof PlayPurchaseCancelled))
+        if (
+          (error instanceof PlayPurchaseCancelled || error instanceof PlayPurchaseNotLaunched) &&
+          attemptId
+        ) {
+          await fetch(`/api/organizations/${organizationId}/billing/play/cancel-intent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ attemptId }),
+          }).catch(() => undefined);
+          if (error instanceof PlayPurchaseNotLaunched)
+            setNotice({ kind: "error", text: error.message });
+        } else if (!(error instanceof PlayPurchaseCancelled))
           setNotice({
             kind: "error",
             text: error instanceof Error ? error.message : "The purchase could not be completed.",
           });
       } finally {
+        playCheckoutLock.current = false;
         setBusy(null);
+        router.refresh();
       }
     },
     [organizationId, router, verifyPlayPurchase]
   );
+
+  async function restoreExplicitly() {
+    if (restoring || busy || !view.playSkus) return;
+    setRestoring(true);
+    try {
+      let restored = 0;
+      let pending = 0;
+      let rejected = 0;
+      for (const sku of view.playSkus) {
+        for (const token of await listPlayPurchaseTokens(sku)) {
+          try {
+            const result = await verifyPlayPurchase(sku, token);
+            if (result.entitled) restored++;
+            else if (result.state === "pending") pending++;
+            else rejected++;
+          } catch {
+            rejected++;
+          }
+        }
+      }
+      setNotice({
+        kind: "info",
+        text: restored
+          ? "Verified subscriptions restored. Check the subscription list for any unresolved payments."
+          : pending
+            ? "Payment is still pending with Google Play. Do not pay again."
+            : rejected
+              ? "Some purchases could not be restored to this organization. Check the Google Play account or contact support."
+              : "No purchases found on this Google Play account.",
+      });
+    } catch {
+      setNotice({
+        kind: "error",
+        text: "Restore is temporarily unavailable. Do not pay again until verified.",
+      });
+    } finally {
+      setRestoring(false);
+      router.refresh();
+    }
+  }
 
   // Recheck on foreground and after a missed callback. Never let a previous
   // failed restore or an empty initial query permanently suppress recovery.
@@ -212,7 +321,8 @@ export function BillingConsole({
     let running = false;
     let lastAttempt = 0;
     async function restore() {
-      if (cancelled || running || Date.now() - lastAttempt < 30_000) return;
+      if (cancelled || running || playCheckoutLock.current || Date.now() - lastAttempt < 30_000)
+        return;
       running = true;
       lastAttempt = Date.now();
       try {
@@ -296,7 +406,7 @@ export function BillingConsole({
         <button
           type="button"
           className={size === "lg" ? "bp-btn bp-btn--primary bp-btn--lg" : "bp-btn bp-btn--primary"}
-          disabled={busy !== null}
+          disabled={busy !== null || restoring}
           aria-busy={working}
           onClick={() => void startPlayCheckout(plan)}
         >
@@ -362,7 +472,8 @@ export function BillingConsole({
           <span className="bp-label">Current plan</span>
           <strong>{view.planLabel}</strong>
           <span className="bp-hero-price">
-            {view.price.label} <span>{view.price.note}</span>
+            {priceLabel(view.plan, view.price.label)}{" "}
+            <span>{priceNote(view.plan, view.price.note)}</span>
           </span>
         </div>
       </header>
@@ -407,8 +518,8 @@ export function BillingConsole({
           </span>
           <p className="bp-name">{view.planLabel}</p>
           <p className="bp-price">
-            <strong>{view.price.label}</strong>
-            <span>{view.price.note}</span>
+            <strong>{priceLabel(view.plan, view.price.label)}</strong>
+            <span>{priceNote(view.plan, view.price.note)}</span>
             <span className="bp-chip">{statusChip}</span>
           </p>
           {current && (
@@ -479,8 +590,8 @@ export function BillingConsole({
                 <div className="bp-next-head">
                   <p className="bp-name">{view.next.label}</p>
                   <p className="bp-price">
-                    <strong>{view.next.price.label}</strong>
-                    <span>{view.next.price.note}</span>
+                    <strong>{priceLabel(view.next.plan, view.next.price.label)}</strong>
+                    <span>{priceNote(view.next.plan, view.next.price.note)}</span>
                   </p>
                 </div>
                 <p className="bp-muted">{view.next.tagline}</p>
@@ -537,10 +648,12 @@ export function BillingConsole({
                   )}
                 </header>
                 <p className="bp-price">
-                  <strong>{card.price.label}</strong>
-                  <span>{card.price.note}</span>
+                  <strong>{priceLabel(card.key, card.price.label)}</strong>
+                  <span>{priceNote(card.key, card.price.note)}</span>
                 </p>
-                {card.price.detail && <p className="bp-price-detail">{card.price.detail}</p>}
+                {!playClient && card.price.detail && (
+                  <p className="bp-price-detail">{card.price.detail}</p>
+                )}
                 <p className="bp-muted">{card.tagline}</p>
                 <ul className="bp-checks">
                   {card.highlights.map((h) => (
@@ -569,6 +682,16 @@ export function BillingConsole({
           <span className="bp-label" id="bp-subs-title">
             Subscriptions
           </span>
+          {playClient && view.canManage && view.playSkus && (
+            <button
+              type="button"
+              className="bp-btn bp-btn--quiet"
+              disabled={restoring || busy !== null}
+              onClick={() => void restoreExplicitly()}
+            >
+              {restoring ? "Checking Google Play…" : "Restore purchases"}
+            </button>
+          )}
           {view.subscriptions.length === 0 ? (
             <p className="bp-muted">
               {view.plan === "free"

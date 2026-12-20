@@ -95,9 +95,10 @@ guest Web Push is implemented (ADR 031) and uses the existing staff push rollout
 
 ## Tiffin and home-chef hub (approved 21 November 2026; phase 1 foundations implemented, inert behind `TIFFIN_ENABLED`; phases 2-4 planned)
 
-| ADR | Decision                                                                                                                                                                | Consequence                                                                                                                                                                                                                                                                                                                                                                         |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 032 | Tiffin planning layer creates real orders; delivery mode and slot link deferred to phase 3 with the order-function change; outlet type `tiffin` behind `TIFFIN_ENABLED` | Orders come from `app_private.submit_guest_order` (migration 0107), which validates against `restaurants.fulfillment_modes` (CHECK `fulfillment_valid`: dine_in/pickup only), so a delivery mode or order-to-slot link cannot land earlier. Phase 3 changes both in one migration. See [spec](superpowers/specs/2026-11-21-tiffin-home-chef-hub-design.md) and [status](tiffin.md). |
+| ADR | Decision                                                                                                                                                                | Consequence                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 032 | Tiffin planning layer creates real orders; delivery mode and slot link deferred to phase 3 with the order-function change; outlet type `tiffin` behind `TIFFIN_ENABLED` | Orders come from `app_private.submit_guest_order` (migration 0107), which validates against `restaurants.fulfillment_modes` (CHECK `fulfillment_valid`: dine_in/pickup only), so a delivery mode or order-to-slot link cannot land earlier. Phase 3 changes both in one migration. See [spec](superpowers/specs/2026-11-21-tiffin-home-chef-hub-design.md) and [status](tiffin.md).                                                   |
+| 033 | Public Tiffin demo outlet: a second fixed demo tenant (`org-demo-tiffin`)                                                                                               | Owner-approved 2026-12-04. Separate organization so the restaurant demo's reset cannot touch it; same shared `demo-owner`; operator-only provisioning, worker-only hardcoded reset (migration 0130), guard allowlist, Ordering granted to that org alone. Customers, subscriptions and the append-only ledger are excluded. See [ADR 033](#adr-033-public-tiffin-demo-outlet-a-second-fixed-demo-tenant) and [demo runbook](demo.md). |
 
 ADR 032 phase 2 (weekly menus, combos, public view, date overrides, pre-tax quote) is implemented and inert behind `TIFFIN_ENABLED`; phases 3-4 are planned. Decided in phase 2: edits take effect immediately, are audited, and last write wins per outlet (advisory lock); a date override replaces that day's menu (closed offers nothing); weekday 0 = Sunday; archived combos are never offered or quoted and keep their stored currency; combo currency is set by the server from the outlet and an outlet currency change is blocked while a non-archived combo differs; 200 non-archived combos per outlet is an abuse bound, not a plan limit (whether combos count against the Free 20-dish cap is an open owner decision); cutoff and capacity are stored but not editable or enforced until phase 3. See [status](tiffin.md).
 
@@ -114,3 +115,22 @@ unsupported cross-border payment processing, or override provider/entitlement ga
 See [worldwide commercial boundaries](worldwide-commercial-launch.md) for the scoped
 implementation, versioned money fixtures, deferred payment/provider checks and
 outstanding jurisdiction-by-jurisdiction approvals. Issue #8 stays open for those decisions.
+
+## ADR 033: Public Tiffin demo outlet (a second fixed demo tenant)
+
+Status: accepted by the owner on 2026-12-04; implemented in migration 0130. Supersedes only the "one fixed tenant"
+wording of ADR 022; every other demo isolation rule stands.
+
+- **Decision:** add a second, separate demo tenant, `org-demo-tiffin` / `demo-tiffin` (public id
+  `demo-annapurna-home-kitchen-tiffin`), owned by the same shared `demo-owner`, so visitors can explore weekly
+  menus, booking, job cards, delivery areas and share links. It is a separate organization so the restaurant demo's
+  organization-wide reset can never touch it and the reset functions stay hardcoded per tenant.
+- **Safety:** the same controls as ADR 022: operator-only provisioning with the migration-owner URL and
+  `ALLOW_DEMO_PROVISION=true` after a verified backup (`scripts/demo-provision-tiffin.ts`); a worker-only reset
+  hardcoded to the demo ids that refuses unless `is_demo_data`; an allowlist in the request guard for the menu,
+  combos, areas and share-link routes of that outlet only; Ordering granted to `org-demo-tiffin` alone; no outbound
+  email, payment or paid AI; all data is sample data with made-up names and numbers.
+- **Exclusions (by design):** Tiffin customers, subscriptions and the ledger are not in the demo. The ledger is
+  append-only, so a reset could not clear it. Their routes are blocked and the reset raises if rows ever appear.
+- **Cost if wrong:** another demo tenant to keep in step with schema changes (the reset function lists the Tiffin
+  tables it restores) and one more reset every 30 minutes.

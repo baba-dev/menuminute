@@ -1,0 +1,563 @@
+[
+  {
+    "slug": "biryani",
+    "description": "Spiced rice, often cooked in layers so the grains soak up the aromas. Layered versions are especially linked with South Asian biryani traditions.",
+    "facts": [
+      {
+        "label": "Rice",
+        "value": "Usually long-grain or regional rice"
+      },
+      {
+        "label": "Technique",
+        "value": "Layered or slow-finished"
+      }
+    ],
+    "sourceUrls": [
+      "https://indianexpress.com/article/explained/explained-culture/biryani-history-india-most-popular-dish-recipe-mutton-9955021/",
+      "https://www.greatbritishchefs.com/collections/biryani-recipes"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "More a family than a recipe",
+        "body": [
+          "Ask five cooks how to make biryani and you may well get five different answers. It isn't one fixed recipe. Its story is tied up with cooks, ingredients and cooking practices moving around South Asia, and people don't agree on where it began.",
+          "Regional versions choose differently: the rice, the spice mix, meat or vegetables, even the pot it's cooked in. So the idea that every biryani traces back to one original recipe glosses over what makes each version its own."
+        ],
+        "citations": [
+          [
+            "https://indianexpress.com/article/explained/explained-culture/biryani-history-india-most-popular-dish-recipe-mutton-9955021/"
+          ],
+          [
+            "https://indianexpress.com/article/explained/explained-culture/biryani-history-india-most-popular-dish-recipe-mutton-9955021/"
+          ]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "Reading the menu",
+        "body": [
+          "In many biryanis, seasoned ingredients and rice are layered and finished together, so the grains take on the aroma. Some restaurants will instead name a particular regional style or their own twist.",
+          "A few things are worth asking: does it include meat, stock, dairy or fried onions? And do accompaniments like yogurt or a sauce come separately?"
+        ],
+        "citations": [
+          ["https://www.greatbritishchefs.com/collections/biryani-recipes"],
+          ["https://www.greatbritishchefs.com/collections/biryani-recipes"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "butter-chicken",
+    "description": "Chicken in a tomato-based sauce enriched with butter or cream, commonly associated with North Indian restaurant cooking.",
+    "facts": [
+      {
+        "label": "Main component",
+        "value": "Chicken"
+      },
+      {
+        "label": "Sauce",
+        "value": "Tomato and dairy"
+      }
+    ],
+    "sourceUrls": [
+      "https://www.nationalgeographic.com/travel/article/what-is-butter-chicken",
+      "https://www.bbcgoodfood.com/recipes/classic-butter-chicken"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "A restaurant classic",
+        "body": [
+          "Butter chicken, also called murgh makhani, is closely tied to Delhi restaurant cooking. Plenty of stories claim to explain who invented it, but they're disputed, so it's more honest to understand the dish by how it's made than by a single inventor.",
+          "What gives it its character is the interplay of tomato tang, spices and dairy richness. That makes it a very different experience from a dry grilled chicken dish."
+        ],
+        "citations": [
+          ["https://www.nationalgeographic.com/travel/article/what-is-butter-chicken"],
+          ["https://www.nationalgeographic.com/travel/article/what-is-butter-chicken"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "What lands on your table",
+        "body": [
+          "Recipes typically season the chicken first and then bring it together with a tomato-based sauce that may include butter and cream. How sweet, hot or rich it is changes a lot from kitchen to kitchen.",
+          "Bread or rice often comes alongside. If you're choosing between this and a dry tandoori dish, expect the sauce to be a big part of the plate, not just a garnish."
+        ],
+        "citations": [
+          ["https://www.bbcgoodfood.com/recipes/classic-butter-chicken"],
+          ["https://www.bbcgoodfood.com/recipes/classic-butter-chicken"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "paneer-tikka",
+    "description": "Chunks of paneer, seasoned and grilled or roasted (often alongside vegetables) until the outside picks up colour and a roasted aroma.",
+    "facts": [
+      {
+        "label": "Base",
+        "value": "Paneer cheese"
+      },
+      {
+        "label": "Preparation",
+        "value": "Marinated and grilled"
+      }
+    ],
+    "sourceUrls": [
+      "https://www.greatbritishchefs.com/recipes/paneer-tikka-recipe",
+      "https://www.vegrecipesofindia.com/paneer-tikka-recipe-paneer-tikka/"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "What makes it tikka",
+        "body": [
+          "Paneer tikka is built on pieces of fresh Indian cheese that hold their shape in the heat. Many recipes coat the pieces in yogurt and spices first, and onion or capsicum often shares the skewer, adding contrast in texture.",
+          "The goal is usually a seasoned, lightly charred surface, not a cheese that melts into a sauce."
+        ],
+        "citations": [
+          ["https://www.greatbritishchefs.com/recipes/paneer-tikka-recipe"],
+          ["https://www.greatbritishchefs.com/recipes/paneer-tikka-recipe"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "Dry tikka or gravy?",
+        "body": [
+          "A starter called paneer tikka usually arrives without much gravy, while a tikka masala version may come with sauce. The kitchen setup varies too: a tandoor, grill or oven can all turn out a version.",
+          "Mint chutney, onion and citrus may come along. Check the menu for those, and whether the marinade has ingredients that matter to you."
+        ],
+        "citations": [
+          ["https://www.vegrecipesofindia.com/paneer-tikka-recipe-paneer-tikka/"],
+          ["https://www.vegrecipesofindia.com/paneer-tikka-recipe-paneer-tikka/"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "masala-dosa",
+    "description": "A thin South Indian crepe made from a rice-and-lentil batter, commonly folded around a seasoned potato filling.",
+    "facts": [
+      {
+        "label": "Batter",
+        "value": "Rice and lentils"
+      },
+      {
+        "label": "Filling",
+        "value": "Often spiced potato"
+      }
+    ],
+    "sourceUrls": [
+      "https://www.pbs.org/food/recipes/masala-dosa-south-indian-crepes",
+      "https://www.greatbritishchefs.com/recipes/masala-dosa-recipe"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "From batter to crepe",
+        "body": [
+          "Masala dosa is really two preparations meeting in one dish: the dosa batter and a separate seasoned filling.",
+          "A traditional batter combines rice and pulses and is fermented before it's spread on a hot cooking surface. The crepe can turn crisp around the edges, while thickness, fermentation and technique shape the texture nearer the centre."
+        ],
+        "citations": [
+          ["https://www.pbs.org/food/recipes/masala-dosa-south-indian-crepes"],
+          ["https://www.pbs.org/food/recipes/masala-dosa-south-indian-crepes"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "How it's served",
+        "body": [
+          "The masala is usually a savoury potato mixture, though restaurants offer plenty of variations. It may be tucked inside the dosa or served beside it, and the crepe may be folded or rolled.",
+          "Chutney and sambar frequently come with it. Rather than assuming every dosa plate is the same, ask about the filling, the cooking fat and the side dishes."
+        ],
+        "citations": [
+          ["https://www.greatbritishchefs.com/recipes/masala-dosa-recipe"],
+          ["https://www.greatbritishchefs.com/recipes/masala-dosa-recipe"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "samosa",
+    "description": "A pastry parcel with a savoury filling, frequently deep-fried and enjoyed as a snack or starter across South Asia.",
+    "facts": [
+      {
+        "label": "Exterior",
+        "value": "Pastry"
+      },
+      {
+        "label": "Filling",
+        "value": "Potato, pulses or meat, among others"
+      }
+    ],
+    "sourceUrls": [
+      "https://link.springer.com/article/10.1186/s42779-022-00129-4",
+      "https://indianexpress.com/article/lifestyle/food-wine/deep-fried-triangles-of-spicy-goodness-where-did-samosa-come-from-9636634/lite/"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "A snack that travelled",
+        "body": [
+          "The samosa belongs to a wider family of filled pastries whose names and recipes have shifted from region to region. Historical records and modern scholarship point to exchanges between food cultures, not a simple, undisputed origin story.",
+          "Today's familiar triangular snack in India may hold potato and spices, but neither the shape nor the filling is universal."
+        ],
+        "citations": [
+          ["https://link.springer.com/article/10.1186/s42779-022-00129-4"],
+          ["https://link.springer.com/article/10.1186/s42779-022-00129-4"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "What's inside the pastry",
+        "body": [
+          "What makes a samosa a samosa is the filled casing, not potato alone. Some cooks use vegetables or pulses, and others make meat-filled versions.",
+          "Pastry thickness, frying and seasoning all change the balance between a crisp outside and a soft inside. On a menu, check the named filling and the chutneys, and ask whether different kinds share cooking equipment."
+        ],
+        "citations": [
+          [
+            "https://indianexpress.com/article/lifestyle/food-wine/deep-fried-triangles-of-spicy-goodness-where-did-samosa-come-from-9636634/lite/"
+          ],
+          [
+            "https://indianexpress.com/article/lifestyle/food-wine/deep-fried-triangles-of-spicy-goodness-where-did-samosa-come-from-9636634/lite/"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "dal-makhani",
+    "description": "A rich lentil dish, commonly made with whole black gram, cooked slowly and often finished with butter or cream.",
+    "facts": [
+      {
+        "label": "Pulse",
+        "value": "Whole black gram"
+      },
+      {
+        "label": "Texture",
+        "value": "Thick and creamy"
+      }
+    ],
+    "sourceUrls": [
+      "https://www.pbs.org/food/recipes/dal-makhani-buttered-black-lentils",
+      "https://www.greatbritishchefs.com/recipes/dal-makhani-recipe"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "Slow-cooked pulses",
+        "body": [
+          "With dal makhani, the texture of the pulses matters as much as the seasoning. Whole black gram is a typical base, sometimes joined by kidney beans.",
+          "Long, slow cooking softens the pulses and thickens the liquid. You end up with something substantial and creamy without every grain needing to disappear."
+        ],
+        "citations": [
+          ["https://www.pbs.org/food/recipes/dal-makhani-buttered-black-lentils"],
+          ["https://www.pbs.org/food/recipes/dal-makhani-buttered-black-lentils"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "Richness and how it's served",
+        "body": [
+          "The word makhani points to a buttery style, and many restaurants finish the dal with butter, cream or both. How strong the tomato, spice and dairy come through depends on the recipe.",
+          "A bowl is happily eaten with bread or rice and shared with other dishes. If you need to tell it apart from a lighter dal, ask the kitchen about their dairy additions."
+        ],
+        "citations": [
+          ["https://www.greatbritishchefs.com/recipes/dal-makhani-recipe"],
+          ["https://www.greatbritishchefs.com/recipes/dal-makhani-recipe"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "falafel",
+    "description": "Small seasoned legume fritters made with chickpeas, fava beans or a mix, often served with vegetables and sauces.",
+    "facts": [
+      {
+        "label": "Base",
+        "value": "Chickpeas or fava beans"
+      },
+      {
+        "label": "Preparation",
+        "value": "Ground, shaped and fried"
+      }
+    ],
+    "sourceUrls": [
+      "https://www.themediterraneandish.com/how-to-make-falafel/",
+      "https://www.arabnews.com/FalafelFeud"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "The legume makes a difference",
+        "body": [
+          "Falafel is a family of fried fritters, not one chickpea recipe. Egyptian versions are often linked with fava beans, while chickpea-based ones are familiar in many other Middle Eastern settings.",
+          "Ground legumes, herbs and spices are shaped into a mixture and fried. Where it first came from and how it spread are still debated."
+        ],
+        "citations": [
+          ["https://www.themediterraneandish.com/how-to-make-falafel/"],
+          ["https://www.themediterraneandish.com/how-to-make-falafel/"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "Plates and sandwiches",
+        "body": [
+          "Falafel might show up as a starter on its own, tucked into a flatbread, or as part of a bigger spread of small dishes. A crisp outside and a seasoned inside are common goals, but shape, herbs and texture all vary.",
+          "Tahini sauce, vegetables and pickles are familiar companions. The fritter alone doesn't tell you what's in the sandwich, the sauce or the shared fryer, so ask if it matters to you."
+        ],
+        "citations": [
+          ["https://www.arabnews.com/FalafelFeud"],
+          ["https://www.arabnews.com/FalafelFeud"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "shawarma",
+    "description": "Seasoned meat commonly cooked on a rotating upright spit, then sliced for wraps, sandwiches or plates.",
+    "facts": [
+      {
+        "label": "Method",
+        "value": "Rotating vertical spit"
+      },
+      {
+        "label": "Serving",
+        "value": "Sliced meat with accompaniments"
+      }
+    ],
+    "sourceUrls": [
+      "https://www.themediterraneandish.com/chicken-shawarma-recipe/",
+      "https://invest-emirates.ae/about-the-uae/food/shawarma"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "The cooking idea",
+        "body": [
+          "Shawarma is tied to a particular technique: seasoned meat stacked and turned beside a heat source, with portions cut from the cooked outer surface.",
+          "The vertical spit links it to related dishes in other cuisines, but shawarma has its own range of seasonings and ways of serving. At home, people adapt the flavours to an oven or a pan."
+        ],
+        "citations": [
+          ["https://www.themediterraneandish.com/chicken-shawarma-recipe/"],
+          ["https://www.themediterraneandish.com/chicken-shawarma-recipe/"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "Ordering shawarma",
+        "body": [
+          "The name can mean the meat itself or the finished sandwich. Chicken and other meats are possible, and the breads, pickles and sauces change from place to place. You might also be offered a plate instead of a wrap.",
+          "Ask what meat and sauce the kitchen uses. The name alone doesn't tell you every ingredient or how it was prepared."
+        ],
+        "citations": [
+          ["https://invest-emirates.ae/about-the-uae/food/shawarma"],
+          ["https://invest-emirates.ae/about-the-uae/food/shawarma"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "hummus",
+    "description": "A smooth or slightly textured chickpea spread, usually blended with tahini, citrus and seasoning and served as a dip.",
+    "facts": [
+      {
+        "label": "Base",
+        "value": "Cooked chickpeas"
+      },
+      {
+        "label": "Typical addition",
+        "value": "Tahini"
+      }
+    ],
+    "sourceUrls": [
+      "https://extension.psu.edu/legumes",
+      "https://www.bbcgoodfood.com/glossary/hummus-glossary"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "More than mashed chickpeas",
+        "body": [
+          "In a typical hummus, cooked chickpeas give the dish its body and tahini adds sesame richness. Lemon, garlic and seasoning nudge the balance between tang and savoury depth.",
+          "How much liquid goes in, and how it's all blended, decides whether the result is silky smooth or keeps a little texture."
+        ],
+        "citations": [["https://extension.psu.edu/legumes"], ["https://extension.psu.edu/legumes"]]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "At a restaurant",
+        "body": [
+          "Hummus can go with warm bread, vegetables, grilled foods or a table of small plates. Some kitchens finish it with oil or extra toppings, and others blend in things like peppers.",
+          "The plain base and the dish that's actually served aren't always the same. If ingredients matter to you, ask whether tahini, dairy, nuts or other additions are in it."
+        ],
+        "citations": [
+          ["https://www.bbcgoodfood.com/glossary/hummus-glossary"],
+          ["https://www.bbcgoodfood.com/glossary/hummus-glossary"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "pizza-margherita",
+    "description": "A pizza of tomato, mozzarella and basil, linked to the Neapolitan pizza tradition.",
+    "facts": [
+      {
+        "label": "Toppings",
+        "value": "Tomato, mozzarella, basil"
+      },
+      {
+        "label": "Origin tradition",
+        "value": "Naples"
+      }
+    ],
+    "sourceUrls": [
+      "https://eur-lex.europa.eu/eli/reg/2010/97/oj/eng",
+      "https://www.italymagazine.com/dual-language/history-pizza-margherita-la-storia-della-pizza-margherita"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "A distinctive trio",
+        "body": [
+          "Margherita belongs to the Neapolitan pizza family, where tomato, mozzarella and basil make a recognisable combination of flavours and colours. European traditional-speciality documentation describes one specific Neapolitan way of making it.",
+          "That specification doesn't mean every restaurant selling a Margherita follows it. And the well-known royal-visit story is best told as a traditional tale, not settled history of who invented it."
+        ],
+        "citations": [
+          ["https://eur-lex.europa.eu/eli/reg/2010/97/oj/eng"],
+          ["https://eur-lex.europa.eu/eli/reg/2010/97/oj/eng"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "What to expect",
+        "body": [
+          "A Margherita on a menu usually puts the spotlight on the dough and a short list of toppings, not a long lineup. The kind of mozzarella, the sauce, the crust thickness and the baking method can change the result a great deal.",
+          "A restaurant may serve a Neapolitan-inspired crust or another style entirely. Check the size, the cheese and any extras, especially if you need to confirm dietary ingredients."
+        ],
+        "citations": [
+          [
+            "https://www.italymagazine.com/dual-language/history-pizza-margherita-la-storia-della-pizza-margherita"
+          ],
+          [
+            "https://www.italymagazine.com/dual-language/history-pizza-margherita-la-storia-della-pizza-margherita"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ramen",
+    "description": "A Japanese-style noodle soup built from broth, noodles and toppings, with many regional and shop-specific styles.",
+    "facts": [
+      {
+        "label": "Base",
+        "value": "Noodles and broth"
+      },
+      {
+        "label": "Styles",
+        "value": "Shoyu, miso, shio and others"
+      }
+    ],
+    "sourceUrls": [
+      "https://business.jnto.go.jp/en/guide/ramen/",
+      "https://www.japan-guide.com/e/e2042.html"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "A bowl of parts",
+        "body": [
+          "It helps to think of ramen as several components coming together, not one soup recipe. Noodles, broth, seasoning and toppings can each be prepared in different ways, then assembled for serving.",
+          "Regional traditions and individual shops balance these elements differently. Names that mention soy, salt or miso usually describe the seasoning's character, not everything in the broth."
+        ],
+        "citations": [
+          ["https://business.jnto.go.jp/en/guide/ramen/"],
+          ["https://business.jnto.go.jp/en/guide/ramen/"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "Choosing a style",
+        "body": [
+          "A bowl might have a light or rich broth, different noodle shapes, and toppings such as egg, meat, vegetables or seaweed. What you can see on top doesn't reveal the stock underneath.",
+          "When you're choosing, ask which broth and noodles are on offer and whether the toppings can be changed. Don't assume a broth is vegetarian just because the toppings are vegetables."
+        ],
+        "citations": [
+          ["https://www.japan-guide.com/e/e2042.html"],
+          ["https://www.japan-guide.com/e/e2042.html"]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "sushi",
+    "description": "A family of Japanese dishes built around seasoned, vinegared rice, paired with toppings or fillings that may be raw or cooked.",
+    "facts": [
+      {
+        "label": "Defining component",
+        "value": "Vinegared rice"
+      },
+      {
+        "label": "Forms",
+        "value": "Nigiri, rolls and pressed sushi"
+      }
+    ],
+    "sourceUrls": [
+      "https://business.jnto.go.jp/en/guide/sushi-in-japan/",
+      "https://www.essential-japan-guide.com/japan-sushi/"
+    ],
+    "sections": [
+      {
+        "id": "background",
+        "eyebrow": "THE BACKGROUND",
+        "title": "Rice is the star",
+        "body": [
+          "Sushi isn't the same thing as raw fish. What defines it is the seasoned rice, paired with ingredients that can include seafood, egg or vegetables.",
+          "Nigiri, for example, is a formed portion of rice with a topping, while rolls arrange the ingredients inside or around the rice. Pressed forms show yet another way of assembling it."
+        ],
+        "citations": [
+          ["https://business.jnto.go.jp/en/guide/sushi-in-japan/"],
+          ["https://business.jnto.go.jp/en/guide/sushi-in-japan/"]
+        ]
+      },
+      {
+        "id": "at-the-table",
+        "eyebrow": "AT THE TABLE",
+        "title": "Understanding the menu",
+        "body": [
+          "That's why a sushi selection can mix very different ingredients and methods. Some pieces use raw seafood, some cooked, and others vegetables or egg.",
+          "Roll names don't always reveal their sauces or every filling, especially in a restaurant's own creations. Check the actual ingredients and handling practices, and don't treat the word sushi as a dietary assurance."
+        ],
+        "citations": [
+          ["https://www.essential-japan-guide.com/japan-sushi/"],
+          ["https://www.essential-japan-guide.com/japan-sushi/"]
+        ]
+      }
+    ]
+  }
+]

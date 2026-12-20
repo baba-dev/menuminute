@@ -7,6 +7,7 @@
 - [Free QR menu maker](https://food.bababuilds.com/free-qr-menu)
 - [Features](https://food.bababuilds.com/features)
 - [Solutions by restaurant type](https://food.bababuilds.com/solutions)
+- [Tiffin and home-chef software](https://food.bababuilds.com/tiffin)
 - [Pricing](https://food.bababuilds.com/pricing)
 - [Live demo](https://food.bababuilds.com/demo)
 

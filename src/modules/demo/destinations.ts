@@ -6,6 +6,7 @@ export const demoEntryDestinations = {
   floor: "/dashboard/floor",
   menu: "/dashboard/menu",
   ember: "/dashboard",
+  tiffin: "/dashboard/tiffin",
 } as const;
 
 export function demoEntryDestination(input: string | null): string {
@@ -13,4 +14,9 @@ export function demoEntryDestination(input: string | null): string {
     return demoEntryDestinations[input as keyof typeof demoEntryDestinations];
   }
   return demoEntryDestinations.dashboard;
+}
+
+/** Entry doors that open the Tiffin demo outlet instead of the restaurant demo outlet. */
+export function demoEntryIsTiffin(input: string | null): boolean {
+  return input === "tiffin";
 }

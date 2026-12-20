@@ -17,11 +17,11 @@ any regional alternative-billing programmes with counsel before launch; this doc
 ## Architecture
 
 ```
-Play app (TWA)                 MenuMinute server                         Google
+Play app (native WebView)                 MenuMinute server                         Google
 ──────────────                 ─────────────────                         ──────
 Billing page
   POST …/billing/play/intent ─▶ owner? one provider only? ─ SKU ─▶
-  Digital Goods / PaymentRequest ───────────────────────────────────────▶ Play purchase sheet
+  Native BillingClient ────────────────────────────────────────────────▶ Play purchase sheet
   ◀──── purchaseToken ───────────────────────────────────────────────────
   POST …/billing/play/verify ─▶ register_play_purchase (owner binds token to org)
                                fetch purchases.subscriptionsv2.get ─────▶ source of truth
@@ -166,7 +166,7 @@ Run on a **physical Android device** from Play **Internal testing** with a licen
 
 ## Known limitations
 
-- Purchase tokens are bearer secrets and the Digital Goods API cannot attach an account id to a purchase. Registration
+- Purchase tokens are bearer secrets. A native BillingClient callback cannot grant entitlements. New attempts include a server-issued stable account binding and attempt ID for restricted verification. Registration
   is therefore trusted to the authenticated **owner** who submits a token, which Google only reveals to the purchaser.
   A leaked token could be attached by another owner before the purchaser does; it can never be re-bound afterward and
   every call is rate limited. If stronger binding is required, move to a native Play Billing flow that sets

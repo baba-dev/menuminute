@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { publicMenuAtlasLinks } from "@/modules/food-encyclopedia/menu-reference";
 import { coverFor } from "@/modules/menu-product/public-presentation";
 import { publicProduct } from "@/modules/menu-product/service";
 import { admitPublicMenuRender } from "@/modules/menu-product/public-ssr-admission";
@@ -68,6 +69,7 @@ export default async function Page({ params, searchParams }: Props) {
       ratings = {};
     }
   }
+  const atlasLinks = await publicMenuAtlasLinks(data);
   return (
     <>
       <GuestOfflineCoordinator
@@ -81,6 +83,7 @@ export default async function Page({ params, searchParams }: Props) {
         token={publicMenuId}
         deviceMemory={env.PUBLIC_DINER_DEVICE_ENABLED}
         ratings={ratings}
+        atlasLinks={atlasLinks}
         reviewsEnabled={env.PUBLIC_DINER_REVIEWS_ENABLED && !data.outlet.isDemoData}
       />
     </>

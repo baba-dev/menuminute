@@ -15,6 +15,8 @@ import { assertAssistantScope } from "@/modules/intelligence/store";
 import { EmberLauncher } from "@/components/intelligence/ember-launcher";
 import type { Metadata } from "next";
 import { OperationalPwa } from "@/components/pwa/operational-pwa";
+import { AndroidPushSync } from "@/components/pwa/android-push-sync";
+import { SessionContinuity } from "@/components/auth/session-continuity";
 import { pwaOperationalEnabledForOutlet } from "@/lib/pwa/rollout";
 import "./kitchen.css";
 export const metadata: Metadata = {
@@ -92,6 +94,8 @@ export default async function KitchenPage() {
   }
   return (
     <>
+      <SessionContinuity />
+      <AndroidPushSync />
       {isDemoActor(session.user.id) && <DemoBanner />}
       {kitchenOperational && pwaOperationalEnabledForOutlet(outlet.id) ? (
         <OperationalPwa workspace="Kitchen" />
@@ -106,6 +110,7 @@ export default async function KitchenPage() {
         </div>
       )}
       <KitchenBoard
+        key={`${outlet.organizationId}:${outlet.id}`}
         organizationId={outlet.organizationId}
         outletId={outlet.id}
         outletName={outlet.name}

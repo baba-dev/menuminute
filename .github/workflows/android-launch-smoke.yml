@@ -88,7 +88,9 @@ jobs:
           target: google_apis_playstore
           arch: x86_64
           profile: pixel_7
-          script: bash scripts/android/launch-smoke.sh
+          script: |
+            bash scripts/android/launch-smoke.sh
+            bash scripts/android/error-screen-smoke.sh
       - name: Preserve startup logs for debugging even after a failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

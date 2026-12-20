@@ -16,7 +16,7 @@ adb logcat -c
 # Capture the native reason even when the destination check exits early.
 capture_native_diagnostics() {
   local status=$?
-  adb logcat -d -v threadtime MenuMinuteWebView:W '*:S' > "$out/native-webview-diagnostics.txt" 2>&1 || true
+  adb logcat -d -v threadtime MenuMinuteWebView:I '*:S' > "$out/native-webview-diagnostics.txt" 2>&1 || true
   if [ "$status" -ne 0 ]; then
     cat "$out/native-webview-diagnostics.txt" || true
   fi
@@ -51,6 +51,7 @@ classifier="$(dirname "$0")/classify-ui.py"
 verdict="unknown"
 for attempt in $(seq 1 30); do
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+  rm -f "$out/ui.xml"
   adb pull /sdcard/ui.xml "$out/ui.xml" > /dev/null 2>&1 || true
   adb exec-out screencap -p > "$out/screen-$attempt.png" 2> /dev/null || true
   verdict="$(python3 -I "$classifier" "$out/ui.xml" 2>&1 | tail -n 1)"
@@ -71,4 +72,8 @@ case "$verdict" in
     if [ "$strict" = "true" ]; then echo "::error::$msg"; exit 1; fi
     echo "::warning::$msg" ;;
 esac
-echo "NOTE: This checks the unsigned debug APK, not Google Play's re-signed bundle on the user's device."
+adb shell dumpsys meminfo "$pkg" > "$out/memory-after-launch.txt" 2>&1 || true
+adb shell dumpsys cpuinfo | grep -F "$pkg" > "$out/cpu-after-launch.txt" || true
+adb logcat -d -s MenuMinuteWebView:I | grep -E "Initial document loaded; elapsedMs=|Synthetic bridge samples=30 p50Ms=" > "$out/timing-summary.txt" || true
+cat "$out/timing-summary.txt"
+echo "NOTE: This checks the unsigned debug APK, not Google Play's re-signed bundle on the user's device. Document load is not hydration or interactive readiness."

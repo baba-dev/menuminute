@@ -3,10 +3,10 @@ import { cookies } from "next/headers";
 import { authServer } from "@/lib/auth";
 import { env } from "@/lib/config/env";
 import { getPool } from "@/db";
-import { DEMO_IDS, demoModeEnabled } from "@/modules/demo/ids";
+import { DEMO_IDS, DEMO_TIFFIN_IDS, demoModeEnabled } from "@/modules/demo/ids";
 import { demoPassword } from "@/modules/demo/credential";
 import { demoEntryDecision } from "@/modules/demo/entry-limit";
-import { demoEntryDestination } from "@/modules/demo/destinations";
+import { demoEntryDestination, demoEntryIsTiffin } from "@/modules/demo/destinations";
 
 export const dynamic = "force-dynamic";
 const SESSION_HOURS = 2;
@@ -19,7 +19,8 @@ export async function POST(req: Request) {
   if (req.headers.get("origin") !== new URL(env.APP_URL).origin) return back("denied");
   const decision = await demoEntryDecision(req);
   if (decision !== "allowed") return back(decision);
-  const destination = demoEntryDestination(new URL(req.url).searchParams.get("to"));
+  const door = new URL(req.url).searchParams.get("to");
+  const destination = demoEntryDestination(door);
   try {
     const result = await authServer.api.signInEmail({
       body: {
@@ -37,13 +38,17 @@ export async function POST(req: Request) {
     await getPool().query("delete from sessions where user_id=$1 and expires_at<now()", [
       DEMO_IDS.userId,
     ]);
-    (await cookies()).set("menuminute.outlet", DEMO_IDS.outletId, {
-      httpOnly: true,
-      secure: env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_HOURS * 3600,
-    });
+    (await cookies()).set(
+      "menuminute.outlet",
+      demoEntryIsTiffin(door) ? DEMO_TIFFIN_IDS.outletId : DEMO_IDS.outletId,
+      {
+        httpOnly: true,
+        secure: env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: SESSION_HOURS * 3600,
+      }
+    );
     return NextResponse.redirect(new URL(destination, env.APP_URL), 303);
   } catch {
     return back("error");

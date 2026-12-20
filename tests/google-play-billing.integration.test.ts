@@ -10,11 +10,11 @@ const DAY = 86_400_000;
 const tokenOf = () => "tok_" + crypto.randomUUID().replace(/-/g, "") + "0123456789";
 
 async function register(f: F, token: string) {
-  await withActor(f.actor, (tx) =>
-    tx.execute(
-      sql`SELECT app_private.register_play_purchase(${token},${f.outlet.organizationId},'ordering')`
-    )
-  );
+  await owner("SELECT app_private.register_verified_legacy_play($1,$2,'ordering',$3)", [
+    token,
+    f.outlet.organizationId,
+    f.actor.userId,
+  ]);
 }
 async function record(
   token: string,
@@ -72,7 +72,7 @@ describe("Google Play purchase ledger", () => {
               has_function_privilege('menuminute_billing','app_private.record_play_state(text,text,text,text,text,text,timestamptz,boolean,text,text,boolean,boolean,text)','EXECUTE') billing,
               has_function_privilege('menuminute_app','app_private.register_play_purchase(text,text,text)','EXECUTE') reg`
     );
-    expect(priv[0]).toEqual({ app: false, billing: true, reg: true });
+    expect(priv[0]).toEqual({ app: false, billing: true, reg: false });
     const tablePriv = await owner<{ c: boolean }>(
       "select has_table_privilege('menuminute_app','app_private.play_purchases','SELECT') c"
     );
@@ -119,6 +119,34 @@ describe("Google Play purchase ledger", () => {
     expect(await orderingAllowed(f)).toBe(true);
   });
 
+  it("blocks new checkout while pending and accepts cancellation without a paid expiry", async () => {
+    const f = await fixture();
+    const token = tokenOf();
+    await register(f, token);
+    expect(await record(token, "pending", null)).toMatchObject({
+      state: "pending",
+      entitled: false,
+    });
+    expect(await orderingAllowed(f)).toBe(false);
+    const checkout = await withActor(f.actor, (tx) =>
+      tx.execute<{ blocker: string; web: boolean }>(
+        sql`SELECT app_private.play_checkout_blocker(${f.outlet.organizationId},'ordering') AS blocker,
+            app_private.play_subscription_blocks_razorpay(${f.outlet.organizationId}) AS web`
+      )
+    );
+    expect(checkout.rows[0]).toEqual({ blocker: "play", web: true });
+    const blocked = await owner<{ result: boolean }>(
+      "select app_private.finish_play_reconciliation($1,$2,true) as result",
+      [token, crypto.randomUUID()]
+    );
+    expect(blocked[0]?.result).toBe(false);
+    expect(await record(token, "expired", null)).toMatchObject({
+      state: "expired",
+      entitled: false,
+    });
+    expect(await orderingAllowed(f)).toBe(false);
+  });
+
   it("revokes immediately for refunds/revocation and never grants for an already-expired period", async () => {
     const f = await fixture();
     const token = tokenOf();
@@ -126,6 +154,12 @@ describe("Google Play purchase ledger", () => {
     await record(token, "active", new Date(Date.now() + 20 * DAY));
     expect(await orderingAllowed(f)).toBe(true);
     expect((await record(token, "revoked", new Date(Date.now() + 20 * DAY))).entitled).toBe(false);
+    expect(await orderingAllowed(f)).toBe(false);
+    // Later restore/RTDN/sweep reporting the same refunded order cannot revive it.
+    expect(await record(token, "active", new Date(Date.now() + 20 * DAY))).toMatchObject({
+      state: "revoked",
+      entitled: false,
+    });
     expect(await orderingAllowed(f)).toBe(false);
 
     const g = await fixture();
@@ -135,6 +169,42 @@ describe("Google Play purchase ledger", () => {
     expect(r.entitled).toBe(false);
     expect(r.state).toBe("expired");
     expect(await orderingAllowed(g)).toBe(false);
+  });
+
+  it("persists exact voids immediately without revoking a later paid order", async () => {
+    const f = await fixture();
+    const token = tokenOf();
+    const oldOrder = "GPA.1111-2222-3333-44444";
+    const newOrder = "GPA.1111-2222-3333-44445";
+    const expiry = new Date(Date.now() + 30 * DAY);
+    await register(f, token);
+    await record(token, "active", expiry, { order: oldOrder });
+    await owner("select app_private.remember_play_void($1,$2)", [token, oldOrder]);
+    expect(await orderingAllowed(f)).toBe(false);
+    expect((await record(token, "active", expiry, { order: oldOrder })).entitled).toBe(false);
+    expect((await record(token, "active", expiry, { order: newOrder })).entitled).toBe(true);
+    await owner("select app_private.remember_play_void($1,$2)", [token, oldOrder]);
+    expect(await orderingAllowed(f)).toBe(true);
+  });
+
+  it("recovers a verified related token only to its original organization", async () => {
+    const f = await fixture();
+    const other = await fixture();
+    const prior = tokenOf();
+    const next = tokenOf();
+    await register(f, prior);
+    await record(prior, "expired", new Date(Date.now() - DAY));
+    const recover = (org: string | null) =>
+      owner<{ result: unknown }>(
+        "select app_private.recover_related_play_purchase($1,$2,'ordering',$3) as result",
+        [next, prior, org]
+      );
+    expect((await recover(other.outlet.organizationId))[0]?.result).toBeNull();
+    expect((await recover(null))[0]?.result).toMatchObject({
+      organizationId: f.outlet.organizationId,
+      product: "ordering",
+      state: "registered",
+    });
   });
 
   it("supersedes an automatic trial but flags a conflict instead of double-granting a paid entitlement", async () => {
@@ -203,7 +273,7 @@ describe("Google Play purchase ledger", () => {
 
     const token = tokenOf();
     await register(f, token);
-    expect(await blocker()).toBeNull(); // registered-but-unverified must not block retry or restore
+    expect(await blocker()).toBe("play"); // unverified token blocks payment, not restore
     await record(token, "active", new Date(Date.now() + 30 * DAY));
     expect(await blocker()).toBe("play");
     const blocksRazorpay = await withActor(f.actor, async (tx) => {
@@ -239,11 +309,12 @@ describe("Kitchen Pro through Google Play", () => {
       enabled,
     ]);
   const registerAs = (f: F, token: string, product: string) =>
-    withActor(f.actor, (tx) =>
-      tx.execute(
-        sql`SELECT app_private.register_play_purchase(${token},${f.outlet.organizationId},${product})`
-      )
-    );
+    owner("SELECT app_private.register_verified_legacy_play($1,$2,$3,$4)", [
+      token,
+      f.outlet.organizationId,
+      product,
+      f.actor.userId,
+    ]);
   async function recordKitchen(token: string, state: string, expiry: Date) {
     const rows = await owner<{ r: { state: string; entitled: boolean } }>(
       "select app_private.record_play_state($1,$2,'kitchen_pro','menuminute_kitchen_pro','monthly',$3,$4,true,'GPA.9999-8888-7777-66666',null,false,true,'INR') r",
@@ -320,7 +391,7 @@ describe("Kitchen Pro through Google Play", () => {
     }
   });
 
-  it("upgrades from Play Ordering: Kitchen is allowed over it, Ordering renewal is superseded, paid days stay", async () => {
+  it("blocks new overlapping checkout but reconciles an existing verified Kitchen purchase", async () => {
     await setRelease(true);
     try {
       const f = await fixture();
@@ -328,7 +399,7 @@ describe("Kitchen Pro through Google Play", () => {
       await registerAs(f, ordering, "ordering");
       await record(ordering, "active", new Date(Date.now() + 10 * DAY));
       expect(await blockerFor(f, "ordering")).toBe("play");
-      expect(await blockerFor(f, "kitchen_pro")).toBeNull();
+      expect(await blockerFor(f, "kitchen_pro")).toBe("play");
 
       const kitchen = tokenOf();
       await registerAs(f, kitchen, "kitchen_pro");

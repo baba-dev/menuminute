@@ -10,9 +10,15 @@ import {
   RefreshCw,
   BookOpen,
   ListChecks,
+  UtensilsCrossed,
 } from "lucide-react";
 import { generateMenuQrCode } from "@/modules/qr/service";
-import { DEMO_IDS, demoModeEnabled, DEMO_RESET_INTERVAL_MS } from "@/modules/demo/ids";
+import {
+  DEMO_IDS,
+  DEMO_TIFFIN_IDS,
+  demoModeEnabled,
+  DEMO_RESET_INTERVAL_MS,
+} from "@/modules/demo/ids";
 import demoMenu from "@/data/demo/demo-menu.json";
 
 const DEMO_PUBLIC_ID = DEMO_IDS.publicId;
@@ -74,7 +80,7 @@ export default async function DemoPage({
           <h2 id="demo-doors" className="sr-only">
             Ways to explore
           </h2>
-          <ul className="grid gap-4 md:grid-cols-3">
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <li className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-6 shadow-sm">
               <Eye className="text-brand-600 h-6 w-6" aria-hidden="true" />
               <h3 className="font-display text-lg font-bold">Guest menu &amp; dashboard</h3>
@@ -121,6 +127,35 @@ export default async function DemoPage({
               ) : (
                 <span className="text-muted-foreground text-sm">Not available right now.</span>
               )}
+            </li>
+            <li className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-6 shadow-sm">
+              <UtensilsCrossed className="text-brand-600 h-6 w-6" aria-hidden="true" />
+              <h3 className="font-display text-lg font-bold">Tiffin &amp; home-chef kitchen</h3>
+              <p className="text-muted-foreground flex-1 text-sm leading-relaxed">
+                A sample tiffin service: weekly lunch and dinner menus, bookings with a cutoff, and
+                a cooking list with a delivery route. Use made-up names and numbers; sample bookings
+                are removed at every reset.
+              </p>
+              {live ? (
+                <form action="/demo/enter?to=tiffin" method="post">
+                  <button
+                    type="submit"
+                    className="bg-brand-600 hover:bg-brand-700 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    Explore the tiffin dashboard <ArrowRight className="h-4 w-4" />
+                  </button>
+                </form>
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  The dashboard is temporarily unavailable.
+                </p>
+              )}
+              <Link
+                href={`/m/${DEMO_TIFFIN_IDS.publicId}/week`}
+                className="text-brand-700 dark:text-brand-400 inline-flex min-h-11 items-center gap-1 text-sm font-semibold"
+              >
+                Open the weekly menu <ArrowRight className="h-4 w-4" />
+              </Link>
             </li>
             <li className="border-border bg-card flex flex-col gap-3 rounded-2xl border p-6 shadow-sm">
               <BookOpen className="text-brand-600 h-6 w-6" aria-hidden="true" />

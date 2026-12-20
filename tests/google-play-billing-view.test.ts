@@ -52,7 +52,7 @@ describe("billing page in the Play app", () => {
     expect(view.checkoutAvailable).toBe(true);
     expect(view.playSkus).toEqual(["menuminute_ordering", "menuminute_kitchen_pro"]);
   });
-  it("sells Kitchen Pro through Play when enabled, and offers it as the upgrade from a live Play Ordering plan", () => {
+  it("blocks separate Kitchen checkout while a Play Ordering subscription is live", () => {
     const playSubscriptions = coercePlaySubscriptions([
       { product: "ordering", state: "active", currentPeriodEnd: inDays(12), autoRenewing: true },
     ]);
@@ -63,9 +63,9 @@ describe("billing page in the Play app", () => {
       playClient: true,
     });
     const kitchen = view.ladder.find((c) => c.key === "kitchen_pro")!;
-    expect(kitchen.action).toMatchObject({ kind: "play-checkout", plan: "kitchen_pro" });
-    expect(kitchen.switchNote).toMatch(/stops renewing/);
-    expect(view.checkoutAvailable).toBe(true);
+    expect(kitchen.action).toBeNull();
+    expect(kitchen.note).toMatch(/overlapping charges/);
+    expect(view.checkoutAvailable).toBe(false);
     // The web never offers it while Play is billing.
     const web = buildBillingPageView({
       ...base,
@@ -171,6 +171,30 @@ describe("billing page in the Play app", () => {
     expect(view.cycle.headline).toMatch(/^Ends /);
     expect(view.subscriptions).toHaveLength(1);
     expect(view.subscriptions[0]!.cancelScheduled).toBe(true);
+  });
+  it("blocks both providers while a purchase is pending or unresolved", () => {
+    for (const state of [
+      "registered",
+      "pending",
+      "conflict",
+      "on_hold",
+      "paused",
+      "checkout_unresolved",
+    ]) {
+      const playSubscriptions = [{ product: "ordering", state, autoRenewing: false }];
+      for (const playClient of [true, false]) {
+        const view = buildBillingPageView({
+          ...base,
+          plan: "free",
+          playClient,
+          billing: billing({ playSubscriptions, playKitchenEnabled: true }),
+        });
+        expect(view.checkoutAvailable).toBe(false);
+        expect(
+          view.ladder.some((c) => ["checkout", "play-checkout"].includes(c.action?.kind ?? ""))
+        ).toBe(false);
+      }
+    }
   });
   it("leaves the web experience unchanged when Play is not involved", () => {
     const view = buildBillingPageView({ ...base, plan: "free", billing: billing() });

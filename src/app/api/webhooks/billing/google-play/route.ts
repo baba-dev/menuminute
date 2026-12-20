@@ -5,6 +5,8 @@ import { env } from "@/lib/config/env";
 import {
   isPlausiblePurchaseToken,
   lookupPlayPurchase,
+  fetchPlaySubscription,
+  recoverVerifiedPlayPurchase,
   parsePubSubPush,
   reconcilePlayPurchase,
   recordPlayNotification,
@@ -49,11 +51,14 @@ async function observed_POST(req: Request) {
       await recordPlayNotification(eventId, "ignored");
       return NextResponse.json({ received: true, ignored: "unsupported" });
     }
-    // A notification for a token no owner has registered cannot be attributed to an organization. It is
-    // acknowledged; the owner's app re-submits the token on next launch (restore) and Google is re-queried.
+    // The checkout mapping was persisted before Play opened. A missing client
+    // callback is no longer a reason to drop a verified purchase.
     if (!(await lookupPlayPurchase(token))) {
-      await recordPlayNotification(eventId, "unregistered");
-      return NextResponse.json({ received: true, ignored: "unregistered" });
+      const snapshot = await fetchPlaySubscription(token);
+      if (!(await recoverVerifiedPlayPurchase(token, snapshot))) {
+        await recordPlayNotification(eventId, "unregistered");
+        return NextResponse.json({ received: true, ignored: "unregistered" });
+      }
     }
     const result = await reconcilePlayPurchase({
       eventId,
