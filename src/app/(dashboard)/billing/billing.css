@@ -525,6 +525,12 @@
   font-size: 13px;
   line-height: 1.5;
 }
+.bp-note .bp-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .bp-note svg {
   flex: none;
   margin-top: 2px;

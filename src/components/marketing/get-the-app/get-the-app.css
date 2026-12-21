@@ -1,0 +1,250 @@
+/* Homepage "get the app" band: an ink-dark stage so it reads as the one device moment on a warm page. */
+.gta {
+  --gta-ink: #1d1510;
+  --gta-ink-2: #2b211a;
+  --gta-paper: #fff4e4;
+  --gta-muted: #d9c2a8;
+  --gta-ember: #f59a4a;
+  --gta-ember-deep: #c2570f;
+  --gta-line: #4a382a;
+  padding-block: clamp(2rem, 4vw, 3.5rem);
+}
+.gta *,
+.gta *::before,
+.gta *::after {
+  box-sizing: border-box;
+}
+.gta-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  align-items: center;
+  padding: clamp(1.5rem, 4.5vw, 4rem);
+  color: var(--gta-paper);
+  border-radius: 2rem;
+  background:
+    radial-gradient(ellipse 60% 70% at 85% 40%, rgb(245 154 74 / 22%), transparent 70%),
+    linear-gradient(160deg, var(--gta-ink-2), var(--gta-ink));
+  border: 1px solid var(--gta-line);
+  overflow: clip;
+}
+.gta-copy h2 {
+  margin: 0;
+  max-width: 14ch;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2.2rem, 4.2vw, 3.8rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.gta-lead {
+  max-width: 34rem;
+  margin: 1.1rem 0 0;
+  font-size: var(--home-copy, 1.05rem);
+  line-height: 1.65;
+  color: var(--gta-muted);
+}
+.gta-perks {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gta-perks li {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+.gta-perk-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+  color: var(--gta-ember);
+  background: rgb(245 154 74 / 14%);
+}
+.gta-perks strong {
+  display: block;
+  font-size: 0.98rem;
+}
+.gta-perk-copy {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--gta-muted);
+}
+.gta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+.gta-play,
+.gta-pwa {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.25rem;
+  padding: 0.55rem 1.4rem;
+  border-radius: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.gta-play {
+  color: #fff;
+  background: var(--gta-ember-deep);
+  box-shadow: 0 10px 28px rgb(194 87 15 / 35%);
+  line-height: 1.1;
+}
+.gta-play small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.gta-play:hover {
+  background: #d9641a;
+}
+.gta-pwa {
+  color: var(--gta-paper);
+  border: 1px solid #7a604a;
+}
+.gta-pwa:hover {
+  background: rgb(255 244 228 / 8%);
+}
+.gta-play:focus-visible,
+.gta-pwa:focus-visible {
+  outline: 3px solid var(--gta-paper);
+  outline-offset: 3px;
+}
+.gta-note {
+  max-width: 34rem;
+  margin: 1.1rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--gta-muted);
+}
+
+.gta-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 24rem;
+}
+.gta-phone {
+  width: min(15rem, 100%);
+  padding: 0.7rem 0.7rem 1rem;
+  border-radius: 2.1rem;
+  background: #0f0b08;
+  border: 1px solid #5a4636;
+  box-shadow:
+    0 30px 60px rgb(0 0 0 / 45%),
+    inset 0 0 0 4px #1b140f;
+  transform: rotate(3deg);
+}
+.gta-phone-bar {
+  width: 4rem;
+  height: 0.35rem;
+  margin: 0.2rem auto 0.8rem;
+  border-radius: 99px;
+  background: #3a2c20;
+}
+.gta-phone-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.4rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gta-muted);
+}
+.gta-live {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #6fd28a;
+}
+.gta-ticket {
+  display: grid;
+  gap: 0.15rem;
+  margin-bottom: 0.55rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.8rem;
+  color: #2a1d13;
+  background: var(--gta-paper);
+  border-left: 4px solid var(--gta-ember);
+  font-size: 0.78rem;
+}
+.gta-ticket b {
+  font-size: 0.85rem;
+}
+.gta-ticket-b {
+  border-left-color: #6fd28a;
+}
+.gta-ticket-c {
+  border-left-color: #e8c24a;
+  margin-bottom: 0;
+}
+/* The single motion moment: tickets drop in once, when the page loads. */
+@media (prefers-reduced-motion: no-preference) {
+  .gta-ticket {
+    animation: gta-drop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .gta-ticket-b {
+    animation-delay: 0.15s;
+  }
+  .gta-ticket-c {
+    animation-delay: 0.3s;
+  }
+  @keyframes gta-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+}
+.gta-qr {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 0.6rem;
+  width: 8.2rem;
+  border-radius: 1rem;
+  background: #fff;
+  color: #2a1d13;
+  text-align: center;
+  box-shadow: 0 16px 36px rgb(0 0 0 / 40%);
+}
+.gta-qr img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.gta-qr figcaption {
+  margin-top: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+@media (max-width: 52rem) {
+  .gta-stage {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 1.5rem;
+  }
+  .gta-visual {
+    min-height: 0;
+    padding-bottom: 0.5rem;
+  }
+  /* A phone cannot scan its own screen: the QR only helps on larger screens. */
+  .gta-qr {
+    display: none;
+  }
+}

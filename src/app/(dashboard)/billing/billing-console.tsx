@@ -46,14 +46,20 @@ export function BillingConsole({
   view,
   organizationId,
   playClient,
+  emailVerified = true,
+  email = "",
 }: {
   view: BillingPageView;
   organizationId: string;
   playClient: boolean;
+  /** Checkout is refused for unverified owners, so the card explains the step instead of failing. */
+  emailVerified?: boolean;
+  email?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<Paid | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const [confirming, setConfirming] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
@@ -93,6 +99,14 @@ export function BillingConsole({
         ? "/ month"
         : ""
       : fallback;
+
+  // The message area sits above the plan grid. Without this an owner clicking a plan card further
+  // down never sees why checkout did not open, and concludes the purchase button is broken.
+  useEffect(() => {
+    if (!notice) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    messagesRef.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, [notice]);
 
   // Scroll a deep-linked plan (?plan=ordering) into view, respecting reduced motion.
   useEffect(() => {
@@ -422,6 +436,23 @@ export function BillingConsole({
         </p>
       ) : null;
     }
+    if (card.action?.kind === "checkout" && !emailVerified) {
+      const verifyHref = `/verify-email?${new URLSearchParams({
+        ...(email ? { email } : {}),
+        next: "/billing",
+      }).toString()}`;
+      return (
+        <p className="bp-note" role="status">
+          <Lock size={14} aria-hidden="true" />
+          <span>
+            Verify your email to subscribe. We sent a link when you signed up.{" "}
+            <Link href={verifyHref} className="bp-link">
+              Send the verification link again
+            </Link>
+          </span>
+        </p>
+      );
+    }
     if (card.action?.kind === "checkout") {
       const plan = card.action.plan;
       const working = busy === plan;
@@ -500,7 +531,7 @@ export function BillingConsole({
           </div>
         ))}
 
-      <div className="bp-messages" aria-live="polite">
+      <div className="bp-messages" aria-live="polite" ref={messagesRef}>
         {notice && (
           <p
             className={`bp-notice bp-notice--${notice.kind}`}
