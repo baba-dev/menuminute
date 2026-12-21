@@ -102,6 +102,12 @@ export default async function BillingPage({
     playClient,
   });
   return (
-    <BillingConsole view={view} organizationId={snapshot.organizationId} playClient={playClient} />
+    <BillingConsole
+      view={view}
+      organizationId={snapshot.organizationId}
+      playClient={playClient}
+      emailVerified={Boolean(session.user.emailVerified)}
+      email={session.user.email}
+    />
   );
 }

@@ -61,6 +61,10 @@ If the switches cannot be read at all, the page falls back to "nothing for sale"
 | Kitchen Pro, checkout closed   | Pricing → `/contact?topic=kitchen-pro` → pre-filled email. The team enables it with an operator grant (Admin → Payments → Grant studio) |
 | USD / Dedicated                | Pricing → `/contact`                                                                                                                    |
 
+Checkout is owner-only and also needs a **verified email** (the server answers 403 "Verify your email address to
+continue."). On `/billing` an owner with an unverified email therefore sees "Verify your email to subscribe" with a
+resend link in place of the Upgrade button, instead of a button that fails. Any checkout error is scrolled into view.
+
 The pricing page checks whether the visitor is signed in, because `/billing` sits behind the dashboard layout,
 which redirects anonymous visitors to a bare `/login` and forgets the destination. Anonymous visitors are
 therefore sent to sign-in with the Billing card as an explicit `next` path; signed-in owners go straight to
