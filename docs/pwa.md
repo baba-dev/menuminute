@@ -161,3 +161,7 @@ A-E and safe cache cleanup still depend on it. No database migration is required
   another dialog / the install card is open, and is snoozed for 30 days (shared
   with the install prompt's dismissal key). It makes no claim about closed-app push notifications,
   which the Android WebView does not yet provide.
+- The homepage also carries a static `GetTheApp` section (before the footer) pointing owners to the
+  Google Play listing (`PLAY_STORE_URL`, with a server-generated QR code for desktop visitors) and to the
+  web-app (PWA) steps at `/app#web-app`. It is server-rendered, adds no install-prompt logic and, like the
+  rest of the page, makes no claim about closed-app push notifications.

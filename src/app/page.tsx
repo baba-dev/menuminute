@@ -11,6 +11,8 @@ import QRCode from "qrcode";
 import { HomeNav } from "@/components/marketing/navigation/home-nav";
 import { PublicFooter } from "@/components/marketing/footer/public-footer";
 import { safeJsonLd, siteJsonLd } from "@/lib/marketing/seo";
+import { GetTheApp } from "@/components/marketing/get-the-app/get-the-app";
+import { PLAY_STORE_URL } from "@/lib/pwa/play-store";
 import { AppPromoPopup } from "@/components/app-promo/app-promo-popup";
 import "./home-layout.css";
 
@@ -27,6 +29,13 @@ export default async function HomePage() {
     errorCorrectionLevel: "H",
     margin: 4,
     scale: 8,
+    color: { dark: "#101820", light: "#ffffff" },
+  });
+  const playQrDataUrl = await QRCode.toDataURL(PLAY_STORE_URL, {
+    type: "image/png",
+    errorCorrectionLevel: "M",
+    margin: 2,
+    scale: 6,
     color: { dark: "#101820", light: "#ffffff" },
   });
   return (
@@ -74,6 +83,9 @@ export default async function HomePage() {
 
       {/* Section 7 — original illustrated, interactive storefront sticker collection. */}
       <StorefrontStudio qrDataUrl={qrDataUrl} />
+
+      {/* Install paths for owners: Google Play app and the web app (PWA). */}
+      <GetTheApp playQrDataUrl={playQrDataUrl} />
 
       <PublicFooter />
       {/* Delayed, dismissible promotion of the mobile app; see AppPromoPopup. */}
