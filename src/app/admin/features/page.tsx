@@ -5,6 +5,7 @@ import { verifySuperAdmin } from "@/lib/admin-guard";
 import { env } from "@/lib/config/env";
 import { listSubscriptionPlans } from "@/modules/admin/payments.service";
 import { kitchenCommercialStatus } from "@/modules/kitchen/activation";
+import { importProvider } from "@/modules/menu-import/nvidia";
 import {
   featureActivationRows,
   type ActivationState,
@@ -39,6 +40,7 @@ export default async function AdminFeatureActivationPage() {
     kitchenCommercialStatus(actor),
     listSubscriptionPlans(),
   ]);
+  const importProviderEnv = importProvider();
   const config: ActivationInputs = {
     kitchenRelease: releaseApproved,
     kitchenCatalog: plans.find((p) => p.name === "kitchen_pro")?.isActive === true,
@@ -47,9 +49,13 @@ export default async function AdminFeatureActivationPage() {
     kitchenProviderPlan: Boolean(env.RAZORPAY_PLAN_KITCHEN_ID),
     // Server-side import flags are not a worker heartbeat. Never claim worker readiness.
     importWebEnabled: process.env["MENU_IMPORT_NVIDIA_ENABLED"] === "true",
-    importApproved: process.env["NVIDIA_IMPORT_COMMERCIAL_APPROVED"] === "true",
-    importModel: /^[A-Za-z0-9._/-]{1,100}$/.test(process.env["NVIDIA_IMPORT_MODEL"] ?? ""),
-    importKey: Boolean(process.env["NVIDIA_API_KEY"]),
+    importApproved: importProviderEnv
+      ? process.env[importProviderEnv.approvalVar] === "true"
+      : false,
+    importModel: importProviderEnv
+      ? /^[A-Za-z0-9._/-]{1,100}$/.test(process.env[importProviderEnv.modelVar] ?? "")
+      : false,
+    importKey: importProviderEnv ? Boolean(process.env[importProviderEnv.keyVar]) : false,
     conciergeEnabled: env.AI_DINING_CONCIERGE_ENABLED,
     conciergeAll: env.AI_DINING_CONCIERGE_ALL_OUTLETS,
     conciergeOutletCount: env.AI_DINING_CONCIERGE_OUTLET_IDS.length,

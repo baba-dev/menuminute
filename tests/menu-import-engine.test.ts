@@ -101,6 +101,44 @@ it("maps synthetic NVIDIA page JSON into candidate v1 with exact private source 
   expect(sent.messages[0].content[1].image_url.url).toMatch(/^data:image\/jpeg;base64,/);
   expect(sent.messages[0].content[1].image_url.url).not.toContain("imports/");
 });
+it("sends the page to the endpoint it is given, with that provider's key", async () => {
+  const id = crypto.randomUUID(),
+    sourceId = crypto.randomUUID();
+  const request = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  categories: [{ name: "Soups", items: [{ name: "Tomato", price: "120" }] }],
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      )
+  ) as unknown as typeof fetch;
+  await extractNvidiaCandidate(
+    {
+      importId: id,
+      currency: "INR",
+      sources: [{ id: sourceId, pageIndex: 0, bytes: await picture() }],
+      model: "example/groq-vision",
+      apiKey: "groq-sample-secret",
+      endpoint: "https://api.groq.com/openai/v1/chat/completions",
+    },
+    request
+  );
+  const call = (request as ReturnType<typeof vi.fn>).mock.calls[0] as unknown as [
+    string,
+    RequestInit,
+  ];
+  expect(call[0]).toBe("https://api.groq.com/openai/v1/chat/completions");
+  expect(call[1].headers).toMatchObject({ Authorization: "Bearer groq-sample-secret" });
+});
 it("rejects untrusted provider output, never fabricating a recognized candidate", async () => {
   const image = await picture();
   await expect(

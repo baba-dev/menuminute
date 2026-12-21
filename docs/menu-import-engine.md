@@ -28,7 +28,7 @@ References: https://docs.api.nvidia.com/nim/reference/llm-apis and https://docs.
 - **Cross-page merge.** Categories with the same heading (case, accent and punctuation-insensitive) are merged across pages, and a dish with the same name and no conflicting price is kept once (evidence is combined). Same name with different prices stays as separate entries for the reviewer.
 - **Size variants.** Printed sizes/options with separate prices are extracted as variants. The dish's own price is then left blank for the reviewer to choose; it is never derived from a variant.
 - **Plain prices.** A price is read when the model omits the `uncertain` flag; only `uncertain: true` or an unparsable value nulls it. Every price is still human-confirmed against the photo.
-- **Not implemented:** source regions/bounding boxes (they cost output tokens and are unreliable, so evidence remains page-level with the printed excerpt), PDF input, automatic page splitting, and byte garbage collection.
+- **Not implemented:** source regions/bounding boxes (they cost output tokens and are unreliable, so evidence remains page-level with the printed excerpt), server-side PDF parsing, automatic page splitting, and byte garbage collection.
 
 ## Tolerant parsing and clear failures
 
@@ -37,3 +37,24 @@ References: https://docs.api.nvidia.com/nim/reference/llm-apis and https://docs.
 - **Failure codes mean one thing each.** A worker without the model or key reports `engine_unavailable` (previously `provider_unavailable`), and a stored photo that is missing or altered reports `source_unavailable` (previously `processing_failed`). The wizard explains each code in the owner's words and offers a new import.
 - **Refusals say what happened.** `src/modules/menu-import/errors.ts` maps each refusal raised by the import SQL commands to its own sentence. The HTTP status still follows the SQLSTATE as before; only the wording changed. Previously several limits surfaced as the organization module's generic "Invalid domain change… currency changes with existing prices require repricing".
 - **Bounded retry of refused pages (owner-approved 2026-11-17).** This supersedes "nothing is retried automatically" for one case only. When the provider answers a page with HTTP 429, 502, 503 or 504 it refused the request before producing a completion, so nothing was billed; that page is sent again up to twice, after 2 s and then 8 s (or the provider's `Retry-After` in seconds, capped at 30 s). The lease is re-checked before every retry, so a cancelled import or a lost lease stops there and is terminal. `usage.requests`, the 12-request cap and credits still count the page once. A timeout, a dropped connection, HTTP 500 and every 4xx other than 429 are **never** repeated, because the provider may have completed and billed the request (or will refuse it again); they behave exactly as before. A page that still fails after its retries follows the existing partial-result rules.
+
+## PDF input (browser-rendered)
+
+A PDF chosen in the capture wizard is opened with `pdfjs-dist` (pinned, Apache-2.0) **in the visitor's browser** (`src/lib/menu-import/pdf-pages.ts`). Each page is drawn to a canvas (long edge up to 2400 px, at most 9 megapixels) and encoded as a JPEG of at most 4.5 MiB, then follows the unchanged photo path: same upload endpoint, 5 MiB / 10 MP validation, private storage, credits and review. The server never parses a PDF, so there is no new worker attack surface, native dependency or migration.
+
+- Limits: 25 MB per PDF; every page counts toward the 12-source cap, and a PDF with more pages than remain is refused whole, never truncated. Password-protected, damaged, empty and absurdly large-page files are refused with a message naming the file.
+- Page text embedded in the PDF is not read; only the rendered page image is sent, like a photograph, so the same human review of every price applies.
+- Vector PDFs render sharply. A PDF that is itself a low-resolution scan keeps that resolution.
+
+## Provider selection (NVIDIA or Groq)
+
+`MENU_IMPORT_PROVIDER` chooses the vision provider on web **and** worker: `nvidia` (the default when unset) or `groq`; any other value disables import (`provider_unknown`). `MENU_IMPORT_NVIDIA_ENABLED` remains the single master rollout switch for either provider (the name is historical).
+
+| Provider | Endpoint (fixed in code)                       | Approval flag (web + worker)        | Model (web + worker)  | Key (worker only) |
+| -------- | ---------------------------------------------- | ----------------------------------- | --------------------- | ----------------- |
+| nvidia   | `integrate.api.nvidia.com/v1/chat/completions` | `NVIDIA_IMPORT_COMMERCIAL_APPROVED` | `NVIDIA_IMPORT_MODEL` | `NVIDIA_API_KEY`  |
+| groq     | `api.groq.com/openai/v1/chat/completions`      | `GROQ_IMPORT_COMMERCIAL_APPROVED`   | `GROQ_IMPORT_MODEL`   | `GROQ_API_KEY`    |
+
+Each provider is gated only by its own variables, so a model set for NVIDIA never enables a Groq rollout. Request/response handling, retries, credits, partial results and review are identical for both. The Groq model must accept OpenAI-style `image_url` content; verify the exact model id against the account's own `/openai/v1/models` list before enabling. Obtain and record the provider's commercial terms independently, as for NVIDIA.
+
+Operational note (2026-12-21): the production NVIDIA key answered every image request, including a blank 64x64 image and two different models, with HTTP 503 `content safety screening is temporarily unavailable`, while text-only requests succeeded. This is a provider-side restriction on that key, not a menu-photo problem.

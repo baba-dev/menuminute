@@ -4,6 +4,7 @@ import { digest, getPrivateSource } from "./storage";
 import {
   extractNvidiaCandidate,
   importEngineEnabled,
+  importProvider,
   NvidiaExtractionError,
   type Meter,
 } from "./nvidia";
@@ -31,8 +32,10 @@ export async function processImport(
   organizationId: string,
   extractor: typeof extractNvidiaCandidate = extractNvidiaCandidate
 ) {
-  const model = process.env["NVIDIA_IMPORT_MODEL"] ?? "";
-  const enabled = importEngineEnabled() && Boolean(process.env["NVIDIA_API_KEY"]);
+  const provider = importProvider();
+  const model = (provider && process.env[provider.modelVar]) || "";
+  const apiKey = (provider && process.env[provider.keyVar]) || "";
+  const enabled = importEngineEnabled() && Boolean(apiKey);
   const prepared = await pool.query<{ result: Work }>(
     "select app_private.import_engine_begin($1,$2,$3) as result",
     [eventId, organizationId, model || "unconfigured"]
@@ -103,7 +106,8 @@ export async function processImport(
       currency: work.currency,
       sources,
       model,
-      apiKey: process.env["NVIDIA_API_KEY"]!,
+      apiKey,
+      endpoint: provider!.url,
       guard: assertLease,
     });
     const candidate = parseImportCandidate(extracted.candidate);

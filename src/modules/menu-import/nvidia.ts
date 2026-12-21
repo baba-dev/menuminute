@@ -1,12 +1,39 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
+import { logger } from "@/lib/logger";
 import { displayToMinor } from "@/lib/money";
 import { parseImportCandidate, type ImportCandidate, type SourceWarningReason } from "./contracts";
 import { mergeCandidateCategories } from "./merge";
 
 /** Fixed provider endpoint; no caller-supplied URL or public source links. */
 export const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+export const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+/**
+ * Which vision provider reads the menu photographs. `MENU_IMPORT_PROVIDER` is "nvidia" (default
+ * when unset) or "groq"; anything else fails closed. Both speak the same OpenAI-style chat
+ * format, so only the fixed endpoint, key, model and approval variable differ.
+ */
+export function importProvider(vars: Partial<NodeJS.ProcessEnv> = process.env) {
+  const chosen = vars["MENU_IMPORT_PROVIDER"] || "nvidia";
+  if (chosen === "groq")
+    return {
+      name: "groq",
+      url: GROQ_CHAT_URL,
+      keyVar: "GROQ_API_KEY",
+      modelVar: "GROQ_IMPORT_MODEL",
+      approvalVar: "GROQ_IMPORT_COMMERCIAL_APPROVED",
+    } as const;
+  if (chosen === "nvidia")
+    return {
+      name: "nvidia",
+      url: NVIDIA_CHAT_URL,
+      keyVar: "NVIDIA_API_KEY",
+      modelVar: "NVIDIA_IMPORT_MODEL",
+      approvalVar: "NVIDIA_IMPORT_COMMERCIAL_APPROVED",
+    } as const;
+  return null;
+}
 /**
  * The page schema is deliberately tolerant about *form*, never about *content*. Vision models
  * routinely print a price as a number, add a key nobody asked for, or return a blank heading for
@@ -83,19 +110,22 @@ export class NvidiaExtractionError extends Error {
   }
 }
 export function importEngineEnabled(vars: Partial<NodeJS.ProcessEnv> = process.env) {
+  const provider = importProvider(vars);
+  if (!provider) return false;
+  const model = vars[provider.modelVar];
   return (
     vars["MENU_IMPORT_NVIDIA_ENABLED"] === "true" &&
-    vars["NVIDIA_IMPORT_COMMERCIAL_APPROVED"] === "true" &&
-    Boolean(
-      vars["NVIDIA_IMPORT_MODEL"] && /^[A-Za-z0-9._/-]{1,100}$/.test(vars["NVIDIA_IMPORT_MODEL"]!)
-    )
+    vars[provider.approvalVar] === "true" &&
+    Boolean(model && /^[A-Za-z0-9._/-]{1,100}$/.test(model))
   );
 }
 /** Operator-safe readiness: never expose models, tokens or exact rollout IDs. */
 export function importEngineDiagnostic(vars: Partial<NodeJS.ProcessEnv> = process.env) {
   if (vars["MENU_IMPORT_NVIDIA_ENABLED"] !== "true")
     return { enabled: false, reason: "rollout_disabled" as const };
-  if (vars["NVIDIA_IMPORT_COMMERCIAL_APPROVED"] !== "true")
+  const provider = importProvider(vars);
+  if (!provider) return { enabled: false, reason: "provider_unknown" as const };
+  if (vars[provider.approvalVar] !== "true")
     return { enabled: false, reason: "provider_approval_required" as const };
   if (!importEngineEnabled(vars)) return { enabled: false, reason: "model_unconfigured" as const };
   // The worker has its own env and must validate keys at execution time.
@@ -256,6 +286,8 @@ export async function extractNvidiaCandidate(
     sources: Source[];
     model: string;
     apiKey: string;
+    /** One of the fixed provider endpoints from importProvider(); never caller-supplied. */
+    endpoint?: string;
     guard?: (usage: Meter) => Promise<void>;
     /** Pause between retries; replaced in tests. */
     wait?: (milliseconds: number) => Promise<void>;
@@ -291,12 +323,13 @@ export async function extractNvidiaCandidate(
     }
     let accepted = false;
     let metered = false;
+    let providerStatus: number | null = null;
     // A lost lease or a cancelled import is terminal: never degrade it into a partial result.
     await input.guard?.(usage);
     try {
       usage.requests++;
       const send = () =>
-        request(NVIDIA_CHAT_URL, {
+        request(input.endpoint ?? NVIDIA_CHAT_URL, {
           method: "POST",
           headers: {
             Authorization: "Bearer " + input.apiKey,
@@ -326,6 +359,7 @@ export async function extractNvidiaCandidate(
           }),
         });
       let response = await send();
+      providerStatus = response.status;
       // An explicit refusal is repeated for this page only, after a pause and a fresh lease check
       // (so a cancelled import stops here too). `usage.requests` still counts the page once.
       for (
@@ -337,6 +371,7 @@ export async function extractNvidiaCandidate(
         await (input.wait ?? pause)(importRetryDelay(response.headers.get("retry-after"), attempt));
         await input.guard?.(usage);
         response = await send();
+        providerStatus = response.status;
       }
       if (!response.ok || Number(response.headers.get("content-length") ?? 0) > 150000)
         throw new Error("Provider response rejected");
@@ -418,6 +453,16 @@ export async function extractNvidiaCandidate(
     } catch (error) {
       // A lost lease or a cancel raised while waiting to retry is terminal, never a partial draft.
       if (error instanceof NvidiaExtractionError) throw error;
+      // Operator diagnostics only: the HTTP status or the error class (TimeoutError, TypeError for a
+      // network fault...). Never the provider body, key, URL or any menu content.
+      logger.warn("menu_import.provider_page_failed", {
+        importId: input.importId,
+        page: source.pageIndex,
+        accepted,
+        httpStatus: providerStatus,
+        errorName: error instanceof Error ? error.name : "unknown",
+        errorMessage: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+      });
       if (!metered) {
         usage.inputTokens = null;
         usage.outputTokens = null;

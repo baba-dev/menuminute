@@ -30,4 +30,4 @@ The capture script sends an `x-real-ip` header because the demo entry limiter ex
 
 - Keep Hindi in everyday spoken wording; keep on-screen words (Menu, Publish, QR) in English.
 - Document only what the demo screens show. Never invent allergen, dietary or product claims.
-- Photo import accepts photos only; the app states that PDFs are not supported.
+- Photo import accepts photos and PDFs; a PDF is converted to one JPEG per page in the browser (25 MB, 12 pages in total).
