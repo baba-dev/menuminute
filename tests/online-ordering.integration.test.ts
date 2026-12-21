@@ -6,6 +6,8 @@ import {
   submitGuestOrder,
   getGuestOrderTracking,
   listOutletOrders,
+  listOutletOrdersPage,
+  recordOutletOrderPayment,
   transitionOutletOrder,
 } from "../src/modules/orders/service";
 import { getPool } from "../src/db";
@@ -275,6 +277,101 @@ describe("Core online ordering restricted-role integration", () => {
       expectedVersion: 4,
     });
     expect(served.currentStatus).toBe("served");
+  });
+});
+
+describe("Order correctness regressions", () => {
+  async function toReady(f: Awaited<ReturnType<typeof publishedOutlet>>) {
+    const order = await submitGuestOrder(f.outlet.publicId, submission());
+    let version = 1;
+    for (const targetStatus of ["accepted", "preparing", "ready"]) {
+      await transitionOutletOrder(f.actor, f.outlet.id, order.orderId, {
+        targetStatus,
+        expectedVersion: version++,
+      });
+    }
+    return { order, version };
+  }
+
+  it("lets finance void a paid payment after the order is cancelled, and only then", async () => {
+    const f = await publishedOutlet();
+    const { order, version } = await toReady(f);
+    const pay = (expectedVersion: number, paymentStatus: "paid" | "voided") =>
+      recordOutletOrderPayment(f.actor, f.outlet.id, order.orderId, f.outlet.organizationId, {
+        expectedVersion,
+        paymentStatus,
+        paymentMethod: "cash",
+      });
+    const paid = await pay(version, "paid");
+    expect(paid.paymentStatus).toBe("paid");
+    // A paid order that is still live cannot be voided.
+    await expect(pay(paid.version, "voided")).rejects.toThrow();
+    const cancelled = await transitionOutletOrder(f.actor, f.outlet.id, order.orderId, {
+      targetStatus: "cancelled",
+      reason: "Guest left",
+      expectedVersion: paid.version,
+    });
+    expect(cancelled.currentStatus).toBe("cancelled");
+    // Stale version is rejected, the real version voids the payment once.
+    await expect(pay(paid.version, "voided")).rejects.toMatchObject({ statusCode: 409 });
+    const voided = await pay(cancelled.version!, "voided");
+    expect(voided.paymentStatus).toBe("voided");
+    await expect(pay(voided.version, "voided")).rejects.toMatchObject({ statusCode: 409 });
+    const audit = await admin(async (_, pool) =>
+      pool.query(
+        "select details->>'from' as from_status,details->>'to' as to_status from domain_audit where action='order.payment' and details->>'orderId'=$1 order by details->>'version'",
+        [order.orderId]
+      )
+    );
+    expect(audit.rows).toEqual([
+      { from_status: "unpaid", to_status: "paid" },
+      { from_status: "paid", to_status: "voided" },
+    ]);
+    // 'paid' still requires an unpaid order.
+    await expect(pay(voided.version, "paid")).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("rejects an unknown status filter and flags a truncated history page", async () => {
+    const f = await publishedOutlet();
+    await expect(listOutletOrders(f.actor, f.outlet.id, "foo")).rejects.toMatchObject({
+      statusCode: 422,
+    });
+    await admin(async (_, pool) => {
+      await pool.query(
+        `insert into orders(id,restaurant_id,order_number,status,created_at)
+         select 'hist-' || $1 || '-' || n::text,$1,2000+n,'served',now() - n * interval '1 minute'
+         from generate_series(1,101) n`,
+        [f.outlet.id]
+      );
+    });
+    const page = await listOutletOrdersPage(f.actor, f.outlet.id, "completed");
+    expect(page.orders).toHaveLength(100);
+    expect(page.truncated).toBe(true);
+    // Newest first: the single oldest row is the one dropped.
+    expect(page.orders.some((o) => o.orderNumber === 2101)).toBe(false);
+    const small = await listOutletOrdersPage(f.actor, f.outlet.id, "active");
+    expect(small.truncated).toBe(false);
+  });
+
+  it("rejects a variant id sent for a dish that has no variants", async () => {
+    const f = await publishedOutlet();
+    await expect(
+      submitGuestOrder(f.outlet.publicId, {
+        ...submission(),
+        items: [
+          {
+            dishId: "plate",
+            variantId: "ghost-variant",
+            quantity: 1,
+            selectedAddOns: [{ groupId: "extras", optionId: "bread" }],
+          },
+        ],
+      })
+    ).rejects.toMatchObject({ statusCode: 422 });
+    const count = await admin(async (_, pool) =>
+      pool.query("select count(*)::int n from order_items where variant_id='ghost-variant'")
+    );
+    expect(count.rows[0].n).toBe(0);
   });
 });
 

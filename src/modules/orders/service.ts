@@ -204,6 +204,11 @@ export async function submitGuestOrder(
       throw new ValidationError("An unknown add-on was selected.");
     }
 
+    // A variant id for a dish without variants is never valid; do not persist it in the snapshot.
+    if (requestedItem.variantId && dish.variants.length === 0) {
+      throw new ValidationError(`"${dish.name}" does not have selectable options.`);
+    }
+
     let unitBasePrice = dish.priceMinor;
     let selectedVariantName: string | null = null;
 
@@ -414,12 +419,68 @@ export async function getGuestOrderTracking(token: string, orderId: string, trac
 
 // ─── Merchant Order Management ────────────────────────────────────────────────
 
+const ORDER_STATUSES = [
+  "pending",
+  "accepted",
+  "preparing",
+  "ready",
+  "served",
+  "collected",
+  "rejected",
+  "cancelled",
+  "expired",
+] as const satisfies readonly (typeof orders.$inferSelect)["status"][];
+type ListedOrderStatus = (typeof ORDER_STATUSES)[number];
+const ORDER_STATUS_GROUPS: Record<string, readonly ListedOrderStatus[]> = {
+  active: ["pending", "accepted", "preparing", "ready"],
+  completed: ["served", "collected"],
+  cancelled: ["rejected", "cancelled", "expired"],
+};
+/** Rows returned per call. Active work gets the Service Counter's 400-ticket capacity. */
+const ACTIVE_LIST_LIMIT = 400;
+const HISTORY_LIST_LIMIT = 100;
+
+/** Resolve a `status` query value (a group or one status); anything else is a 422, not a SQL error. */
+export function resolveOrderStatusFilter(statusFilter?: string) {
+  if (!statusFilter) return null;
+  const group = Object.hasOwn(ORDER_STATUS_GROUPS, statusFilter)
+    ? ORDER_STATUS_GROUPS[statusFilter]
+    : undefined;
+  if (group)
+    return {
+      statuses: group,
+      limit: statusFilter === "active" ? ACTIVE_LIST_LIMIT : HISTORY_LIST_LIMIT,
+    };
+  if ((ORDER_STATUSES as readonly string[]).includes(statusFilter)) {
+    const single = statusFilter as ListedOrderStatus;
+    return {
+      statuses: [single],
+      limit: ORDER_STATUS_GROUPS["active"]!.includes(single)
+        ? ACTIVE_LIST_LIMIT
+        : HISTORY_LIST_LIMIT,
+    };
+  }
+  throw new ValidationError("Unknown order status filter.");
+}
+
 export async function listOutletOrders(
   actor: Actor,
   outletId: string,
   statusFilter?: string,
   organizationId?: string
 ) {
+  return (await listOutletOrdersPage(actor, outletId, statusFilter, organizationId)).orders;
+}
+
+/** Same as listOutletOrders, but says when older matching orders were left out of the result. */
+export async function listOutletOrdersPage(
+  actor: Actor,
+  outletId: string,
+  statusFilter?: string,
+  organizationId?: string
+) {
+  const filter = resolveOrderStatusFilter(statusFilter);
+  const limit = filter?.limit ?? HISTORY_LIST_LIMIT;
   return withOutlet(actor, outletId, "orders.read", async (tx) => {
     if (organizationId) {
       const [outlet] = await tx
@@ -428,26 +489,21 @@ export async function listOutletOrders(
         .where(eq(restaurants.id, outletId));
       if (!outlet || outlet.organizationId !== organizationId) throw new NotFoundError("Outlet");
     }
-    const filters: Record<string, (typeof orders.$inferSelect)["status"][]> = {
-      active: ["pending", "accepted", "preparing", "ready"],
-      completed: ["served", "collected"],
-      cancelled: ["rejected", "cancelled", "expired"],
-    };
-    const statuses = statusFilter
-      ? (filters[statusFilter] ?? [statusFilter as (typeof orders.$inferSelect)["status"]])
-      : null;
-    const predicate = statuses
-      ? and(eq(orders.restaurantId, outletId), inArray(orders.status, statuses))
+    const predicate = filter
+      ? and(eq(orders.restaurantId, outletId), inArray(orders.status, [...filter.statuses]))
       : eq(orders.restaurantId, outletId);
     const canPay = await tx.execute<{ allowed: boolean }>(
       sql`select app_private.can_outlet(${outletId},\'billing.manage\') as allowed`
     );
-    const rows = await tx
+    // Fetch one extra row so a full page is distinguishable from a truncated one.
+    const fetched = await tx
       .select()
       .from(orders)
       .where(predicate)
       .orderBy(desc(orders.createdAt))
-      .limit(100);
+      .limit(limit + 1);
+    const truncated = fetched.length > limit;
+    const rows = truncated ? fetched.slice(0, limit) : fetched;
     const orderIds = rows.map((order) => order.id);
     const items = orderIds.length
       ? await tx.select().from(orderItems).where(inArray(orderItems.orderId, orderIds))
@@ -466,7 +522,7 @@ export async function listOutletOrders(
       group.push(item);
       byOrder.set(item.orderId, group);
     }
-    return rows.map((order) => ({
+    const listed = rows.map((order) => ({
       id: order.id,
       canManagePayment: canPay.rows[0]?.allowed ?? false,
       kitchenManaged: kitchenManaged.has(order.id),
@@ -492,6 +548,7 @@ export async function listOutletOrders(
       expiresAt: order.expiresAt,
       items: byOrder.get(order.id) ?? [],
     }));
+    return { orders: listed, truncated };
   });
 }
 
