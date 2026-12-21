@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
+import { logger } from "@/lib/logger";
 import { displayToMinor } from "@/lib/money";
 import { parseImportCandidate, type ImportCandidate, type SourceWarningReason } from "./contracts";
 import { mergeCandidateCategories } from "./merge";
@@ -291,6 +292,7 @@ export async function extractNvidiaCandidate(
     }
     let accepted = false;
     let metered = false;
+    let providerStatus: number | null = null;
     // A lost lease or a cancelled import is terminal: never degrade it into a partial result.
     await input.guard?.(usage);
     try {
@@ -326,6 +328,7 @@ export async function extractNvidiaCandidate(
           }),
         });
       let response = await send();
+      providerStatus = response.status;
       // An explicit refusal is repeated for this page only, after a pause and a fresh lease check
       // (so a cancelled import stops here too). `usage.requests` still counts the page once.
       for (
@@ -337,6 +340,7 @@ export async function extractNvidiaCandidate(
         await (input.wait ?? pause)(importRetryDelay(response.headers.get("retry-after"), attempt));
         await input.guard?.(usage);
         response = await send();
+        providerStatus = response.status;
       }
       if (!response.ok || Number(response.headers.get("content-length") ?? 0) > 150000)
         throw new Error("Provider response rejected");
@@ -418,6 +422,16 @@ export async function extractNvidiaCandidate(
     } catch (error) {
       // A lost lease or a cancel raised while waiting to retry is terminal, never a partial draft.
       if (error instanceof NvidiaExtractionError) throw error;
+      // Operator diagnostics only: the HTTP status or the error class (TimeoutError, TypeError for a
+      // network fault...). Never the provider body, key, URL or any menu content.
+      logger.warn("menu_import.provider_page_failed", {
+        importId: input.importId,
+        page: source.pageIndex,
+        accepted,
+        httpStatus: providerStatus,
+        errorName: error instanceof Error ? error.name : "unknown",
+        errorMessage: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+      });
       if (!metered) {
         usage.inputTokens = null;
         usage.outputTokens = null;
