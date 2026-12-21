@@ -8,6 +8,32 @@ import { mergeCandidateCategories } from "./merge";
 
 /** Fixed provider endpoint; no caller-supplied URL or public source links. */
 export const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+export const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+/**
+ * Which vision provider reads the menu photographs. `MENU_IMPORT_PROVIDER` is "nvidia" (default
+ * when unset) or "groq"; anything else fails closed. Both speak the same OpenAI-style chat
+ * format, so only the fixed endpoint, key, model and approval variable differ.
+ */
+export function importProvider(vars: Partial<NodeJS.ProcessEnv> = process.env) {
+  const chosen = vars["MENU_IMPORT_PROVIDER"] || "nvidia";
+  if (chosen === "groq")
+    return {
+      name: "groq",
+      url: GROQ_CHAT_URL,
+      keyVar: "GROQ_API_KEY",
+      modelVar: "GROQ_IMPORT_MODEL",
+      approvalVar: "GROQ_IMPORT_COMMERCIAL_APPROVED",
+    } as const;
+  if (chosen === "nvidia")
+    return {
+      name: "nvidia",
+      url: NVIDIA_CHAT_URL,
+      keyVar: "NVIDIA_API_KEY",
+      modelVar: "NVIDIA_IMPORT_MODEL",
+      approvalVar: "NVIDIA_IMPORT_COMMERCIAL_APPROVED",
+    } as const;
+  return null;
+}
 /**
  * The page schema is deliberately tolerant about *form*, never about *content*. Vision models
  * routinely print a price as a number, add a key nobody asked for, or return a blank heading for
@@ -84,19 +110,22 @@ export class NvidiaExtractionError extends Error {
   }
 }
 export function importEngineEnabled(vars: Partial<NodeJS.ProcessEnv> = process.env) {
+  const provider = importProvider(vars);
+  if (!provider) return false;
+  const model = vars[provider.modelVar];
   return (
     vars["MENU_IMPORT_NVIDIA_ENABLED"] === "true" &&
-    vars["NVIDIA_IMPORT_COMMERCIAL_APPROVED"] === "true" &&
-    Boolean(
-      vars["NVIDIA_IMPORT_MODEL"] && /^[A-Za-z0-9._/-]{1,100}$/.test(vars["NVIDIA_IMPORT_MODEL"]!)
-    )
+    vars[provider.approvalVar] === "true" &&
+    Boolean(model && /^[A-Za-z0-9._/-]{1,100}$/.test(model))
   );
 }
 /** Operator-safe readiness: never expose models, tokens or exact rollout IDs. */
 export function importEngineDiagnostic(vars: Partial<NodeJS.ProcessEnv> = process.env) {
   if (vars["MENU_IMPORT_NVIDIA_ENABLED"] !== "true")
     return { enabled: false, reason: "rollout_disabled" as const };
-  if (vars["NVIDIA_IMPORT_COMMERCIAL_APPROVED"] !== "true")
+  const provider = importProvider(vars);
+  if (!provider) return { enabled: false, reason: "provider_unknown" as const };
+  if (vars[provider.approvalVar] !== "true")
     return { enabled: false, reason: "provider_approval_required" as const };
   if (!importEngineEnabled(vars)) return { enabled: false, reason: "model_unconfigured" as const };
   // The worker has its own env and must validate keys at execution time.
@@ -257,6 +286,8 @@ export async function extractNvidiaCandidate(
     sources: Source[];
     model: string;
     apiKey: string;
+    /** One of the fixed provider endpoints from importProvider(); never caller-supplied. */
+    endpoint?: string;
     guard?: (usage: Meter) => Promise<void>;
     /** Pause between retries; replaced in tests. */
     wait?: (milliseconds: number) => Promise<void>;
@@ -298,7 +329,7 @@ export async function extractNvidiaCandidate(
     try {
       usage.requests++;
       const send = () =>
-        request(NVIDIA_CHAT_URL, {
+        request(input.endpoint ?? NVIDIA_CHAT_URL, {
           method: "POST",
           headers: {
             Authorization: "Bearer " + input.apiKey,

@@ -45,3 +45,16 @@ A PDF chosen in the capture wizard is opened with `pdfjs-dist` (pinned, Apache-2
 - Limits: 25 MB per PDF; every page counts toward the 12-source cap, and a PDF with more pages than remain is refused whole, never truncated. Password-protected, damaged, empty and absurdly large-page files are refused with a message naming the file.
 - Page text embedded in the PDF is not read; only the rendered page image is sent, like a photograph, so the same human review of every price applies.
 - Vector PDFs render sharply. A PDF that is itself a low-resolution scan keeps that resolution.
+
+## Provider selection (NVIDIA or Groq)
+
+`MENU_IMPORT_PROVIDER` chooses the vision provider on web **and** worker: `nvidia` (the default when unset) or `groq`; any other value disables import (`provider_unknown`). `MENU_IMPORT_NVIDIA_ENABLED` remains the single master rollout switch for either provider (the name is historical).
+
+| Provider | Endpoint (fixed in code)                       | Approval flag (web + worker)        | Model (web + worker)  | Key (worker only) |
+| -------- | ---------------------------------------------- | ----------------------------------- | --------------------- | ----------------- |
+| nvidia   | `integrate.api.nvidia.com/v1/chat/completions` | `NVIDIA_IMPORT_COMMERCIAL_APPROVED` | `NVIDIA_IMPORT_MODEL` | `NVIDIA_API_KEY`  |
+| groq     | `api.groq.com/openai/v1/chat/completions`      | `GROQ_IMPORT_COMMERCIAL_APPROVED`   | `GROQ_IMPORT_MODEL`   | `GROQ_API_KEY`    |
+
+Each provider is gated only by its own variables, so a model set for NVIDIA never enables a Groq rollout. Request/response handling, retries, credits, partial results and review are identical for both. The Groq model must accept OpenAI-style `image_url` content; verify the exact model id against the account's own `/openai/v1/models` list before enabling. Obtain and record the provider's commercial terms independently, as for NVIDIA.
+
+Operational note (2026-12-21): the production NVIDIA key answered every image request, including a blank 64x64 image and two different models, with HTTP 503 `content safety screening is temporarily unavailable`, while text-only requests succeeded. This is a provider-side restriction on that key, not a menu-photo problem.
