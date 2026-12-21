@@ -289,7 +289,7 @@ test("a phone-sized photo is resized and uploaded, and an unsupported file is na
     { name: "menu.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") },
   ]);
   await expect(page.getByRole("alert").filter({ hasText: "menu.pdf" })).toContainText(
-    "is a PDF, which is not supported yet"
+    "could not be opened. It may be damaged"
   );
   await expect(page.getByText("1 large photo was resized to fit.")).toBeVisible();
   await expect(page.getByText("IMG_2041.jpg")).toBeVisible();

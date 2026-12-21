@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { currencyExponent } from "@/lib/money";
 import { PhotoError, preparePhoto, UPLOAD_BYTE_LIMIT } from "@/lib/menu-import/prepare-photo";
+import { isPdf, renderPdfPages } from "@/lib/menu-import/pdf-pages";
 
 type Source = {
   id: string;
@@ -311,7 +312,7 @@ export function CaptureWizard({
    */
   async function choose(files: FileList | File[] | null, target: Session | null = session) {
     // Copy first: the file input is reset right after this call.
-    const picked = files ? Array.from(files) : [];
+    let picked = files ? Array.from(files) : [];
     if (!picked.length || busy) return;
     if (target && target.status !== "collecting") return;
     setError("");
@@ -325,22 +326,54 @@ export function CaptureWizard({
         drafts.filter((d) => d.state !== "ready").length
       : 0;
     const room = MAX_PAGES - used;
+    if (room <= 0) {
+      setError(
+        "This import already has 12 pages, the most one import can hold. Start another import for the rest."
+      );
+      return;
+    }
+    const problems: string[] = [];
+    // A PDF becomes one photograph per page, in this browser, before anything is uploaded.
+    if (picked.some(isPdf)) {
+      setBusy(true);
+      setNotice("Reading your PDF…");
+      const expanded: File[] = [];
+      for (const file of picked) {
+        if (!isPdf(file)) {
+          expanded.push(file);
+          continue;
+        }
+        try {
+          expanded.push(...(await renderPdfPages(file, Math.max(0, room - expanded.length))));
+        } catch (err) {
+          problems.push(
+            err instanceof PhotoError
+              ? err.message
+              : "“" + file.name + "” could not be read. Export the PDF again or upload photos."
+          );
+        }
+      }
+      picked = expanded;
+      setBusy(false);
+      setNotice("");
+      if (!picked.length) {
+        setError(problems.join(" "));
+        return;
+      }
+    }
     if (picked.length > room) {
       setError(
-        room <= 0
-          ? "This import already has 12 photos, the most one import can hold. Start another import for the rest."
-          : "You chose " +
-              plural(picked.length, "photo") +
-              ", but this import has room for " +
-              room +
-              " more (12 in total). Choose fewer, or start another import for the rest."
+        "You chose " +
+          plural(picked.length, "page") +
+          ", but this import has room for " +
+          room +
+          " more (12 in total). Choose fewer, or start another import for the rest."
       );
       return;
     }
     setBusy(true);
     setNotice("Preparing your photos…");
     const prepared: File[] = [];
-    const problems: string[] = [];
     let resized = 0;
     for (const file of picked) {
       try {
@@ -754,8 +787,8 @@ export function CaptureWizard({
             </div>
             <h2 className="text-xl font-extrabold">Add your printed menu</h2>
             <p className="scan-status mx-auto mt-2 max-w-md text-sm">
-              Drop clear menu photos here, use your camera or choose images. A private draft is
-              created only when you begin.
+              Drop clear menu photos or a PDF here, use your camera or choose files. A private draft
+              is created only when you begin.
             </p>
             <div className="scan-upload-options mt-5">
               <label className="scan-file-picker">
@@ -779,7 +812,7 @@ export function CaptureWizard({
                   aria-label="Choose menu photographs"
                   className="sr-only"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
                   multiple
                   disabled={busy}
                   onChange={(event) => {
@@ -790,7 +823,7 @@ export function CaptureWizard({
               </label>
             </div>
             <p className="scan-status mt-4 text-xs">
-              JPEG · PNG · WebP · Max 12 photos · PDFs are not supported yet
+              JPEG · PNG · WebP · PDF · Max 12 pages (each PDF page counts as one)
             </p>
             {busy && (
               <p role="status" className="mt-3 text-sm font-semibold">
@@ -933,7 +966,7 @@ export function CaptureWizard({
                       <input
                         aria-label="Choose menu photographs"
                         type="file"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
                         multiple
                         className="sr-only"
                         disabled={busy}
@@ -946,7 +979,8 @@ export function CaptureWizard({
                   </div>
                   <p className="mt-3 text-xs leading-6 text-stone-600">
                     Include the full page, lay it flat, avoid shadows and glare, and photograph
-                    small print up close. JPEG/PNG/WebP only; no PDF in this camera workflow.
+                    small print up close. A PDF menu can be added with “Choose from gallery”; each
+                    page counts toward the 12-page limit.
                   </p>
                 </div>
                 {drafts.length > 0 && (

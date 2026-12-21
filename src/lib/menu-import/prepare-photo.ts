@@ -31,7 +31,7 @@ export function unsupportedReason(file: File): string | null {
   if (file.type === "application/pdf" || name.endsWith(".pdf"))
     return (
       describe(file) +
-      " is a PDF, which is not supported yet. Photograph each page or export the pages as images."
+      " is a PDF. Add it with “Choose photos”, which converts each page to a photo for you."
     );
   if (/hei[cf]/.test(file.type) || /\.hei[cf]$/.test(name))
     return (

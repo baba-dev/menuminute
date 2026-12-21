@@ -256,7 +256,7 @@ export const ownerArticles: HelpArticle[] = [
     },
     quickSteps: [
       "Navigate to Menu Studio and click 'Import Menu'.",
-      "Upload high-quality JPEG, PNG or WebP photos of your existing paper menu (PDF files are not supported yet).",
+      "Upload high-quality JPEG, PNG or WebP photos of your existing paper menu, or a PDF (each page is converted to a photo in your browser; up to 12 pages in total).",
       "Wait for the import to finish. Larger or harder-to-read menus may take longer.",
       "Review the parsed items in the visual side-by-side editor.",
       "Accept and merge the items into your draft menu with one click.",
@@ -279,7 +279,7 @@ export const ownerArticles: HelpArticle[] = [
         callout: {
           type: "hospitality",
           title: "Have a designer PDF?",
-          text: "PDF upload is not available yet. Export each page as a high-resolution image (JPEG, PNG or WebP) or screenshot it, then upload the images.",
+          text: "Choose the PDF with “Choose photos”. Each page is converted to a photo in your browser and counts toward the 12-page limit. Password-protected PDFs must be unlocked first, and a PDF over 25 MB or 12 pages should be split or exported smaller.",
         },
       },
       {
