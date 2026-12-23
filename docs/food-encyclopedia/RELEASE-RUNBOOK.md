@@ -9,14 +9,15 @@ page is for the humans who review and publish; it adds no new behaviour. It foll
 Named by the product owner on 2026-12-16. Role grants are made by a superadmin in the editorial
 workspace; the names alone do not give anyone access.
 
-| Role      | Person            | What they do                                             | Cannot do                         |
-| --------- | ----------------- | -------------------------------------------------------- | --------------------------------- |
-| Reviewer  | Sayoni Das        | Checks each article against its sources and approves it. | Approve an article they authored. |
-| Publisher | Sameer S.         | Publishes an approved revision, with step-up.            | Edit copy, or approve.            |
-| Author    | **Not yet named** | Imports a draft, saves it and submits it for review.     | Approve or publish.               |
+| Role      | Person                                 | What they do                                             | Cannot do                         |
+| --------- | -------------------------------------- | -------------------------------------------------------- | --------------------------------- |
+| Reviewer  | Sayoni Das                             | Checks each article against its sources and approves it. | Approve an article they authored. |
+| Publisher | Sameer S.                              | Publishes an approved revision, with step-up.            | Edit copy, or approve.            |
+| Author    | Product owner, using their own account | Imports a draft, saves it and submits it for review.     | Approve or publish.               |
 
-An author is still needed. The drafts have to be imported and submitted by someone other than the
-reviewer, so that the reviewer never approves their own work.
+The author must be a different person from the reviewer, so that the reviewer never approves their own
+work. Always use a real, personally signed-in account. Never create or borrow an account to appear as
+someone else: the workflow records who acted, and that record has to be true.
 
 ## Before anyone starts
 
@@ -39,6 +40,27 @@ reviewer, so that the reviewer never approves their own work.
 
 Corrections later: save creates a new draft; the published revision stays live until the new one is
 approved and published. Emergency removal is Unpublish, by the publisher.
+
+## Author quick-start (wave 1)
+
+Each author action needs a fresh one-time step-up first, so do it before every Create and every Submit:
+open `/account/security`, complete the password or TOTP step-up, then go back to the editor.
+
+For each of the five wave 1 articles:
+
+1. Sign in with your own account, which must hold the `author` role.
+2. Do the step-up, then open the draft:
+   - `/editorial/new?brief=biryani`
+   - `/editorial/new?brief=paneer-tikka`
+   - `/editorial/new?brief=masala-dosa`
+   - `/editorial/new?brief=paneer`
+   - `/editorial/new?brief=indian`
+3. Read it through, then press **Create draft**.
+4. Do the step-up again, then press **Submit for independent review**. If the quality checklist shows an
+   issue, fix it first.
+5. Tell the reviewer the article is ready.
+
+The same pattern works for the later waves; swap in the slug.
 
 ## Reviewer checklist (one per article)
 

@@ -141,6 +141,6 @@ self-service flag false to remove all menu links. No data migration is needed to
 ## 8. Open items for the owner
 
 - Reviewer (Sayoni Das) and publisher (Sameer S.) are named; see [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
-  Still open: who is the author, and how many articles can the reviewer check per week?
+  The product owner authors under their own account. Still open: how many articles the reviewer can check per week.
 - Is I4 (links on ordering-enabled menus) wanted at all, given checkout isolation?
 - Are text-only launches acceptable until image rights are attested?
